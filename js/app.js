@@ -485,11 +485,20 @@ function parsePlace(r) {
   };
 }
 
-async function searchPlace(q) {
-  const url = `${NOMI}/search?format=jsonv2&addressdetails=1&namedetails=1&extratags=1&limit=8&countrycodes=jp&accept-language=fr&q=${encodeURIComponent(q)}`;
+const NOT_TEMPLE = /^(highway|railway|leisure|shop|office|healthcare|public_transport|aeroway|waterway|natural|landuse|boundary|place|craft|emergency|power|man_made)$/;
+const isTempleHit = r => {
+  if (['place_of_worship', 'shrine', 'temple', 'religious'].includes(r.type) || r.extratags?.religion) return true;
+  if (r.category === 'amenity' || NOT_TEMPLE.test(r.category || '')) return false;
+  return !!guessKind(r);
+};
+
+async function searchPlace(q, { worship = false } = {}) {
+  const url = `${NOMI}/search?format=jsonv2&addressdetails=1&namedetails=1&extratags=1&limit=${worship ? 40 : 8}&countrycodes=jp&accept-language=fr&q=${encodeURIComponent(q)}`;
   const r = await fetch(url, { headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error('search');
-  return (await r.json()).map(parsePlace);
+  let list = await r.json();
+  if (worship) list = list.filter(isTempleHit).slice(0, 10);
+  return list.map(parsePlace);
 }
 
 async function reversePlace(lat, lng) {
@@ -1468,7 +1477,7 @@ function addFlow() {
   const sh = openSheet(`
     <header class="sheet-head"><button class="icon-btn" data-close aria-label="Fermer">✕</button><h2>Ajouter</h2><span class="head-space"></span></header>
     <div class="sheet-body add-body">
-      <div class="add-search">${ICONS.search}<input type="search" placeholder="Temple ou sanctuaire" enterkeyhint="search" autocomplete="off"></div>
+      <form class="add-search"><input type="search" placeholder="Temple ou sanctuaire" enterkeyhint="search" autocomplete="off"><button type="submit" class="add-search-go" aria-label="Rechercher">${ICONS.search}</button></form>
       <div class="add-mine"></div>
       <div class="add-osm"></div>
       <button type="button" class="add-manual">Créer sans recherche</button>
@@ -1491,7 +1500,7 @@ function addFlow() {
     const tok = ++token;
     osm.innerHTML = `<span class="flabel">Au Japon</span><p class="muted small pad-s">Recherche…</p>`;
     try {
-      rs = await searchPlace(q);
+      rs = await searchPlace(q, { worship: true });
       if (tok !== token) return;
       osm.innerHTML = rs.length ? `<span class="flabel">Au Japon</span>${rs.map((r, n) => `
         <button type="button" class="add-row" data-osm="${n}">
@@ -1500,8 +1509,8 @@ function addFlow() {
         </button>`).join('')}` : `<span class="flabel">Au Japon</span><p class="muted small pad-s">Aucun résultat.</p>`;
     } catch { if (tok === token) osm.innerHTML = `<p class="muted small pad-s">Recherche impossible hors connexion.</p>`; }
   };
-  input.addEventListener('input', () => { paintMine(); clearTimeout(timer); timer = setTimeout(searchOSM, 700); });
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); searchOSM(); } });
+  input.addEventListener('input', () => { token++; mine.innerHTML = ''; osm.innerHTML = ''; });
+  $('.add-search', sh).addEventListener('submit', e => { e.preventDefault(); input.blur(); paintMine(); searchOSM(); });
   sh.addEventListener('click', async e => {
     const m = e.target.closest('[data-mine]'), o = e.target.closest('[data-osm]');
     if (m) { await closeSheet(); location.hash = `#/t/${m.dataset.mine}`; setTimeout(() => purchaseForm(m.dataset.mine), 200); }
