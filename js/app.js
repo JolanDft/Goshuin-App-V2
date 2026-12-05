@@ -304,9 +304,10 @@ function viewer(ids, start = 0) {
     if (!pts.has(e.pointerId)) return;
     pts.delete(e.pointerId);
     if (pts.size < 2) pinch = null;
-    if (swipeX != null && pts.size === 0 && ids.length > 1 && z === 1) {
-      const dx = e.clientX - swipeX;
-      if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+    if (swipeX != null && pts.size === 0 && z === 1) {
+      const dx = e.clientX - swipeX, dy = e.clientY - (pan?.y ?? e.clientY);
+      if (dy > 90 && dy > Math.abs(dx)) { history.back(); return; }
+      if (ids.length > 1 && Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
     }
     if (pts.size === 0) { pan = null; swipeX = null; }
   };
@@ -330,7 +331,76 @@ function openSheet(html, cls = '') {
   bd.addEventListener('click', e => {
     if (e.target === bd || e.target.closest('[data-close]')) closeSheet();
   });
+  swipeToClose(bd.firstElementChild);
   return bd.firstElementChild;
+}
+
+// Glisser une fenêtre vers le bas pour la fermer
+function swipeToClose(sh) {
+  let y0 = null, x0 = 0, t0 = 0, dy = 0, dragging = false, scroller = null;
+  sh.addEventListener('touchstart', e => {
+    y0 = null;
+    if (e.touches.length > 1) return;
+    if (e.target.closest('input, textarea, select, .picker-map, .photo-grid, .book-pick, .org-list, .pref-map')) return;
+    scroller = e.target.closest('.sheet-body');
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = Date.now(); dy = 0; dragging = false;
+  }, { passive: true });
+  sh.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    const d = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0;
+    if (!dragging) {
+      if (d > 8 && d > Math.abs(dx) && (!scroller || scroller.scrollTop <= 0)) dragging = true;
+      else if (Math.abs(d) > 8 || Math.abs(dx) > 8) { y0 = null; return; }
+      else return;
+    }
+    e.preventDefault();
+    dy = Math.max(0, d);
+    sh.style.transition = 'none';
+    sh.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  sh.addEventListener('touchend', () => {
+    if (!dragging) { y0 = null; return; }
+    sh.style.transition = '';
+    if (dy > 110 || dy / Math.max(1, Date.now() - t0) > 0.6) { sh.style.transform = 'translateY(100%)'; closeSheet(); }
+    else sh.style.transform = '';
+    y0 = null; dragging = false;
+  });
+}
+
+// Fiche d'un lieu : glisser vers la droite pour revenir
+function swipeBack(view) {
+  let x0 = null, y0 = 0, dx = 0, dragging = false;
+  view.addEventListener('touchstart', e => {
+    x0 = null;
+    if (e.touches.length > 1 || sheets.length || $('.viewer')) return;
+    if (e.target.closest('input, textarea, select, .p-more')) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; dragging = false;
+  }, { passive: true });
+  view.addEventListener('touchmove', e => {
+    if (x0 == null) return;
+    const d = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    if (!dragging) {
+      if (d > 12 && d > Math.abs(dy) * 1.5) dragging = true;
+      else if (Math.abs(dy) > 10 || d < -10) { x0 = null; return; }
+      else return;
+    }
+    dx = Math.max(0, d);
+    view.style.transition = 'none';
+    view.style.transform = `translateX(${dx}px)`;
+    view.style.opacity = String(1 - Math.min(0.4, dx / 800));
+  }, { passive: true });
+  view.addEventListener('touchend', () => {
+    if (!dragging) { x0 = null; return; }
+    view.style.transition = 'transform .2s, opacity .2s';
+    if (dx > 90) {
+      view.style.transform = 'translateX(100%)';
+      setTimeout(() => {
+        view.style.transition = 'none'; view.style.transform = ''; view.style.opacity = '';
+        if (sessionStorage.getItem('nav')) history.back(); else location.hash = '#/explore';
+      }, 180);
+    } else { view.style.transform = ''; view.style.opacity = ''; }
+    x0 = null; dragging = false;
+  });
 }
 
 function closeSheet() {
@@ -1777,6 +1847,7 @@ function blockPageZoom() {
 
 function bind() {
   blockPageZoom();
+  swipeBack($('.view-detail'));
   window.addEventListener('hashchange', route);
   $('#add-btn').addEventListener('click', addFlow);
 
