@@ -31,13 +31,13 @@ export function matchPrefecture(text) {
 export const ITEMS = {
   ecrit: { label: 'Goshuin écrit', short: 'Écrit', icon: '筆' },
   imprime: { label: 'Goshuin imprimé', short: 'Imprimé', icon: '印' },
-  goshuincho: { label: 'Goshuinchō (carnet)', short: 'Carnet', icon: '帳' },
+  goshuincho: { label: 'Goshuincho (carnet)', short: 'Carnet', icon: '帳' },
   autre: { label: 'Autre', short: 'Autre', icon: '他' },
 };
 
 export const KINDS = {
   tera: { label: 'Temple', sub: 'bouddhiste', mark: '寺' },
-  jinja: { label: 'Sanctuaire', sub: 'shintō', mark: '社' },
+  jinja: { label: 'Sanctuaire', sub: 'shinto', mark: '社' },
   autre: { label: 'Autre lieu', sub: 'château…', mark: '◎' },
 };
 

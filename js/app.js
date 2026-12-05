@@ -51,7 +51,9 @@ const ICONS = {
 /* ---------- Petits outils ---------- */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Lettres à macron (ō, ū…) affichées sans accent : les polices japonaises ne les ont pas
+const deMacron = s => String(s ?? '').replace(/[ĀāĒēĪīŌōŪū]/g, c => 'AaEeIiOoUu'['ĀāĒēĪīŌōŪū'.indexOf(c)]);
+const esc = s => deMacron(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const yen = n => (n === '' || n == null || isNaN(n)) ? '' : '¥' + Number(n).toLocaleString('ja-JP');
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const fmtDate = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -1416,7 +1418,7 @@ function templeForm(existing, preset = null) {
         <div class="results-box" hidden></div>
       </div>
       <div class="grid2">
-        <label class="field"><span>Préfecture</span><select name="prefecture"><option value="">—</option>${PREFECTURES.map(p => `<option value="${p.fr}">${p.fr}</option>`).join('')}</select></label>
+        <label class="field"><span>Préfecture</span><select name="prefecture"><option value="">—</option>${PREFECTURES.map(p => `<option value="${p.fr}">${esc(p.fr)}</option>`).join('')}</select></label>
         <label class="field"><span>Ville</span><input name="city" autocomplete="off"></label>
       </div>
       <label class="field"><span>Commentaire</span><textarea name="comment" rows="3"></textarea></label>
