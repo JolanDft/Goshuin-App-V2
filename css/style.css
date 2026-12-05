@@ -523,3 +523,8 @@ body.selecting .fab { display: none; }
 .card img, .shot img, .peek-card img, .cover img, .pin img, .add-thumb img, .org-img img, .p-more img { pointer-events: none; -webkit-user-drag: none; }
 .card, .shot, .peek-card { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 .shot, .shot-img img { transition: none; }
+
+/* Aucune photo ne peut être sélectionnée, glissée ou ouverte par appui long, nulle part dans l'app.
+   Seule la photo en plein écran reçoit les gestes (zoom, glisser). */
+img { pointer-events: none; -webkit-user-drag: none; user-drag: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.viewer img { pointer-events: auto; }
