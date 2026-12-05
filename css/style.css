@@ -249,7 +249,7 @@ body[data-view="explore"]:has(.peek:not([hidden])) .fab { bottom: calc(var(--tab
 .view-detail { padding: 0; }
 .d-hero { position: relative; height: min(52vh, 420px); background: var(--bg-2); overflow: hidden; }
 .d-hero.is-empty { height: 220px; }
-.d-hero-img { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.d-hero-img { display: block; width: 100%; height: 100%; }
 .d-hero-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .d-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 90px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
 .d-hero-add { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; cursor: pointer; color: var(--ink-2); font-weight: 700; }
@@ -504,3 +504,17 @@ button.p-book { border: 0; font: inherit; font-size: .85rem; font-weight: 700; c
 .purchase.has-photo.is-wide { grid-template-columns: 1fr; }
 .purchase.is-wide .p-cover { aspect-ratio: auto; background: transparent; }
 .purchase.is-wide .p-cover img { height: auto; object-fit: contain; }
+
+/* Sélection de goshuins */
+.shot { position: relative; -webkit-touch-callout: none; }
+.shot.is-sel { outline: 3px solid var(--accent); outline-offset: -3px; }
+.shot.is-sel .shot-img img { opacity: .75; }
+.sel-n { position: absolute; z-index: 2; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; font-weight: 800; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
+.sel-bar { position: fixed; z-index: 1002; left: 10px; right: 10px; bottom: calc(var(--tabbar) + var(--safe-b) + 10px); max-width: 620px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); animation: up .2s ease-out; }
+body.selecting .fab { display: none; }
+.move-books { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 16px 12px; padding: 4px 0 10px; }
+.move-bk { display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: none; cursor: pointer; color: var(--ink); }
+.mb-cover { width: 84px; height: 122px; border-radius: 3px 8px 8px 3px; background: #6b2a22 center / cover no-repeat; box-shadow: 3px 5px 12px rgba(0, 0, 0, .25); }
+.mb-cover.none { background: var(--card); border: 2px dashed var(--line); box-shadow: none; display: grid; place-items: center; color: var(--ink-2); font-size: 1.4rem; }
+.move-bk small { font-size: .78rem; font-weight: 700; text-align: center; line-height: 1.3; }

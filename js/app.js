@@ -875,6 +875,7 @@ function filterSheet() {
 }
 
 function renderExplore() {
+  if (S.sel && (S.mode !== 'list' || !['ecrit', 'imprime'].includes(S.type) || S.view !== 'explore')) { S.sel = null; paintSelBar(); }
   const n = activeFilterCount();
   const fc = $('#filter-count'); fc.hidden = !n; fc.textContent = n;
   $$('#type-chips button').forEach(b => b.classList.toggle('on', b.dataset.type === S.type));
@@ -939,13 +940,97 @@ function renderList() {
     const t = byId[p.templeId];
     const ph = (p.photoIds || [])[0];
     const href = `#/t/${t.id}`;
-    return `<div class="shot${t.toat ? ' is-toat' : ''}" data-go="${href}">
+    const sel = S.sel ? S.sel.indexOf(p.id) : -1;
+    return `<div class="shot${t.toat ? ' is-toat' : ''}${sel >= 0 ? ' is-sel' : ''}" data-go="${href}" data-pid="${p.id}">${sel >= 0 ? `<span class="sel-n">${sel + 1}</span>` : ''}
       ${ph ? `<div class="shot-img"><img data-photo="${ph}" alt="" loading="lazy"></div>` : `<div class="shot-img shot-empty">${ITEMS[p.item]?.icon || ''}</div>`}
       <div class="shot-info"><b>${esc(t.name)}</b><span class="muted small">${p.date ? fmtShort(p.date) : '—'}${p.price !== '' && p.price != null ? ` · ${yen(p.price)}` : ''}</span></div>
     </div>`;
   }).join('') : emptyFiltered();
   if (!ps.length) el.className = 'cards';
   hydratePhotos(el);
+  paintSelBar();
+}
+
+/* ---------- Sélection de goshuins → ranger dans un carnet ---------- */
+S.sel = null;   // null = pas de sélection ; sinon ids dans l'ordre choisi
+function paintSelBar() {
+  let bar = $('#sel-bar');
+  document.body.classList.toggle('selecting', !!S.sel);
+  if (!S.sel) { bar?.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'sel-bar';
+    bar.className = 'sel-bar';
+    document.body.appendChild(bar);
+    bar.addEventListener('click', e => {
+      if (e.target.closest('[data-sel-cancel]')) { S.sel = null; renderList(); }
+      else if (e.target.closest('[data-sel-move]') && S.sel.length) moveToBook();
+    });
+  }
+  bar.innerHTML = `<button class="btn ghost" data-sel-cancel>Annuler</button>
+    <b>${S.sel.length} sélectionné${S.sel.length > 1 ? 's' : ''}</b>
+    <button class="btn primary" data-sel-move ${S.sel.length ? '' : 'disabled'}>帳 Ranger</button>`;
+}
+
+function moveToBook() {
+  const bs = shelfList();
+  const sh = openSheet(`
+    <header class="sheet-head"><button class="icon-btn" data-close aria-label="Fermer">✕</button><h2>Ranger dans</h2><span class="head-space"></span></header>
+    <div class="sheet-body"><div class="move-books">
+      ${bs.map(b => `<button type="button" class="move-bk" data-book="${b.id}"><span class="mb-cover" ${b.photoIds?.[0] ? `data-bg="${b.photoIds[0]}"` : ''}></span><small>${esc(bookTemple(b)?.name || '')}</small></button>`).join('')}
+      <button type="button" class="move-bk" data-book=""><span class="mb-cover none">✕</span><small>Aucun carnet</small></button>
+    </div></div>`, 'tall');
+  $$('[data-bg]', sh).forEach(d => thumbURL(d.dataset.bg, 300).then(u => { if (u) d.style.backgroundImage = `url("${u}")`; }));
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('[data-book]');
+    if (!b) return;
+    const id = b.dataset.book;
+    let next = id ? Math.max(0, ...S.purchases.filter(x => x.bookId === id && !S.sel.includes(x.id)).map(x => x.bookPage || 0)) : 0;
+    for (const pid of S.sel) {
+      const p = await db.get('purchases', pid);
+      if (!p) continue;
+      p.bookId = id;
+      if (id) p.bookPage = ++next; else delete p.bookPage;
+      await db.put('purchases', p);
+    }
+    const n = S.sel.length;
+    S.sel = null;
+    await load();
+    await closeSheet();
+    renderList();
+    toast(id ? `${n} goshuin${n > 1 ? 's' : ''} rangé${n > 1 ? 's' : ''}` : 'Retiré du carnet');
+  });
+}
+
+// Appui long sur un goshuin : démarre la sélection ; ensuite, toucher = sélectionner
+function setupSelection(box) {
+  let timer = 0, start = null, longDone = false;
+  box.addEventListener('contextmenu', e => { if (e.target.closest('.shot')) e.preventDefault(); });
+  box.addEventListener('pointerdown', e => {
+    const shot = e.target.closest('.shot');
+    if (!shot || S.type === 'all' || S.type === 'goshuincho') return;
+    start = { x: e.clientX, y: e.clientY }; longDone = false;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      longDone = true;
+      navigator.vibrate?.(15);
+      if (!S.sel) S.sel = [];
+      if (!S.sel.includes(shot.dataset.pid)) S.sel.push(shot.dataset.pid);
+      renderList();
+    }, 450);
+  });
+  box.addEventListener('pointermove', e => { if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) clearTimeout(timer); });
+  ['pointerup', 'pointercancel'].forEach(n => box.addEventListener(n, () => { clearTimeout(timer); start = null; }));
+  box.addEventListener('click', e => {
+    const shot = e.target.closest('.shot');
+    if (!shot) return;
+    if (longDone) { e.stopPropagation(); e.preventDefault(); longDone = false; return; }
+    if (!S.sel) return;
+    e.stopPropagation(); e.preventDefault();
+    const i = S.sel.indexOf(shot.dataset.pid);
+    if (i >= 0) S.sel.splice(i, 1); else S.sel.push(shot.dataset.pid);
+    renderList();
+  }, true);
 }
 
 const emptyFiltered = () => `<div class="empty"><p>Rien ne correspond.</p><button class="btn" data-action="reset">Tout afficher</button></div>`;
@@ -967,7 +1052,7 @@ function renderDetail() {
   el.innerHTML = `
     <div class="d-hero${t.photoId ? '' : ' is-empty'}">
       ${t.photoId
-        ? `<button class="d-hero-img" data-action="view" data-ids="${t.photoId}" data-n="0"><img data-photo="${t.photoId}" alt="${esc(t.name)}"></button>`
+        ? `<div class="d-hero-img"><img data-photo="${t.photoId}" alt="${esc(t.name)}"></div>`
         : `<label class="d-hero-add"><span class="seal-xl">${k.mark}</span><small>＋ Photo</small><input type="file" accept="image/*" hidden data-hero-file></label>`}
       <div class="d-hero-bar">
         <button class="round-btn" data-action="back" aria-label="Retour">${ICONS.back}</button>
@@ -1842,7 +1927,7 @@ function route() {
   const tab = { t: 'explore', book: 'books' }[S.view] || S.view;
   $$('.tab[data-tab]').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   document.body.dataset.view = S.view;
-  if (S.view !== 'explore') hidePeek();
+  if (S.view !== 'explore') { hidePeek(); if (S.sel) { S.sel = null; paintSelBar(); } }
   render();
   if (S.view === 't') window.scrollTo(0, 0);
 }
@@ -1884,6 +1969,7 @@ function bind() {
     location.hash = g.dataset.go;
   });
   swipeBack($('.view-detail'));
+  setupSelection($('#results'));
   window.addEventListener('hashchange', route);
   $('#add-btn').addEventListener('click', addFlow);
 
