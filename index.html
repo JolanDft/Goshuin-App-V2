@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Goshuin</title>
+  <meta name="description" content="Carnet de goshuins à travers le Japon">
+  <meta name="theme-color" content="#f3ecdf">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Goshuin">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" crossorigin="">
+  <link rel="stylesheet" href="css/style.css">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('theme') || 'washi';</script>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <main id="app">
+    <!-- Explorer : carte ou liste -->
+    <section class="view view-explore" data-view="explore" hidden>
+      <div id="map"></div>
+      <div class="ex-top">
+        <div class="ex-bar">
+          <label class="ex-search">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+            <input type="search" id="q" placeholder="Temple, ville, préfecture" autocomplete="off" enterkeyhint="search">
+          </label>
+          <button class="round-btn" id="filter-btn" aria-label="Filtres">
+            <svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg><b id="filter-count" hidden></b>
+          </button>
+          <button class="round-btn" id="mode-btn" aria-label="Afficher la liste"></button>
+        </div>
+        <div class="ex-chips" id="type-chips">
+          <button data-type="all" class="on">Tout</button>
+          <button data-type="ecrit"><i>筆</i>Écrits</button>
+          <button data-type="imprime"><i>印</i>Imprimés</button>
+          <button data-type="goshuincho"><i>帳</i>Carnets</button>
+        </div>
+      </div>
+      <div class="ex-list" id="ex-list" hidden>
+        <div class="ex-list-head">
+          <div id="list-summary"></div>
+          <label class="sort-pill">
+            <svg viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>
+            <select id="sort">
+              <option value="recent">Date décroissante</option>
+              <option value="old">Date croissante</option>
+              <option value="rating">Note décroissante</option>
+              <option value="rating_asc">Note croissante</option>
+              <option value="spent">Prix décroissant</option>
+              <option value="cheap">Prix croissant</option>
+              <option value="name">Nom (A → Z)</option>
+              <option value="pref">Préfecture (nord → sud)</option>
+            </select>
+          </label>
+        </div>
+        <div id="results" class="cards"></div>
+      </div>
+      <button class="round-btn map-fit" id="map-fit" aria-label="Voir tout">
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+      <div class="map-empty" id="map-empty" hidden></div>
+      <div class="peek" id="peek" hidden></div>
+    </section>
+
+    <!-- Fiche d'un lieu -->
+    <section class="view view-detail" data-view="t" hidden></section>
+
+    <!-- Carnets -->
+    <section class="view view-books" data-view="books" hidden></section>
+    <section class="view view-book" data-view="book" hidden></section>
+
+    <!-- Bilan -->
+    <section class="view view-bilan" data-view="bilan" hidden></section>
+  </main>
+
+  <button class="fab" id="add-btn" aria-label="Ajouter"><span>＋</span></button>
+  <button class="theme-btn" id="theme-btn" aria-label="Changer de style">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" class="fill"/></svg>
+  </button>
+
+  <nav class="tabbar">
+    <a href="#/explore" class="tab" data-tab="explore">
+      <svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span>Explorer</span>
+    </a>
+    <a href="#/books" class="tab" data-tab="books">
+      <svg viewBox="0 0 24 24"><path d="M3 5l4-1 5 1 5-1 4 1v15l-4-1-5 1-5-1-4 1zM7 4v15M12 5v15M17 4v15"/></svg><span>Carnets</span>
+    </a>
+    <a href="#/bilan" class="tab" data-tab="bilan">
+      <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Bilan</span><i class="dot" id="backup-dot" hidden></i>
+    </a>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
