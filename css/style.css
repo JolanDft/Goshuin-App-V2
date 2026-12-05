@@ -17,8 +17,8 @@
   --shadow: 0 6px 20px rgba(60, 40, 20, .12);
   --shadow-s: 0 2px 8px rgba(60, 40, 20, .1);
   --glass: rgba(251, 247, 239, .9);
-  --title: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
-  --ui: "Zen Kaku Gothic New", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Segoe UI", sans-serif;
+  --title: "Shippori Mincho", "Noto Serif", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --ui: "Zen Kaku Gothic New", "Noto Sans", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Segoe UI", sans-serif;
   --radius: 18px;
   --paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .35 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   color-scheme: light;
@@ -57,7 +57,7 @@
   --shadow: 0 6px 24px rgba(0, 0, 0, .07);
   --shadow-s: 0 1px 4px rgba(0, 0, 0, .06);
   --glass: rgba(255, 255, 255, .92);
-  --title: "Zen Kaku Gothic New", -apple-system, sans-serif;
+  --title: "Zen Kaku Gothic New", "Noto Sans", -apple-system, sans-serif;
   --radius: 12px;
   --paper: none;
   color-scheme: light;
