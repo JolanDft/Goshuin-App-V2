@@ -160,11 +160,7 @@ textarea { resize: vertical; }
 [data-theme="minimal"] .fab { border-radius: 50%; transform: none; }
 [data-theme="minimal"] .fab span { transform: none; }
 body[data-view="t"] .fab, body[data-view="book"] .fab, body[data-view="bilan"] .fab { display: none; }
-.theme-btn { position: fixed; z-index: 1001; left: 14px; bottom: calc(var(--tabbar) + var(--safe-b) + 14px); width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line);
-  background: var(--glass); color: var(--ink); display: grid; place-items: center; box-shadow: var(--shadow-s); cursor: pointer; opacity: .85; }
-.theme-btn svg { width: 20px; height: 20px; }
-.theme-btn .fill { fill: currentColor; stroke: none; }
-body[data-view="book"] .theme-btn { display: none; }
+
 
 /* ---------- Explorer ---------- */
 .view-explore { position: fixed; inset: 0 0 calc(var(--tabbar) + var(--safe-b)) 0; padding: 0; max-width: none; }
@@ -234,7 +230,9 @@ body[data-view="explore"]:has(.peek:not([hidden])) .fab { bottom: calc(var(--tab
 /* Épingles */
 .maplibregl-map { font-family: var(--ui); }
 .maplibregl-ctrl-attrib { font-size: 10px; }
-.pin-wrap { width: 46px; height: 56px; position: relative; cursor: pointer; }
+.pin-wrap { width: 46px; height: 56px; cursor: pointer; }
+/* La position est gérée par MapLibre (absolue) : ne jamais la remplacer */
+.maplibregl-marker.pin-wrap { position: absolute; top: 0; left: 0; }
 .pin-wrap .pin { position: absolute; left: 3px; top: 0; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
   background: var(--card); border: 3px solid var(--card); color: var(--accent); font-family: var(--title); font-weight: 800; box-shadow: 0 3px 8px rgba(0, 0, 0, .35); }
 .pin-wrap .pin img { width: 100%; height: 100%; object-fit: cover; display: block; }

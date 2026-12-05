@@ -567,7 +567,7 @@ function createMap(el, opts = {}) {
   });
   m.touchZoomRotate.disableRotation();
   m.keyboard.disableRotation?.();
-  m.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+  m.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
   liveMaps.add(m);
   m.on('remove', () => liveMaps.delete(m));
   getStyle().then(style => m.setStyle(style || FALLBACK_STYLE));
@@ -657,7 +657,7 @@ function showPeek(id) {
   const el = $('#peek');
   el.hidden = false;
   el.innerHTML = `
-    <a class="peek-card${t.toat ? ' is-toat' : ''}" href="#/t/${t.id}">
+    <a class="peek-card${t.toat ? ' is-toat' : ''}" href="${S.type === 'goshuincho' && i.ps.some(p => p.item === 'goshuincho') ? `#/book/${i.ps.find(p => p.item === 'goshuincho').id}` : `#/t/${t.id}`}">
       ${i.cover ? `<div class="cover"><img data-photo="${i.cover}" alt=""></div>` : `<div class="cover cover-empty">${kindMark(t.kind)}</div>`}
       <div class="peek-main">
         <b class="peek-title">${esc(t.name)}</b>
@@ -1782,13 +1782,6 @@ function bind() {
   blockPageZoom();
   window.addEventListener('hashchange', route);
   $('#add-btn').addEventListener('click', addFlow);
-  $('#theme-btn').addEventListener('click', () => {
-    const ks = Object.keys(THEMES);
-    const next = ks[(ks.indexOf(theme) + 1) % ks.length];
-    applyTheme(next);
-    toast(`${THEMES[next].name} · ${THEMES[next].sub}`);
-    if (S.view === 'bilan') renderBilan();
-  });
 
   $('#type-chips').addEventListener('click', e => {
     const b = e.target.closest('[data-type]');
