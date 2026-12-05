@@ -1847,6 +1847,13 @@ function blockPageZoom() {
 
 function bind() {
   blockPageZoom();
+  // Les 3 onglets ne s'empilent pas dans l'historique : « retour » ne fait jamais passer d'un onglet à l'autre
+  $('.tabbar').addEventListener('click', e => {
+    const tab = e.target.closest('a.tab');
+    if (!tab) return;
+    e.preventDefault();
+    if (location.hash !== tab.getAttribute('href')) location.replace(tab.getAttribute('href'));
+  });
   swipeBack($('.view-detail'));
   window.addEventListener('hashchange', route);
   $('#add-btn').addEventListener('click', addFlow);
