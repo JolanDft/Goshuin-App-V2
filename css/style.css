@@ -518,3 +518,8 @@ body.selecting .fab { display: none; }
 .mb-cover { width: 84px; height: 122px; border-radius: 3px 8px 8px 3px; background: #6b2a22 center / cover no-repeat; box-shadow: 3px 5px 12px rgba(0, 0, 0, .25); }
 .mb-cover.none { background: var(--card); border: 2px dashed var(--line); box-shadow: none; display: grid; place-items: center; color: var(--ink-2); font-size: 1.4rem; }
 .move-bk small { font-size: .78rem; font-weight: 700; text-align: center; line-height: 1.3; }
+
+/* Les petites photos ne sont pas des éléments à part : toucher = toucher la carte */
+.card img, .shot img, .peek-card img, .cover img, .pin img, .add-thumb img, .org-img img, .p-more img { pointer-events: none; -webkit-user-drag: none; }
+.card, .shot, .peek-card { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+.shot, .shot-img img { transition: none; }

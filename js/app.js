@@ -963,7 +963,7 @@ function paintSelBar() {
     bar.className = 'sel-bar';
     document.body.appendChild(bar);
     bar.addEventListener('click', e => {
-      if (e.target.closest('[data-sel-cancel]')) { S.sel = null; renderList(); }
+      if (e.target.closest('[data-sel-cancel]')) { S.sel = null; updateSelUI(); }
       else if (e.target.closest('[data-sel-move]') && S.sel.length) moveToBook();
     });
   }
@@ -1002,6 +1002,20 @@ function moveToBook() {
   });
 }
 
+// Met à jour les numéros sans redessiner la grille (pas de clignotement des photos)
+function updateSelUI() {
+  $$('#results .shot').forEach(sh => {
+    const i = S.sel ? S.sel.indexOf(sh.dataset.pid) : -1;
+    sh.classList.toggle('is-sel', i >= 0);
+    let n = sh.querySelector('.sel-n');
+    if (i >= 0) {
+      if (!n) { n = document.createElement('span'); n.className = 'sel-n'; sh.prepend(n); }
+      n.textContent = i + 1;
+    } else n?.remove();
+  });
+  paintSelBar();
+}
+
 // Appui long sur un goshuin : démarre la sélection ; ensuite, toucher = sélectionner
 function setupSelection(box) {
   let timer = 0, start = null, longDone = false;
@@ -1016,7 +1030,7 @@ function setupSelection(box) {
       navigator.vibrate?.(15);
       if (!S.sel) S.sel = [];
       if (!S.sel.includes(shot.dataset.pid)) S.sel.push(shot.dataset.pid);
-      renderList();
+      updateSelUI();
     }, 450);
   });
   box.addEventListener('pointermove', e => { if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) clearTimeout(timer); });
@@ -1029,7 +1043,7 @@ function setupSelection(box) {
     e.stopPropagation(); e.preventDefault();
     const i = S.sel.indexOf(shot.dataset.pid);
     if (i >= 0) S.sel.splice(i, 1); else S.sel.push(shot.dataset.pid);
-    renderList();
+    updateSelUI();
   }, true);
 }
 
