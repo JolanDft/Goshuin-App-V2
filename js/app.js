@@ -1714,7 +1714,7 @@ function purchaseForm(templeId, existing, presetDate) {
       const n = +b.dataset.crop, ph = photos[n];
       const src = ph.blob || await blobOf(ph.id);
       if (!src) return;
-      const edited = await editPhoto(src);
+      const edited = await editPhoto(src, { full: true });   // déjà recadrée : on part de la photo entière
       if (!edited) return;
       const blob = await compress(edited);
       if (ph.existing) removed.push(ph.id);

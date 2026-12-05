@@ -116,7 +116,7 @@ function scanEffect(c) {
   return r;
 }
 
-export function editPhoto(blob) {
+export function editPhoto(blob, { full = false } = {}) {
   return new Promise(async resolve => {
     let src;
     try { src = await toCanvas(blob); } catch { resolve(blob); return; }
@@ -127,7 +127,7 @@ export function editPhoto(blob) {
       const mx = src.width * 0.06, my = src.height * 0.06;
       return [{ x: mx, y: my }, { x: src.width - mx, y: my }, { x: src.width - mx, y: src.height - my }, { x: mx, y: src.height - my }];
     };
-    quad = startQuad();
+    quad = full ? fullQuad() : startQuad();
 
     const el = document.createElement('div');
     el.className = 'editor';
@@ -162,6 +162,7 @@ export function editPhoto(blob) {
       done = true;
       window.removeEventListener('popstate', onPop);
       window.removeEventListener('resize', draw);
+      ro.disconnect();
       el.remove();
       resolve(res);
     };
@@ -202,8 +203,11 @@ export function editPhoto(blob) {
       const g = loupe.getContext('2d');
       const size = 240;
       g.fillStyle = '#000'; g.fillRect(0, 0, size, size);
-      const sw = 120 / 2.5 / view.k;
-      g.drawImage(src, p.x - sw / 2, p.y - sw / 2, sw, sw, 0, 0, size, size);
+      // Zone source limitée à l'image (Safari n'affiche rien si elle dépasse les bords)
+      const sw = 120 / 2.5 / view.k, sc = size / sw;
+      const sx = p.x - sw / 2, sy = p.y - sw / 2;
+      const x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(src.width, sx + sw), y1 = Math.min(src.height, sy + sw);
+      if (x1 > x0 && y1 > y0) g.drawImage(src, x0, y0, x1 - x0, y1 - y0, (x0 - sx) * sc, (y0 - sy) * sc, (x1 - x0) * sc, (y1 - y0) * sc);
       g.strokeStyle = '#f2c14e'; g.lineWidth = 2;
       g.beginPath(); g.moveTo(size / 2, size / 2 - 22); g.lineTo(size / 2, size / 2 + 22); g.moveTo(size / 2 - 22, size / 2); g.lineTo(size / 2 + 22, size / 2); g.stroke();
       const r = stage.getBoundingClientRect();
@@ -271,6 +275,9 @@ export function editPhoto(blob) {
       }
     });
     window.addEventListener('resize', draw);
+    // Redessine dès que la zone a sa vraie taille (évite un cadre mal placé au premier affichage)
+    const ro = new ResizeObserver(() => draw());
+    ro.observe(stage);
     requestAnimationFrame(draw);
   });
 }
