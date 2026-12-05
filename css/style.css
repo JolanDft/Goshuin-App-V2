@@ -496,3 +496,11 @@ input, textarea, .d-comment { -webkit-user-select: text; user-select: text; -web
 .tab { border: 0; background: none; font: inherit; cursor: pointer; }
 button.p-book { border: 0; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
 .dup-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+/* Goshuin double page */
+.acc-panel .acc-front.half-L, .acc-panel .acc-front.half-R { background-size: 200% 100%; }
+.acc-panel .acc-front.half-L { background-position: left center; }
+.acc-panel .acc-front.half-R { background-position: right center; }
+.purchase.has-photo.is-wide { grid-template-columns: 1fr; }
+.purchase.is-wide .p-cover { aspect-ratio: auto; background: transparent; }
+.purchase.is-wide .p-cover img { height: auto; object-fit: contain; }

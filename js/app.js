@@ -187,6 +187,19 @@ function thumbURL(id, max) {
   return thumbCache.get(key);
 }
 
+const dimCache = new Map();
+function photoDims(id) {
+  if (!dimCache.has(id)) dimCache.set(id, thumbURL(id, 400).then(u => new Promise(res => {
+    if (!u) return res(null);
+    const im = new Image();
+    im.onload = () => res({ w: im.naturalWidth, h: im.naturalHeight });
+    im.onerror = () => res(null);
+    im.src = u;
+  })));
+  return dimCache.get(id);
+}
+const isWide = d => d && d.w > d.h * 1.15;
+
 function hydratePhotos(root) {
   $$('img[data-photo]', root).forEach(async img => {
     if (img.src) return;
@@ -595,7 +608,7 @@ function softenStyle(st, P) {
     else if (l.type === 'line' && roadPlain.test(id)) p['line-color'] = /casing/.test(id) ? P.roadc : P.road;
     if (/^boundary/.test(id)) p['line-color'] = P.label;
     if (l.layout && l.layout['text-field']) {
-      l.layout['text-field'] = ['coalesce', ['get', 'name:fr'], ['get', 'name:latin'], ['get', 'name']];
+      l.layout['text-field'] = ['coalesce', ['get', 'name:fr'], ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']];
       p['text-color'] = P.label;
       p['text-halo-color'] = P.halo; p['text-halo-width'] = 1.4;
     }
@@ -993,6 +1006,10 @@ function renderDetail() {
       ${t.photoCredit ? `<a class="credit" href="${esc(t.photoCredit.url)}" target="_blank" rel="noopener">Photo : ${esc(t.photoCredit.author || 'auteur inconnu')}${t.photoCredit.license ? ` · ${esc(t.photoCredit.license)}` : ''} · Wikimedia Commons</a>` : ''}
     </div>`;
   hydratePhotos(el);
+  $$('.purchase.has-photo', el).forEach(card => {
+    const id = card.querySelector('.p-cover img')?.dataset.photo;
+    if (id) photoDims(id).then(d => { if (isWide(d)) card.classList.add('is-wide'); });
+  });
 }
 
 /* ---------- Bilan ---------- */
@@ -1164,17 +1181,21 @@ function setupShelf(shelf) {
 }
 
 let bookView = null;
-function renderBook() {
+async function renderBook() {
   const el = $('.view-book');
   const b = S.purchases.find(p => p.id === S.detailId && p.item === 'goshuincho');
   if (bookView) { bookView.destroy(); bookView = null; }
   if (!b) { el.innerHTML = `<div class="empty"><p>Ce carnet n'existe plus.</p><button class="btn" data-go="#/books">Carnets</button></div>`; return; }
   const gs = bookPages(b.id);
-  const pages = [
-    { photoId: b.photoIds?.[0], cls: 'is-cover' },
-    ...gs.map(g => ({ photoId: g.photoIds?.[0], cls: g.photoIds?.length ? '' : 'is-blank', g })),
-    { photoId: b.photoIds?.[1], cls: 'is-cover is-back' },
-  ];
+  const dims = await Promise.all(gs.map(g => g.photoIds?.[0] ? photoDims(g.photoIds[0]) : null));
+  if (S.view !== 'book' || S.detailId !== b.id) return;
+  const pages = [{ photoId: b.photoIds?.[0], cls: 'is-cover' }];
+  gs.forEach((g, n) => {
+    const ph = g.photoIds?.[0];
+    if (ph && isWide(dims[n])) pages.push({ photoId: ph, half: 'L', g }, { photoId: ph, half: 'R', g });
+    else pages.push({ photoId: ph, cls: ph ? '' : 'is-blank', g });
+  });
+  pages.push({ photoId: b.photoIds?.[1], cls: 'is-cover is-back' });
   el.innerHTML = `
     <div class="book-top">
       <button class="round-btn" data-action="books-back" aria-label="Retour">${ICONS.back}</button>
@@ -1183,18 +1204,19 @@ function renderBook() {
     </div>
     <div class="book-stage"></div>`;
   const count = $('.book-count', el);
-  const fi = S.bookFocus ? pages.findIndex(pg => pg.g?.id === S.bookFocus) : -1;
+  let fi = S.bookFocus ? pages.findIndex(pg => pg.g?.id === S.bookFocus) : -1;
+  if (fi > 0 && pages[fi].half === 'L') fi += 0.5;
   bookView = mountAccordion($('.book-stage', el), pages, {
     start: fi > 0 ? fi : null,
     photoURL: id => thumbURL(id, 900),
     onChange: i => {
       const g = pages[i]?.g;
-      count.textContent = g ? `${i} / ${gs.length} · ${bookTemple(g)?.name || ''}` : (i === 0 ? `${gs.length} goshuin${gs.length > 1 ? 's' : ''}` : 'Dos');
+      count.textContent = g ? `${gs.indexOf(g) + 1} / ${gs.length} · ${deMacron(bookTemple(g)?.name || '')}` : (i === 0 ? `${gs.length} goshuin${gs.length > 1 ? 's' : ''}` : 'Dos');
     },
     onTap: i => {
-      const withPhoto = pages.filter(p => p.photoId);
-      const k = withPhoto.indexOf(pages[i]);
-      if (k >= 0) viewer(withPhoto.map(p => p.photoId), k);
+      const ids = [...new Set(pages.filter(p => p.photoId).map(p => p.photoId))];
+      const k = ids.indexOf(pages[i]?.photoId);
+      if (k >= 0) viewer(ids, k);
     },
   });
 }
@@ -1946,6 +1968,19 @@ function bind() {
 
   window.addEventListener('hashchange', () => sessionStorage.setItem('nav', '1'));
 }
+
+function stripMacrons(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (/[ĀāĒēĪīŌōŪū]/.test(n.data)) n.data = deMacron(n.data);
+  if (root.querySelectorAll) root.querySelectorAll('[title], [aria-label], [placeholder]').forEach(e => {
+    ['title', 'aria-label', 'placeholder'].forEach(a => { const v = e.getAttribute(a); if (v && /[ĀāĒēĪīŌōŪū]/.test(v)) e.setAttribute(a, deMacron(v)); });
+  });
+}
+new MutationObserver(ms => ms.forEach(m => {
+  if (m.type === 'characterData') { if (/[ĀāĒēĪīŌōŪū]/.test(m.target.data)) m.target.data = deMacron(m.target.data); }
+  else m.addedNodes.forEach(nd => nd.nodeType === 3 ? (/[ĀāĒēĪīŌōŪū]/.test(nd.data) && (nd.data = deMacron(nd.data))) : nd.nodeType === 1 && stripMacrons(nd));
+})).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+stripMacrons(document.body);
 
 /* ---------- Démarrage ---------- */
 async function start() {

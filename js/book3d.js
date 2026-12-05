@@ -10,7 +10,7 @@ export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start 
   const RANGE = 2.2;   // pages dessinées de part et d'autre de la page regardée
   stage.innerHTML = `<div class="acc-floor"></div><div class="acc"><div class="acc-strip">${pages.map((p, i) => `
     <div class="acc-panel ${p.cls || ''}" data-i="${i}">
-      <div class="acc-face acc-front"${p.photoId ? ` data-src="${p.photoId}"` : ''}></div>
+      <div class="acc-face acc-front${p.half ? ' half-' + p.half : ''}"${p.photoId ? ` data-src="${p.photoId}"` : ''}></div>
       <div class="acc-face acc-back"></div>
       <div class="acc-shade"></div>
     </div>`).join('')}</div></div>`;
@@ -34,8 +34,12 @@ export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start 
     panels.forEach(p => { p.style.width = W + 'px'; p.style.height = H + 'px'; p.style.marginTop = (-H / 2) + 'px'; });
   };
 
+  // Goshuin double page : deux pages (moitié gauche, moitié droite) qui restent à plat ensemble
+  const pairCenter = i => pages[i]?.half === 'L' ? i + 0.5 : pages[i]?.half === 'R' ? i - 0.5 : null;
+  const snap = v => { const r = Math.min(n - 1, Math.max(0, Math.round(v))); return pairCenter(r) ?? r; };
   const angleFor = i => {
-    const d = Math.abs(i - f);
+    const c = pairCenter(i);
+    const d = c != null ? Math.abs(c - f) : Math.abs(i - f);
     if (d < 1e-3) return 0;
     const opened = FOLD * Math.min(1, d);
     const a = CLOSED + (opened - CLOSED) * open;
@@ -81,7 +85,7 @@ export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start 
     if (moving) anim = requestAnimationFrame(tick);
   }
   const kick = () => { if (!anim) anim = requestAnimationFrame(tick); };
-  const goTo = i => { target = clampF(Math.round(i)); if (openTarget < 1) openTarget = 1; kick(); };
+  const goTo = i => { target = clampF(snap(i)); if (openTarget < 1) openTarget = 1; kick(); };
 
   // Glisser (doigt / souris)
   let drag = null;
@@ -109,7 +113,7 @@ export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start 
     if (!d.moved) {
       const i = d.panel ? +d.panel.dataset.i : null;
       if (open < 0.5) { openTarget = 1; kick(); return; }
-      if (i != null && i !== Math.round(f)) goTo(i);
+      if (i != null && Math.abs(snap(i) - f) > 0.01) goTo(i);
       else if (i != null) onTap?.(i);
       return;
     }
