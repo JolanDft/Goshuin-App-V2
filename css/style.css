@@ -528,3 +528,4 @@ body.selecting .fab { display: none; }
    Seule la photo en plein écran reçoit les gestes (zoom, glisser). */
 img { pointer-events: none; -webkit-user-drag: none; user-drag: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .viewer img { pointer-events: auto; }
+.book-count { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; height: calc(2 * 1.35em + 2px); padding-bottom: 2px; max-width: 100%; }
