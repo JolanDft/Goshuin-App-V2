@@ -657,7 +657,7 @@ function showPeek(id) {
   const el = $('#peek');
   el.hidden = false;
   el.innerHTML = `
-    <a class="peek-card${t.toat ? ' is-toat' : ''}" href="${S.type === 'goshuincho' && i.ps.some(p => p.item === 'goshuincho') ? `#/book/${i.ps.find(p => p.item === 'goshuincho').id}` : `#/t/${t.id}`}">
+    <a class="peek-card${t.toat ? ' is-toat' : ''}" href="#/t/${t.id}">
       ${i.cover ? `<div class="cover"><img data-photo="${i.cover}" alt=""></div>` : `<div class="cover cover-empty">${kindMark(t.kind)}</div>`}
       <div class="peek-main">
         <b class="peek-title">${esc(t.name)}</b>
@@ -853,7 +853,7 @@ function renderList() {
   el.innerHTML = ps.length ? ps.map(p => {
     const t = byId[p.templeId];
     const ph = (p.photoIds || [])[0];
-    const href = p.item === 'goshuincho' ? `#/book/${p.id}` : `#/t/${t.id}`;
+    const href = `#/t/${t.id}`;
     return `<a class="shot${t.toat ? ' is-toat' : ''}" href="${href}">
       ${ph ? `<div class="shot-img"><img data-photo="${ph}" alt="" loading="lazy"></div>` : `<div class="shot-img shot-empty">${ITEMS[p.item]?.icon || ''}</div>`}
       <div class="shot-info"><b>${esc(t.name)}</b><span class="muted small">${p.date ? fmtShort(p.date) : '—'}${p.price !== '' && p.price != null ? ` · ${yen(p.price)}` : ''}</span></div>
@@ -1734,10 +1734,7 @@ async function importData(file) {
   render();
 }
 
-function updateBackupDot() {
-  const last = +localStorage.getItem('lastExport') || 0;
-  $('#backup-dot').hidden = !(S.purchases.length && (!last || Date.now() - last > 14 * 864e5));
-}
+function updateBackupDot() {}
 
 /* ---------- Navigation ---------- */
 const VIEWS = ['explore', 't', 'books', 'book', 'bilan'];
