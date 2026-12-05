@@ -729,7 +729,7 @@ function showPeek(id) {
   const el = $('#peek');
   el.hidden = false;
   el.innerHTML = `
-    <a class="peek-card${t.toat ? ' is-toat' : ''}" href="#/t/${t.id}">
+    <div class="peek-card${t.toat ? ' is-toat' : ''}" data-go="#/t/${t.id}">
       ${i.cover ? `<div class="cover"><img data-photo="${i.cover}" alt=""></div>` : `<div class="cover cover-empty">${kindMark(t.kind)}</div>`}
       <div class="peek-main">
         <b class="peek-title">${esc(t.name)}</b>
@@ -737,7 +737,7 @@ function showPeek(id) {
         <div class="row">${stars(t.rating)}${t.toat ? toatBadge() : ''}</div>
         <div class="row tags"><span class="mini-tags">${itemChips(i.ps)}</span>${i.total ? `<span class="price">${yen(i.total)}</span>` : ''}</div>
       </div>
-    </a>`;
+    </div>`;
   hydratePhotos(el);
 }
 function hidePeek() { const p = $('#peek'); if (p) p.hidden = true; }
@@ -891,7 +891,7 @@ function renderList() {
     sum(temples.length > 1 ? 'lieux' : 'lieu', temples.length, total);
     el.className = 'cards';
     el.innerHTML = temples.length ? temples.map(t => `
-      <a class="card${t.toat ? ' is-toat' : ''}" href="#/t/${t.id}">
+      <div class="card${t.toat ? ' is-toat' : ''}" data-go="#/t/${t.id}">
         ${t.cover ? `<div class="cover"><img data-photo="${t.cover}" alt="" loading="lazy"></div>` : `<div class="cover cover-empty">${kindMark(t.kind)}</div>`}
         <div class="card-main">
           <b class="card-title">${esc(t.name)}</b>
@@ -900,7 +900,7 @@ function renderList() {
           <div class="row">${stars(t.rating)}${t.toat ? toatBadge() : ''}</div>
           <div class="row tags"><span class="mini-tags">${itemChips(t.ps)}</span>${t.total ? `<span class="price">${yen(t.total)}</span>` : ''}</div>
         </div>
-      </a>`).join('') : emptyFiltered();
+      </div>`).join('') : emptyFiltered();
     hydratePhotos(el);
     return;
   }
@@ -926,10 +926,10 @@ function renderList() {
     const t = byId[p.templeId];
     const ph = (p.photoIds || [])[0];
     const href = `#/t/${t.id}`;
-    return `<a class="shot${t.toat ? ' is-toat' : ''}" href="${href}">
+    return `<div class="shot${t.toat ? ' is-toat' : ''}" data-go="${href}">
       ${ph ? `<div class="shot-img"><img data-photo="${ph}" alt="" loading="lazy"></div>` : `<div class="shot-img shot-empty">${ITEMS[p.item]?.icon || ''}</div>`}
       <div class="shot-info"><b>${esc(t.name)}</b><span class="muted small">${p.date ? fmtShort(p.date) : '—'}${p.price !== '' && p.price != null ? ` · ${yen(p.price)}` : ''}</span></div>
-    </a>`;
+    </div>`;
   }).join('') : emptyFiltered();
   if (!ps.length) el.className = 'cards';
   hydratePhotos(el);
@@ -947,7 +947,7 @@ const sortForDetail = ps => [...ps].sort((a, b) =>
 function renderDetail() {
   const t = S.temples.find(x => x.id === S.detailId);
   const el = $('.view-detail');
-  if (!t) { el.innerHTML = `<div class="empty"><p>Ce lieu n'existe plus.</p><a class="btn" href="#/explore">Explorer</a></div>`; return; }
+  if (!t) { el.innerHTML = `<div class="empty"><p>Ce lieu n'existe plus.</p><button class="btn" data-go="#/explore">Explorer</button></div>`; return; }
   const i = info(t);
   const k = KINDS[t.kind] || KINDS.tera;
   const where = [sameCity(t) ? '' : t.city, t.prefecture].filter(Boolean).join(', ');
@@ -982,8 +982,8 @@ function renderDetail() {
               </div>
               ${p.note ? `<div class="p-note">${esc(p.note)}</div>` : ''}
               <div class="p-date">${p.date ? fmtDate(p.date) : 'Date inconnue'}</div>
-              ${p.bookId && S.purchases.some(b => b.id === p.bookId) ? `<a class="p-book" href="#/book/${p.bookId}/${p.id}"><i>帳</i>${esc(bookTemple(S.purchases.find(b => b.id === p.bookId))?.name || 'Carnet')}</a>` : ''}
-              ${p.item === 'goshuincho' ? `<a class="p-book" href="#/book/${p.id}"><i>帳</i>Ouvrir le carnet</a>` : ''}
+              ${p.bookId && S.purchases.some(b => b.id === p.bookId) ? `<button class="p-book" data-go="#/book/${p.bookId}/${p.id}"><i>帳</i>${esc(bookTemple(S.purchases.find(b => b.id === p.bookId))?.name || 'Carnet')}</button>` : ''}
+              ${p.item === 'goshuincho' ? `<button class="p-book" data-go="#/book/${p.id}"><i>帳</i>Ouvrir le carnet</button>` : ''}
               ${p.price !== '' && p.price != null ? `<div class="p-price">${yen(p.price)}</div>` : ''}
               ${(p.photoIds || []).length > 1 ? `<div class="p-more">${p.photoIds.slice(1).map((id, n) => `<button class="thumb" data-action="view" data-ids="${p.photoIds.join(',')}" data-n="${n + 1}"><img data-photo="${id}" alt=""></button>`).join('')}</div>` : ''}
             </div>
@@ -1168,7 +1168,7 @@ function renderBook() {
   const el = $('.view-book');
   const b = S.purchases.find(p => p.id === S.detailId && p.item === 'goshuincho');
   if (bookView) { bookView.destroy(); bookView = null; }
-  if (!b) { el.innerHTML = `<div class="empty"><p>Ce carnet n'existe plus.</p><a class="btn" href="#/books">Carnets</a></div>`; return; }
+  if (!b) { el.innerHTML = `<div class="empty"><p>Ce carnet n'existe plus.</p><button class="btn" data-go="#/books">Carnets</button></div>`; return; }
   const gs = bookPages(b.id);
   const pages = [
     { photoId: b.photoIds?.[0], cls: 'is-cover' },
@@ -1527,7 +1527,7 @@ function templeForm(existing, preset = null) {
   F('name').addEventListener('input', () => {
     const v = norm(F('name').value).trim();
     const d = v.length > 2 && S.temples.find(x => x.id !== t.id && (norm(x.name).includes(v) || v.includes(norm(x.name))));
-    $('.dup', sh).innerHTML = d ? `Déjà visité : <a href="#/t/${d.id}" data-goto="${d.id}">${esc(d.name)}</a>` : '';
+    $('.dup', sh).innerHTML = d ? `Déjà visité : <button type="button" class="dup-link" data-goto="${d.id}">${esc(d.name)}</button>` : '';
   });
 
   sh.addEventListener('click', async e => {
@@ -1851,10 +1851,15 @@ function bind() {
   blockPageZoom();
   // Les 3 onglets ne s'empilent pas dans l'historique : « retour » ne fait jamais passer d'un onglet à l'autre
   $('.tabbar').addEventListener('click', e => {
-    const tab = e.target.closest('a.tab');
+    const tab = e.target.closest('.tab');
     if (!tab) return;
-    e.preventDefault();
-    if (location.hash !== tab.getAttribute('href')) location.replace(tab.getAttribute('href'));
+    if (location.hash !== tab.dataset.go) location.replace(tab.dataset.go);
+  });
+  document.addEventListener('click', e => {
+    const g = e.target.closest('[data-go]');
+    if (!g || g.closest('.tabbar') || g.closest('.sheet')) return;
+    if (e.target.closest('[data-action]') && e.target.closest('[data-action]') !== g && g.contains(e.target.closest('[data-action]'))) return;
+    location.hash = g.dataset.go;
   });
   swipeBack($('.view-detail'));
   window.addEventListener('hashchange', route);

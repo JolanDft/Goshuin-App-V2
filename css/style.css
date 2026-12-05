@@ -488,3 +488,11 @@ body[data-view="explore"]:has(.peek:not([hidden])) .fab { bottom: calc(var(--tab
   .sheet { border-radius: 26px; margin-bottom: 20px; }
   .sheet.full { height: min(880px, calc(100% - 40px)); }
 }
+
+/* Pas de sélection de texte ni de menu « copier » à l'appui long sur l'interface */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, .d-comment { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+[data-go] { cursor: pointer; }
+.tab { border: 0; background: none; font: inherit; cursor: pointer; }
+button.p-book { border: 0; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.dup-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
