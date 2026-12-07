@@ -120,7 +120,7 @@ function scanEffect(c) {
    Cherche le rectangle (goshuin, carnet…) qui se détache du fond :
    couleur du fond prise sur les bords, seuil automatique, plus grande zone,
    enveloppe convexe réduite à 4 coins. Renvoie null si le résultat n'est pas sûr. */
-export function detectQuad(src) {
+function maskQuad(src) {
   const S = 256, k = Math.min(1, S / Math.max(src.width, src.height));
   const w = Math.max(8, Math.round(src.width * k)), h = Math.max(8, Math.round(src.height * k));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -260,6 +260,266 @@ export function detectQuad(src) {
   for (let i = 1; i < 4; i++) if (hull[i].x + hull[i].y < hull[s0].x + hull[s0].y) s0 = i;
   const ord = [0, 1, 2, 3].map(i => hull[(s0 + i) % 4]);
   return ord.map(p => ({ x: Math.min(src.width, Math.max(0, p.x / k)), y: Math.min(src.height, Math.max(0, p.y / k)) }));
+}
+
+/* Détection par les bords droits : on cherche les lignes droites marquées de la photo
+   (transformée de Hough sur le gradient), puis le quadrilatère dont les 4 côtés
+   sont le mieux appuyés sur de vrais bords. Gère un carnet ouvert (pli entre deux pages). */
+function lineQuad(src) {
+  const S = 480, k = Math.min(1, S / Math.max(src.width, src.height));
+  const w = Math.max(16, Math.round(src.width * k)), h = Math.max(16, Math.round(src.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.filter = 'blur(0.7px)';
+  g.drawImage(src, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, N = w * h;
+  // Gradient (Sobel) sur chaque couleur, on garde la plus forte
+  const ch = [0, 1, 2].map(o => { const a = new Float32Array(N); for (let j = 0; j < N; j++) a[j] = d[j * 4 + o]; return a; });
+  const gx = new Float32Array(N), gy = new Float32Array(N), mag = new Float32Array(N);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const j = y * w + x;
+    let bx = 0, by = 0, bm = 0;
+    for (const a of ch) {
+      const sx = a[j - w + 1] + 2 * a[j + 1] + a[j + w + 1] - a[j - w - 1] - 2 * a[j - 1] - a[j + w - 1];
+      const sy = a[j + w - 1] + 2 * a[j + w] + a[j + w + 1] - a[j - w - 1] - 2 * a[j - w] - a[j - w + 1];
+      const m = sx * sx + sy * sy;
+      if (m > bm) { bm = m; bx = sx; by = sy; }
+    }
+    gx[j] = bx; gy[j] = by; mag[j] = Math.sqrt(bm);
+  }
+  // Seuil : 88e centile des gradients non nuls
+  const sample = []; for (let j = 0; j < N; j += 3) if (mag[j] > 0) sample.push(mag[j]);
+  sample.sort((a, b) => a - b);
+  const T = Math.min(90, Math.max(36, sample[Math.floor(sample.length * 0.6)] || 36));
+  const strong = new Uint8Array(N); for (let j = 0; j < N; j++) strong[j] = mag[j] > T ? 1 : 0;
+  // Hough : angle de la normale (0..179°) et distance
+  const NT = 180, D = Math.ceil(Math.hypot(w, h)), NR = 2 * D + 1;
+  const acc = new Float32Array(NT * NR);
+  const cs = new Float32Array(NT), sn = new Float32Array(NT);
+  for (let t = 0; t < NT; t++) { cs[t] = Math.cos(t * Math.PI / 180); sn[t] = Math.sin(t * Math.PI / 180); }
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const j = y * w + x;
+    if (!strong[j]) continue;
+    let a = Math.round(Math.atan2(gy[j], gx[j]) * 180 / Math.PI); if (a < 0) a += 180; if (a >= 180) a -= 180;
+    for (let dt = -3; dt <= 3; dt++) {
+      const t = (a + dt + NT) % NT;
+      const r = Math.round(x * cs[t] + y * sn[t]) + D;
+      acc[t * NR + r] += 1;
+    }
+  }
+  // Pics (suppression des non-maxima)
+  const peaks = [];
+  for (let t = 0; t < NT; t++) for (let r = 0; r < NR; r++) {
+    const v = acc[t * NR + r];
+    if (v < Math.min(w, h) * 0.18) continue;
+    let ok = true;
+    for (let dt = -2; dt <= 2 && ok; dt++) for (let dr = -3; dr <= 3; dr++) {
+      if (!dt && !dr) continue;
+      const tt = (t + dt + NT) % NT, rr = dt + t < 0 || dt + t >= NT ? 2 * D - (r + dr) : r + dr;
+      if (rr < 0 || rr >= NR) continue;
+      const u = acc[tt * NR + rr];
+      if (u > v || (u === v && (dt < 0 || (!dt && dr < 0)))) { ok = false; break; }
+    }
+    if (ok) peaks.push({ t, r: r - D, v });
+  }
+  peaks.sort((a, b) => b.v - a.v);
+  const L = p => ({ c: cs[p.t], s: sn[p.t], r: p.r, t: p.t, v: p.v });
+  const cand = peaks.slice(0, 300).map(L);
+  const inter = (a, b) => {
+    const den = a.c * b.s - a.s * b.c;
+    if (Math.abs(den) < 1e-6) return null;
+    return { x: (a.r * b.s - b.r * a.s) / den, y: (a.c * b.r - b.c * a.r) / den };
+  };
+  // Appui d'un côté : part des points du segment situés sur un vrai bord orienté pareil
+  const edgeAt = (x0, y0, nx, ny) => {
+    for (let o = -2; o <= 2; o++) {
+      const x = Math.round(x0 + nx * o), y = Math.round(y0 + ny * o);
+      if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue;
+      const j = y * w + x;
+      if (strong[j] && Math.abs(gx[j] * nx + gy[j] * ny) > 0.8 * mag[j]) return true;
+    }
+    return false;
+  };
+  // Marche le long d'une droite depuis p, dans le sens (ux, uy), tant que le bord continue
+  const runEnd = (p, ux, uy, nx, ny) => {
+    const gap = Math.max(w, h) * 0.04;
+    let last = 0, t = 0;
+    while (true) {
+      t += 1;
+      const x = p.x + ux * t, y = p.y + uy * t;
+      if (x < 0 || y < 0 || x > w - 1 || y > h - 1) break;
+      if (edgeAt(x, y, nx, ny)) last = t; else if (t - last > gap) break;
+    }
+    return { x: p.x + ux * last, y: p.y + uy * last, len: last };
+  };
+  // Contraste de couleur entre l'intérieur et l'extérieur d'un côté (c = point intérieur de référence)
+  const contrast = (p, q, c) => {
+    const len = Math.hypot(q.x - p.x, q.y - p.y); if (len < 4) return 0;
+    let nx = -(q.y - p.y) / len, ny = (q.x - p.x) / len;
+    const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+    if ((c.x - mx) * nx + (c.y - my) * ny < 0) { nx = -nx; ny = -ny; }
+    const off = Math.max(4, Math.min(w, h) * 0.02), n = 24;
+    const si = [0, 0, 0], so = [0, 0, 0]; let ni = 0, no = 0;
+    for (let i = 0; i < n; i++) {
+      const f = 0.1 + 0.8 * i / (n - 1), x0 = p.x + (q.x - p.x) * f, y0 = p.y + (q.y - p.y) * f;
+      for (const [sgn, acc] of [[1, si], [-1, so]]) {
+        const x = Math.round(x0 + nx * off * sgn), y = Math.round(y0 + ny * off * sgn);
+        if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        const j = (y * w + x) * 4;
+        acc[0] += d[j]; acc[1] += d[j + 1]; acc[2] += d[j + 2];
+        if (sgn > 0) ni++; else no++;
+      }
+    }
+    if (!ni || !no) return 0;
+    return Math.hypot(si[0] / ni - so[0] / no, si[1] / ni - so[1] / no, si[2] / ni - so[2] / no);
+  };
+  const cw = c => Math.max(0, Math.min(1, (c - 20) / 40));
+  const support = (p, q) => {
+    const len = Math.hypot(q.x - p.x, q.y - p.y), n = Math.max(12, Math.round(len / 2));
+    const nx = -(q.y - p.y) / len, ny = (q.x - p.x) / len;
+    let hit = 0, tot = 0;
+    for (let i = 0; i < n; i++) {
+      const f = 0.04 + 0.92 * i / (n - 1);
+      const x0 = p.x + (q.x - p.x) * f, y0 = p.y + (q.y - p.y) * f;
+      tot++;
+      for (let o = -2; o <= 2; o++) {
+        const x = Math.round(x0 + nx * o), y = Math.round(y0 + ny * o);
+        if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue;
+        const j = y * w + x;
+        if (!strong[j]) continue;
+        if (Math.abs(gx[j] * nx + gy[j] * ny) > 0.8 * mag[j]) { hit++; break; }
+      }
+    }
+    return hit / tot;
+  };
+  // Qualité d'une droite : longueur de bord net avec un vrai contraste de couleur de part et d'autre
+  // (élimine le grain du bois, les rayures de la table…)
+  const off = Math.max(4, Math.min(w, h) * 0.02);
+  const pix = (x, y) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= w || y >= h) return null; const j = (y * w + x) * 4; return [d[j], d[j + 1], d[j + 2]]; };
+  for (const l of cand) {
+    const ux = -l.s, uy = l.c, x0 = l.c * l.r, y0 = l.s * l.r;
+    let q = 0;
+    for (let t = -D; t <= D; t += 2) {
+      const x = x0 + ux * t, y = y0 + uy * t;
+      if (x < 1 || y < 1 || x > w - 2 || y > h - 2 || !edgeAt(x, y, l.c, l.s)) continue;
+      const a = pix(x + l.c * off, y + l.s * off), b = pix(x - l.c * off, y - l.s * off);
+      if (!a || !b) continue;
+      { const df = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); if (df > 30) q += Math.min(1, df / 60); }
+    }
+    l.q = q;
+  }
+  const pick = f => cand.filter(f).filter(l => l.q > Math.min(w, h) * 0.06).sort((a, b) => b.q - a.q).slice(0, 12);
+  const hor = pick(l => l.t > 55 && l.t < 125), ver = pick(l => l.t < 35 || l.t > 145);
+  if (hor.length < 2 && ver.length < 2) return null;
+  const areaOf = q => Math.abs(q.reduce((a, p, i) => { const n = q[(i + 1) % 4]; return a + p.x * n.y - n.x * p.y; }, 0)) / 2;
+  let best = null;
+  for (let i = 0; i < hor.length; i++) for (let i2 = i + 1; i2 < hor.length; i2++) {
+    let [top, bot] = [hor[i], hor[i2]];
+    if (top.r / top.s > bot.r / bot.s) [top, bot] = [bot, top];
+    for (let j = 0; j < ver.length; j++) for (let j2 = j + 1; j2 < ver.length; j2++) {
+      let [lef, rig] = [ver[j], ver[j2]];
+      const xa = (lef.r - lef.s * h / 2) / lef.c, xb = (rig.r - rig.s * h / 2) / rig.c;
+      if (xa > xb) [lef, rig] = [rig, lef];
+      const q = [inter(top, lef), inter(top, rig), inter(bot, rig), inter(bot, lef)];
+      if (q.some(p => !p || p.x < -w * 0.03 || p.y < -h * 0.03 || p.x > w * 1.03 || p.y > h * 1.03)) continue;
+      const A = areaOf(q);
+      if (A < N * 0.1 || A > N * 0.98) continue;
+      const ctr = { x: q.reduce((a, p) => a + p.x, 0) / 4, y: q.reduce((a, p) => a + p.y, 0) / 4 };
+      const sp = [0, 1, 2, 3].map(e => support(q[e], q[(e + 1) % 4]) * cw(contrast(q[e], q[(e + 1) % 4], ctr)));
+      const mn = Math.min(...sp);
+      if (mn < 0.35) continue;
+      const mean = sp.reduce((a, b) => a + b, 0) / 4;
+      const score = mean * (0.6 + 0.4 * mn) * Math.pow(A / N, 0.6);
+      if (!best || score > best.score) best = { q, score, mean, mn };
+    }
+  }
+  // Quatrième côté sans trait net (pli d'un carnet ouvert, photo coupée) : il est placé
+  // là où s'arrêtent les deux bords parallèles
+  const virt = (A, B, C, minLen) => {
+    const pa = inter(A, C), pb = inter(B, C);
+    if (!pa || !pb) return;
+    for (const sg of [1, -1]) {
+      const ua = { x: -A.s * sg, y: A.c * sg }, ub = { x: -B.s * sg, y: B.c * sg };
+      if (ua.x * ub.x + ua.y * ub.y < 0) { ub.x = -ub.x; ub.y = -ub.y; }
+      const ea = runEnd(pa, ua.x, ua.y, A.c, A.s), eb = runEnd(pb, ub.x, ub.y, B.c, B.s);
+      if (ea.len < minLen || eb.len < minLen) continue;
+      // Les deux bords doivent s'arrêter au même niveau ; si l'un continue plus loin
+      // (page voisine, ombre…), on coupe au niveau du plus court
+      const dx = ea.x - pa.x, dy = ea.y - pa.y, L1 = Math.hypot(dx, dy) || 1;
+      const ux = dx / L1, uy = dy / L1;
+      const proj = (eb.x - pb.x) * ux + (eb.y - pb.y) * uy;
+      const off0 = (pb.x - pa.x) * ux + (pb.y - pa.y) * uy;
+      const endA = L1, endB = proj + off0;
+      if (Math.abs(endA - endB) > Math.max(w, h) * 0.04) {
+        const e = Math.min(endA, endB);
+        if (endA > e) { const tt = e; ea.x = pa.x + ux * tt; ea.y = pa.y + uy * tt; }
+        else { const tt = (e - off0) / Math.max(0.5, (ub.x * ux + ub.y * uy)); eb.x = pb.x + ub.x * tt; eb.y = pb.y + ub.y * tt; }
+      }
+      const q0 = [pa, ea, eb, pb];
+      // remet dans l'ordre haut-gauche… via le centre
+      const cx = q0.reduce((a, p) => a + p.x, 0) / 4, cy = q0.reduce((a, p) => a + p.y, 0) / 4;
+      const q = q0.slice().sort((p, r) => Math.atan2(p.y - cy, p.x - cx) - Math.atan2(r.y - cy, r.x - cx));
+      const Ar = areaOf(q);
+      if (Ar < N * 0.1 || Ar > N * 0.98) continue;
+      const ctr = { x: (pa.x + ea.x + eb.x + pb.x) / 4, y: (pa.y + ea.y + eb.y + pb.y) / 4 };
+      const sp = [[pa, ea], [pb, eb], [pa, pb]].map(([u, v]) => support(u, v) * cw(contrast(u, v, ctr)));
+      const mn = Math.min(...sp);
+      if (mn < 0.45) continue;
+      const mean = (sp[0] + sp[1] + sp[2] + 0.5) / 4;
+      const score = mean * (0.6 + 0.4 * Math.min(mn, 0.5)) * Math.pow(Ar / N, 0.6) * 0.8;
+      if (!best || score > best.score) best = { q, score, mean, mn };
+    }
+  };
+  for (let i = 0; i < hor.length; i++) for (let i2 = i + 1; i2 < hor.length; i2++) for (const v of ver) virt(hor[i], hor[i2], v, w * 0.25);
+  for (let i = 0; i < ver.length; i++) for (let i2 = i + 1; i2 < ver.length; i2++) for (const v of hor) virt(ver[i], ver[i2], v, h * 0.25);
+  if (!best || best.mean < 0.55) return null;
+  {
+    // ordre haut-gauche, haut-droite, bas-droite, bas-gauche
+    const q = best.q, cx = q.reduce((a, p) => a + p.x, 0) / 4, cy = q.reduce((a, p) => a + p.y, 0) / 4;
+    q.sort((p, r) => Math.atan2(p.y - cy, p.x - cx) - Math.atan2(r.y - cy, r.x - cx));
+    let s0 = 0; for (let i = 1; i < 4; i++) if (q[i].x + q[i].y < q[s0].x + q[s0].y) s0 = i;
+    best.q = [0, 1, 2, 3].map(i => q[(s0 + i) % 4]);
+  }
+  // Affinage : droite des moindres carrés sur les pixels de bord le long de chaque côté
+  {
+    const q = best.q, lines = [];
+    for (let e = 0; e < 4; e++) {
+      const p = q[e], r = q[(e + 1) % 4], len = Math.hypot(r.x - p.x, r.y - p.y);
+      const ux = (r.x - p.x) / len, uy = (r.y - p.y) / len, nx = -uy, ny = ux;
+      let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+      const x0 = Math.max(1, Math.floor(Math.min(p.x, r.x) - 4)), x1 = Math.min(w - 2, Math.ceil(Math.max(p.x, r.x) + 4));
+      const y0 = Math.max(1, Math.floor(Math.min(p.y, r.y) - 4)), y1 = Math.min(h - 2, Math.ceil(Math.max(p.y, r.y) + 4));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const j = y * w + x;
+        if (!strong[j]) continue;
+        const t = (x - p.x) * ux + (y - p.y) * uy, dn = (x - p.x) * nx + (y - p.y) * ny;
+        if (t < len * 0.08 || t > len * 0.92 || Math.abs(dn) > 3) continue;
+        if (Math.abs(gx[j] * nx + gy[j] * ny) < 0.85 * mag[j]) continue;
+        n++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
+      }
+      if (n < len * 0.3) { lines.push(null); continue; }
+      const mx = sx / n, my = sy / n, cxx = sxx / n - mx * mx, cyy = syy / n - my * my, cxy = sxy / n - mx * my;
+      const ang = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+      lines.push({ mx, my, dx: Math.cos(ang), dy: Math.sin(ang) });
+    }
+    const X = (a, b) => {
+      const den = a.dx * b.dy - a.dy * b.dx;
+      if (Math.abs(den) < 1e-6) return null;
+      const t = ((b.mx - a.mx) * b.dy - (b.my - a.my) * b.dx) / den;
+      return { x: a.mx + t * a.dx, y: a.my + t * a.dy };
+    };
+    // côté sans appui : on garde la droite d'origine
+    const orig = e => { const p = q[e], r = q[(e + 1) % 4], len = Math.hypot(r.x - p.x, r.y - p.y); return { mx: p.x, my: p.y, dx: (r.x - p.x) / len, dy: (r.y - p.y) / len }; };
+    const Ls = lines.map((l, e) => l || orig(e));
+    const nq = [0, 1, 2, 3].map(i => X(Ls[(i + 3) % 4], Ls[i]));
+    if (nq.every((p, i) => p && Math.hypot(p.x - q[i].x, p.y - q[i].y) < Math.max(w, h) * 0.03)) best.q = nq;
+  }
+  return best.q.map(p => ({ x: Math.min(src.width, Math.max(0, p.x / k)), y: Math.min(src.height, Math.max(0, p.y / k)) }));
+}
+
+export function detectQuad(src) {
+  return lineQuad(src) || maskQuad(src);
 }
 
 export function editPhoto(blob, { full = false } = {}) {
