@@ -41,6 +41,7 @@ const ICONS = {
   map: svg('<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>'),
   list: svg('<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
+  trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   edit: svg('<path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/>'),
   pin: svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
   search: svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
@@ -974,11 +975,27 @@ function paintSelBar() {
     bar.addEventListener('click', e => {
       if (e.target.closest('[data-sel-cancel]')) { S.sel = null; updateSelUI(); }
       else if (e.target.closest('[data-sel-move]') && S.sel.length) moveToBook();
+      else if (e.target.closest('[data-sel-del]') && S.sel.length) deleteSelected();
     });
   }
-  bar.innerHTML = `<button class="btn ghost" data-sel-cancel>Annuler</button>
+  bar.innerHTML = `<button class="btn ghost sel-x" data-sel-cancel aria-label="Annuler">✕</button>
     <b>${S.sel.length} sélectionné${S.sel.length > 1 ? 's' : ''}</b>
+    <button class="btn sel-del" data-sel-del aria-label="Supprimer" ${S.sel.length ? '' : 'disabled'}>${ICONS.trash}</button>
     <button class="btn primary" data-sel-move ${S.sel.length ? '' : 'disabled'}>帳 Ranger</button>`;
+}
+
+async function deleteSelected() {
+  const n = S.sel.length, pl = n > 1 ? 's' : '';
+  const ok = await ask(`Supprimer ${n} goshuin${pl} ?`, '', [{ label: 'Supprimer', value: true, cls: 'danger' }]);
+  if (!ok || !S.sel) return;
+  for (const pid of S.sel) {
+    const p = await db.get('purchases', pid);
+    if (p) { await db.deletePurchase(p); (p.photoIds || []).forEach(id => urlCache.delete(id)); }
+  }
+  S.sel = null;
+  await load();
+  render();
+  toast(`${n} goshuin${pl} supprimé${pl}`);
 }
 
 function moveToBook() {
