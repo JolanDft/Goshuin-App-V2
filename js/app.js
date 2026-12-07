@@ -981,21 +981,28 @@ function paintSelBar() {
   bar.innerHTML = `<button class="btn ghost sel-x" data-sel-cancel aria-label="Annuler">✕</button>
     <b>${S.sel.length} sélectionné${S.sel.length > 1 ? 's' : ''}</b>
     <button class="btn sel-del" data-sel-del aria-label="Supprimer" ${S.sel.length ? '' : 'disabled'}>${ICONS.trash}</button>
-    <button class="btn primary" data-sel-move ${S.sel.length ? '' : 'disabled'}>帳 Ranger</button>`;
+    ${S.type === 'goshuincho' ? '' : `<button class="btn primary" data-sel-move ${S.sel.length ? '' : 'disabled'}>帳 Ranger</button>`}`;
 }
 
 async function deleteSelected() {
   const n = S.sel.length, pl = n > 1 ? 's' : '';
-  const ok = await ask(`Supprimer ${n} goshuin${pl} ?`, '', [{ label: 'Supprimer', value: true, cls: 'danger' }]);
+  const what = S.type === 'goshuincho' ? 'carnet' : 'goshuin';
+  const ok = await ask(`Supprimer ${n} ${what}${pl} ?`, '', [{ label: 'Supprimer', value: true, cls: 'danger' }]);
   if (!ok || !S.sel) return;
   for (const pid of S.sel) {
     const p = await db.get('purchases', pid);
-    if (p) { await db.deletePurchase(p); (p.photoIds || []).forEach(id => urlCache.delete(id)); }
+    if (!p) continue;
+    await db.deletePurchase(p); (p.photoIds || []).forEach(id => urlCache.delete(id));
+    // Les goshuins rangés dans un carnet supprimé ne sont plus rangés nulle part
+    for (const g of S.purchases.filter(x => x.bookId === pid)) {
+      const q = await db.get('purchases', g.id);
+      if (q) { q.bookId = ''; delete q.bookPage; await db.put('purchases', q); }
+    }
   }
   S.sel = null;
   await load();
   render();
-  toast(`${n} goshuin${pl} supprimé${pl}`);
+  toast(`${n} ${what}${pl} supprimé${pl}`);
 }
 
 function moveToBook() {
@@ -1048,7 +1055,7 @@ function setupSelection(box) {
   box.addEventListener('contextmenu', e => { if (e.target.closest('.shot')) e.preventDefault(); });
   box.addEventListener('pointerdown', e => {
     const shot = e.target.closest('.shot');
-    if (!shot || S.type === 'all' || S.type === 'goshuincho') return;
+    if (!shot || S.type === 'all') return;
     start = { x: e.clientX, y: e.clientY }; longDone = false;
     clearTimeout(timer);
     timer = setTimeout(() => {
