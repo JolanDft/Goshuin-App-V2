@@ -46,14 +46,15 @@ const ICONS = {
   pin: svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
   search: svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
   down: svg('<path d="M12 4v12M6 10l6 6 6-6M4 20h16"/>'),
-  up: svg('<path d="M12 20V8M6 14l6-6 6 6M4 4h16"/>'),
+  up: svg('<path d="M12 16V4M6 10l6-6 6 6M4 20h16"/>'),
 };
 
 /* ---------- Petits outils ---------- */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 // Lettres à macron (ō, ū…) affichées sans accent : les polices japonaises ne les ont pas
-const deMacron = s => String(s ?? '').replace(/[ĀāĒēĪīŌōŪū]/g, c => 'AaEeIiOoUu'['ĀāĒēĪīŌōŪū'.indexOf(c)]);
+const MACR = /[\u0100-\u017F\u01CD-\u01DC\u0302\u0304\u0306ÂâÎîÔôÛû]/;
+const deMacron = s => { s = String(s ?? ''); return MACR.test(s) ? s.normalize('NFD').replace(/([AaEeIiOoUu])[\u0304\u0306]/g, '$1').replace(/([AaIiOoUu])\u0302/g, '$1').normalize('NFC') : s; };
 const esc = s => deMacron(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const yen = n => (n === '' || n == null || isNaN(n)) ? '' : '¥' + Number(n).toLocaleString('ja-JP');
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -112,6 +113,12 @@ const money = n => localStorage.getItem('currency') === 'eur'
 /* ---------- Données ---------- */
 async function load() {
   [S.temples, S.purchases] = await Promise.all([db.getAll('temples'), db.getAll('purchases')]);
+  // Noms enregistrés avec des lettres à macron (ō, ū…) : on les remplace une fois pour toutes
+  for (const t of S.temples) {
+    let ch = false;
+    for (const k of ['name', 'city', 'address', 'prefecture', 'comment']) if (typeof t[k] === 'string' && MACR.test(t[k])) { const v = deMacron(t[k]); if (v !== t[k]) { t[k] = v; ch = true; } }
+    if (ch) await db.put('temples', t);
+  }
   if (await autoAssignBooks()) S.purchases = await db.getAll('purchases');
 }
 
@@ -1134,7 +1141,7 @@ function renderDetail() {
             </div>
           </div>`).join('')}
       </div>
-      <button class="btn primary wide add-goshuin" data-action="add-purchase">＋ Goshuin</button>
+      <button class="btn primary wide add-goshuin" data-action="add-purchase">＋ Achat</button>
       ${t.photoCredit ? `<a class="credit" href="${esc(t.photoCredit.url)}" target="_blank" rel="noopener">Photo : ${esc(t.photoCredit.author || 'auteur inconnu')}${t.photoCredit.license ? ` · ${esc(t.photoCredit.license)}` : ''} · Wikimedia Commons</a>` : ''}
     </div>`;
   hydratePhotos(el);
@@ -1185,8 +1192,8 @@ async function renderBilan() {
     <section class="b-card b-backup">
       <p class="${days === null || days > 14 ? 'warn' : 'muted'}">${days === null ? 'Jamais sauvegardé' : days === 0 ? 'Sauvegardé aujourd\'hui' : `Sauvegardé il y a ${days} jour${days > 1 ? 's' : ''}`}<span class="muted"> · ${usage}</span></p>
       <div class="b-row">
-        <button class="btn primary" data-action="export">${ICONS.down} Exporter</button>
-        <label class="btn">${ICONS.up} Importer<input type="file" accept=".json,application/json" id="import-file" hidden></label>
+        <button class="btn primary" data-action="export">${ICONS.up} Exporter</button>
+        <label class="btn">${ICONS.down} Importer<input type="file" accept=".json,application/json" id="import-file" hidden></label>
       </div>
     </section>
 
@@ -1205,12 +1212,13 @@ function setupSortable(box, itemSel, onDone) {
     const item = grip.closest(itemSel);
     if (!item) return;
     const items = () => $$(itemSel, box);
-    let y0 = e.clientY;
+    let y0 = e.clientY, lastY = e.clientY, raf = 0;
     item.classList.add('dragging');
-    // On déplace les voisins (jamais l'élément tenu) pour ne pas perdre le doigt
-    const move = ev => {
-      ev.preventDefault();
-      item.style.transform = `translateY(${ev.clientY - y0}px)`;
+    // Zone qui défile (la feuille) : défilement auto quand le doigt approche du bord
+    let sc = box.parentElement;
+    while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+    const place = () => {
+      item.style.transform = `translateY(${lastY - y0}px)`;
       const list = items(), i = list.indexOf(item);
       const r = item.getBoundingClientRect(), mid = r.top + r.height / 2;
       const prev = list[i - 1], next = list[i + 1];
@@ -1222,11 +1230,31 @@ function setupSortable(box, itemSel, onDone) {
         const h = item.getBoundingClientRect().top;
         box.insertBefore(next, item);
         y0 += item.getBoundingClientRect().top - h;
-      } else return;
-      item.style.transform = `translateY(${ev.clientY - y0}px)`;
+      } else return false;
+      item.style.transform = `translateY(${lastY - y0}px)`;
       items().forEach((x, n) => { const r = $('.rank', x); if (r) r.textContent = n + 1; });
+      return true;
+    };
+    const auto = () => {
+      raf = 0;
+      if (!sc || sc === document.body) return;
+      const r = sc.getBoundingClientRect(), edge = 80;
+      const v = lastY < r.top + edge ? -Math.ceil((r.top + edge - lastY) / 3) : lastY > r.bottom - edge ? Math.ceil((lastY - r.bottom + edge) / 3) : 0;
+      if (!v) return;
+      const before = sc.scrollTop;
+      sc.scrollTop += v;
+      const d = sc.scrollTop - before;
+      if (d) { y0 -= d; while (place()); }
+      raf = requestAnimationFrame(auto);
+    };
+    const move = ev => {
+      ev.preventDefault();
+      lastY = ev.clientY;
+      while (place());
+      if (!raf) raf = requestAnimationFrame(auto);
     };
     const up = async () => {
+      cancelAnimationFrame(raf); raf = 0;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
@@ -1357,7 +1385,7 @@ function organizeBook(b) {
   const gs = bookPages(b.id);
   const sh = openSheet(`
     <header class="sheet-head"><button class="icon-btn" data-close aria-label="Fermer">✕</button>
-      <h2>Organiser<small>${esc(bookName(b))}</small></h2><span style="width:36px"></span></header>
+      <h2>Organiser<small>${esc(bookName(b))}</small></h2><button class="btn small primary" data-org-save>OK</button></header>
     <div class="sheet-body">
       <div class="org-list">${gs.map((g, n) => `<div class="org-item" data-id="${g.id}">
         <span class="rank">${n + 1}</span>
@@ -1368,24 +1396,29 @@ function organizeBook(b) {
       </div>`).join('') || '<p class="muted">Aucun goshuin.</p>'}</div>
     </div>`, 'full');
   hydratePhotos(sh);
-  const saveOrder = async ids => {
-    for (const [n, id] of ids.entries()) {
+  // Rien n'est enregistré avant « OK »
+  const removed = new Set();
+  setupSortable($('.org-list', sh), '.org-item', () => {});
+  sh.addEventListener('click', async e => {
+    const out = e.target.closest('[data-out]');
+    if (out) {
+      removed.add(out.dataset.out);
+      out.closest('.org-item').remove();
+      $$('.org-item', sh).forEach((x, n) => { $('.rank', x).textContent = n + 1; });
+      return;
+    }
+    if (!e.target.closest('[data-org-save]')) return;
+    for (const id of removed) {
+      const p = await db.get('purchases', id);
+      if (p) { p.bookId = ''; delete p.bookPage; await db.put('purchases', p); }
+    }
+    for (const [n, id] of $$('.org-item', sh).map(x => x.dataset.id).entries()) {
       const p = await db.get('purchases', id);
       if (p && p.bookPage !== n + 1) { p.bookPage = n + 1; await db.put('purchases', p); }
     }
     await load();
-  };
-  setupSortable($('.org-list', sh), '.org-item', saveOrder);
-  sh.addEventListener('click', async e => {
-    const out = e.target.closest('[data-out]');
-    if (!out) return;
-    const p = await db.get('purchases', out.dataset.out);
-    if (!p) return;
-    p.bookId = ''; delete p.bookPage;
-    await db.put('purchases', p);
-    out.closest('.org-item').remove();
-    await saveOrder($$('.org-item', sh).map(x => x.dataset.id));
-    $$('.org-item', sh).forEach((x, n) => { $('.rank', x).textContent = n + 1; });
+    await closeSheet();
+    toast('Ordre enregistré');
   });
   sh.parentElement._onClose = () => { if (S.view === 'book') renderBook(); };
 }
@@ -1514,7 +1547,7 @@ function addFlow() {
     mine.innerHTML = found.length ? `<span class="flabel">Déjà visités</span>${found.map(t => `
       <button type="button" class="add-row" data-mine="${t.id}">
         ${t.photoId ? `<span class="add-thumb"><img data-photo="${t.photoId}" alt=""></span>` : `<span class="add-thumb seal">${kindMark(t.kind)}</span>`}
-        <span class="add-txt"><b>${esc(t.name)}</b><small>${esc(place(t))}</small></span><span class="add-go">＋ goshuin</span>
+        <span class="add-txt"><b>${esc(t.name)}</b><small>${esc(place(t))}</small></span><span class="add-go">＋ achat</span>
       </button>`).join('')}` : '';
     hydratePhotos(mine);
   };
@@ -1637,7 +1670,7 @@ function templeForm(existing, preset = null) {
 
   const applyPlace = (p, overwrite) => {
     t.lat = p.lat; t.lng = p.lng;
-    const set = (n, v) => { if (v && (overwrite || !F(n).value)) F(n).value = v; };
+    const set = (n, v) => { if (v && (overwrite || !F(n).value)) F(n).value = deMacron(v); };
     set('name', p.name || (overwrite ? p.label : ''));
     set('nameJp', p.nameJp);
     set('prefecture', p.prefecture);
@@ -2032,8 +2065,13 @@ function bind() {
   $('#mode-btn').addEventListener('click', () => setMode(S.mode === 'map' ? 'list' : 'map'));
   $('#filter-btn').addEventListener('click', filterSheet);
   let qt = 0;
+  $('#q-clear').addEventListener('click', e => {
+    e.preventDefault();
+    $('#q').value = ''; $('#q').dispatchEvent(new Event('input'));
+  });
   $('#q').addEventListener('input', e => {
     S.f.q = e.target.value;
+    $('#q-clear').hidden = !S.f.q;
     clearTimeout(qt);
     qt = setTimeout(() => { renderExplore(); if (S.mode === 'map' && S.f.q) fitAll(); }, S.mode === 'map' ? 300 : 0);
   });
@@ -2043,6 +2081,7 @@ function bind() {
     S.f = { q: '', pref: '', city: '', kind: '', year: '', rating: '' };
     S.type = 'all';
     $('#q').value = '';
+    $('#q-clear').hidden = true;
     renderExplore();
   };
 
@@ -2104,16 +2143,26 @@ function bind() {
 
 function stripMacrons(root) {
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let n = w.nextNode(); n; n = w.nextNode()) if (/[ĀāĒēĪīŌōŪū]/.test(n.data)) n.data = deMacron(n.data);
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (MACR.test(n.data)) n.data = deMacron(n.data);
   if (root.querySelectorAll) root.querySelectorAll('[title], [aria-label], [placeholder]').forEach(e => {
-    ['title', 'aria-label', 'placeholder'].forEach(a => { const v = e.getAttribute(a); if (v && /[ĀāĒēĪīŌōŪū]/.test(v)) e.setAttribute(a, deMacron(v)); });
+    ['title', 'aria-label', 'placeholder'].forEach(a => { const v = e.getAttribute(a); if (v && MACR.test(v)) e.setAttribute(a, deMacron(v)); });
   });
 }
 new MutationObserver(ms => ms.forEach(m => {
-  if (m.type === 'characterData') { if (/[ĀāĒēĪīŌōŪū]/.test(m.target.data)) m.target.data = deMacron(m.target.data); }
-  else m.addedNodes.forEach(nd => nd.nodeType === 3 ? (/[ĀāĒēĪīŌōŪū]/.test(nd.data) && (nd.data = deMacron(nd.data))) : nd.nodeType === 1 && stripMacrons(nd));
+  if (m.type === 'characterData') { if (MACR.test(m.target.data)) m.target.data = deMacron(m.target.data); }
+  else m.addedNodes.forEach(nd => nd.nodeType === 3 ? (MACR.test(nd.data) && (nd.data = deMacron(nd.data))) : nd.nodeType === 1 && stripMacrons(nd));
 })).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 stripMacrons(document.body);
+// Saisie : une lettre à macron tapée ou collée devient la lettre simple
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (!/^(INPUT|TEXTAREA)$/.test(el.tagName) || !MACR.test(el.value)) return;
+  const v = deMacron(el.value);
+  if (v === el.value) return;
+  const pos = el.selectionStart;
+  el.value = v;
+  try { el.setSelectionRange(pos, pos); } catch {}
+}, true);
 
 /* ---------- Démarrage ---------- */
 async function start() {

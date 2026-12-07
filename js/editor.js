@@ -120,7 +120,7 @@ export function editPhoto(blob, { full = false } = {}) {
   return new Promise(async resolve => {
     let src;
     try { src = await toCanvas(blob); } catch { resolve(blob); return; }
-    let quad, step = 'crop', warped = null, scan = true, done = false;
+    let quad, step = 'crop', warped = null, scan = false, done = false;
     const fullQuad = () => [{ x: 0, y: 0 }, { x: src.width, y: 0 }, { x: src.width, y: src.height }, { x: 0, y: src.height }];
     // Cadre de départ légèrement rentré, pour que les poignées soient visibles
     const startQuad = () => {
@@ -148,7 +148,6 @@ export function editPhoto(blob, { full = false } = {}) {
       </div>
       <div class="ed-bar ed-bar-result" hidden>
         <button type="button" data-ed="back">‹ Recadrer</button>
-        <button type="button" data-ed="scan" class="on">Effet scan</button>
       </div>`;
     document.body.appendChild(el);
     const stage = el.querySelector('.ed-stage');
@@ -265,7 +264,7 @@ export function editPhoto(blob, { full = false } = {}) {
           b.disabled = true; b.textContent = '…';
           await new Promise(r => setTimeout(r, 30));
           const raw = warp(src, quad);
-          warped = { raw, scan: scanEffect(raw) };
+          warped = { raw, scan: raw };
           b.disabled = false;
           setStep('result');
         } else {
