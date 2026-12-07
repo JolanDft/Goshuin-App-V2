@@ -116,6 +116,152 @@ function scanEffect(c) {
   return r;
 }
 
+/* ---------- Recadrage automatique ----------
+   Cherche le rectangle (goshuin, carnet…) qui se détache du fond :
+   couleur du fond prise sur les bords, seuil automatique, plus grande zone,
+   enveloppe convexe réduite à 4 coins. Renvoie null si le résultat n'est pas sûr. */
+export function detectQuad(src) {
+  const S = 256, k = Math.min(1, S / Math.max(src.width, src.height));
+  const w = Math.max(8, Math.round(src.width * k)), h = Math.max(8, Math.round(src.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.filter = 'blur(1px)';
+  g.drawImage(src, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, N = w * h;
+  // Couleur du fond : médiane de la bordure (3 % de chaque côté)
+  const b = Math.max(2, Math.round(Math.min(w, h) * 0.03));
+  const ring = [[], [], []];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (x >= b && x < w - b && y >= b && y < h - b) continue;
+    const i = (y * w + x) * 4; ring[0].push(d[i]); ring[1].push(d[i + 1]); ring[2].push(d[i + 2]);
+  }
+  const med = a => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
+  const bg = ring.map(med);
+  // Distance au fond + seuil d'Otsu
+  const dist = new Float32Array(N), hist = new Uint32Array(256);
+  for (let j = 0; j < N; j++) {
+    const i = j * 4, dr = d[i] - bg[0], dg = d[i + 1] - bg[1], db = d[i + 2] - bg[2];
+    const v = Math.min(255, Math.sqrt(dr * dr * .3 + dg * dg * .59 + db * db * .11) * 1.6);
+    dist[j] = v; hist[v | 0]++;
+  }
+  let sum = 0; for (let v = 0; v < 256; v++) sum += v * hist[v];
+  let sB = 0, wB = 0, best = 0, th = 40;
+  for (let v = 0; v < 256; v++) {
+    wB += hist[v]; if (!wB) continue;
+    const wF = N - wB; if (!wF) break;
+    sB += v * hist[v];
+    const mB = sB / wB, mF = (sum - sB) / wF, bt = wB * wF * (mB - mF) ** 2;
+    if (bt > best) { best = bt; th = v; }
+  }
+  th = Math.max(th, 18);
+  let m = new Uint8Array(N);
+  for (let j = 0; j < N; j++) m[j] = dist[j] > th ? 1 : 0;
+  // Ouverture (érosion puis dilatation) : coupe les fils fins qui relient au fond
+  const morph = (a, er) => {
+    const o = new Uint8Array(N);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const j = y * w + x;
+      let all = 1, any = 0;
+      for (let dy = -w; dy <= w; dy += w) for (let dx = -1; dx <= 1; dx++) { const v = a[j + dy + dx]; all &= v; any |= v; }
+      o[j] = er ? all : any;
+    }
+    return o;
+  };
+  m = morph(morph(m, true), false);
+  // Plus grande zone connexe
+  const lab = new Int32Array(N); let bestL = 0, bestN = 0, L = 0;
+  const st = new Int32Array(N);
+  for (let j0 = 0; j0 < N; j0++) {
+    if (!m[j0] || lab[j0]) continue;
+    L++; let sp = 0, n = 0; st[sp++] = j0; lab[j0] = L;
+    while (sp) {
+      const j = st[--sp]; n++;
+      const x = j % w;
+      if (x > 0 && m[j - 1] && !lab[j - 1]) { lab[j - 1] = L; st[sp++] = j - 1; }
+      if (x < w - 1 && m[j + 1] && !lab[j + 1]) { lab[j + 1] = L; st[sp++] = j + 1; }
+      if (j >= w && m[j - w] && !lab[j - w]) { lab[j - w] = L; st[sp++] = j - w; }
+      if (j < N - w && m[j + w] && !lab[j + w]) { lab[j + w] = L; st[sp++] = j + w; }
+    }
+    if (n > bestN) { bestN = n; bestL = L; }
+  }
+  if (bestN < N * 0.08) return null;
+  // Enveloppe convexe (points de bord de chaque ligne)
+  const pts = [];
+  for (let y = 0; y < h; y++) {
+    let a = -1, z = -1;
+    for (let x = 0; x < w; x++) if (lab[y * w + x] === bestL) { if (a < 0) a = x; z = x; }
+    if (a >= 0) { pts.push({ x: a, y }); if (z !== a) pts.push({ x: z + 1, y }); }
+  }
+  for (let x = 0; x < w; x++) {
+    let a = -1, z = -1;
+    for (let y = 0; y < h; y++) if (lab[y * w + x] === bestL) { if (a < 0) a = y; z = y; }
+    if (a >= 0) { pts.push({ x, y: a }); if (z !== a) pts.push({ x, y: z + 1 }); }
+  }
+  const edgePts = pts.slice();
+  pts.sort((p, q) => p.x - q.x || p.y - q.y);
+  const cr = (o, p, q) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
+  const lo = [], hi = [];
+  for (const p of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (hi.length > 1 && cr(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+  let hull = lo.slice(0, -1).concat(hi.slice(0, -1));
+  if (hull.length < 4) return null;
+  // Réduit l'enveloppe à 4 coins en retirant à chaque fois le sommet qui coûte le moins de surface
+  while (hull.length > 4) {
+    let bi = 0, bc = Infinity;
+    for (let i = 0; i < hull.length; i++) {
+      const a = hull[(i + hull.length - 1) % hull.length], p = hull[i], q = hull[(i + 1) % hull.length];
+      const cost = Math.abs(cr(a, p, q));
+      if (cost < bc) { bc = cost; bi = i; }
+    }
+    hull.splice(bi, 1);
+  }
+  const area = q => Math.abs(q.reduce((s, p, i) => { const n = q[(i + 1) % 4]; return s + p.x * n.y - n.x * p.y; }, 0)) / 2;
+  const A = area(hull);
+  // Contrôles : taille raisonnable, zone bien remplie (vrai rectangle), angles pas trop tordus
+  if (A < N * 0.1 || A > N * 0.97 || bestN / A < 0.88) return null;
+  for (let i = 0; i < 4; i++) {
+    const a = hull[(i + 3) % 4], p = hull[i], q = hull[(i + 1) % 4];
+    const v1 = { x: a.x - p.x, y: a.y - p.y }, v2 = { x: q.x - p.x, y: q.y - p.y };
+    const cos = (v1.x * v2.x + v1.y * v2.y) / (Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y));
+    if (Math.abs(cos) > 0.5) return null;
+  }
+  // Affinage : droite ajustée sur les points du bord le long de chaque côté, puis intersections
+  {
+    const lines = [];
+    for (let i = 0; i < 4; i++) {
+      const A = hull[i], B = hull[(i + 1) % 4], L = Math.hypot(B.x - A.x, B.y - A.y);
+      const ux = (B.x - A.x) / L, uy = (B.y - A.y) / L;
+      let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, n = 0;
+      for (const p of edgePts) {
+        const t = (p.x - A.x) * ux + (p.y - A.y) * uy, dn = Math.abs((p.x - A.x) * uy - (p.y - A.y) * ux);
+        if (t < L * 0.12 || t > L * 0.88 || dn > 4) continue;
+        sx += p.x; sy += p.y; sxx += p.x * p.x; syy += p.y * p.y; sxy += p.x * p.y; n++;
+      }
+      if (n < 8) { lines.push(null); continue; }
+      const mx = sx / n, my = sy / n, cxx = sxx / n - mx * mx, cyy = syy / n - my * my, cxy = sxy / n - mx * my;
+      const ang = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+      lines.push({ mx, my, dx: Math.cos(ang), dy: Math.sin(ang) });
+    }
+    if (lines.every(Boolean)) {
+      const inter = (l1, l2) => {
+        const den = l1.dx * l2.dy - l1.dy * l2.dx;
+        if (Math.abs(den) < 1e-6) return null;
+        const t = ((l2.mx - l1.mx) * l2.dy - (l2.my - l1.my) * l2.dx) / den;
+        return { x: l1.mx + t * l1.dx, y: l1.my + t * l1.dy };
+      };
+      const ref = [0, 1, 2, 3].map(i => inter(lines[(i + 3) % 4], lines[i]));
+      if (ref.every(p => p && Math.hypot(p.x - hull[ref.indexOf(p)].x, p.y - hull[ref.indexOf(p)].y) < Math.max(w, h) * 0.08)) hull = ref;
+    }
+  }
+  // Ordre : haut-gauche, haut-droite, bas-droite, bas-gauche
+  const cx = hull.reduce((s, p) => s + p.x, 0) / 4, cy = hull.reduce((s, p) => s + p.y, 0) / 4;
+  hull.sort((p, q) => Math.atan2(p.y - cy, p.x - cx) - Math.atan2(q.y - cy, q.x - cx));
+  let s0 = 0;
+  for (let i = 1; i < 4; i++) if (hull[i].x + hull[i].y < hull[s0].x + hull[s0].y) s0 = i;
+  const ord = [0, 1, 2, 3].map(i => hull[(s0 + i) % 4]);
+  return ord.map(p => ({ x: Math.min(src.width, Math.max(0, p.x / k)), y: Math.min(src.height, Math.max(0, p.y / k)) }));
+}
+
 export function editPhoto(blob, { full = false } = {}) {
   return new Promise(async resolve => {
     let src;
@@ -127,7 +273,8 @@ export function editPhoto(blob, { full = false } = {}) {
       const mx = src.width * 0.06, my = src.height * 0.06;
       return [{ x: mx, y: my }, { x: src.width - mx, y: my }, { x: src.width - mx, y: src.height - my }, { x: mx, y: src.height - my }];
     };
-    quad = full ? fullQuad() : startQuad();
+    const autoQuad = () => { try { return detectQuad(src); } catch { return null; } };
+    quad = full ? fullQuad() : (autoQuad() || startQuad());
 
     const el = document.createElement('div');
     el.className = 'editor';
@@ -255,7 +402,7 @@ export function editPhoto(blob, { full = false } = {}) {
       if (!b) return;
       const a = b.dataset.ed;
       if (a === 'cancel') history.back();
-      else if (a === 'rotate') { src = rotate90(src); quad = startQuad(); draw(); }
+      else if (a === 'rotate') { src = rotate90(src); quad = autoQuad() || startQuad(); draw(); }
       else if (a === 'full') { quad = fullQuad(); draw(); }
       else if (a === 'back') setStep('crop');
       else if (a === 'scan') { scan = !scan; b.classList.toggle('on', scan); draw(); }

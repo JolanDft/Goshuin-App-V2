@@ -1141,7 +1141,7 @@ function renderDetail() {
             </div>
           </div>`).join('')}
       </div>
-      <button class="btn primary wide add-goshuin" data-action="add-purchase">＋ Achat</button>
+      <button class="btn primary wide add-goshuin" data-action="add-purchase" aria-label="Ajouter un achat"><span class="plus-big">＋</span></button>
       ${t.photoCredit ? `<a class="credit" href="${esc(t.photoCredit.url)}" target="_blank" rel="noopener">Photo : ${esc(t.photoCredit.author || 'auteur inconnu')}${t.photoCredit.license ? ` · ${esc(t.photoCredit.license)}` : ''} · Wikimedia Commons</a>` : ''}
     </div>`;
   hydratePhotos(el);
@@ -1547,7 +1547,7 @@ function addFlow() {
     mine.innerHTML = found.length ? `<span class="flabel">Déjà visités</span>${found.map(t => `
       <button type="button" class="add-row" data-mine="${t.id}">
         ${t.photoId ? `<span class="add-thumb"><img data-photo="${t.photoId}" alt=""></span>` : `<span class="add-thumb seal">${kindMark(t.kind)}</span>`}
-        <span class="add-txt"><b>${esc(t.name)}</b><small>${esc(place(t))}</small></span><span class="add-go">＋ achat</span>
+        <span class="add-txt"><b>${esc(t.name)}</b><small>${esc(place(t))}</small></span><span class="add-go">＋</span>
       </button>`).join('')}` : '';
     hydratePhotos(mine);
   };
