@@ -28,11 +28,11 @@ const THEMES = {
   nuit: { name: 'Nuit', sub: 'Sanctuaire de nuit' },
   matsuri: { name: 'Matsuri', sub: 'Fête & feux d\'artifice' },
   sakura: { name: 'Printemps', sub: 'Cerisiers en fleurs', season: 1 },
-  natsu: { name: 'Été', sub: 'Soleil & poissons rouges', season: 1 },
+  natsu: { name: 'Été', sub: 'Plaine verdoyante', season: 1 },
   aki: { name: 'Automne', sub: 'Érables rouges', season: 1 },
   fuyu: { name: 'Hiver', sub: 'Neige & tsubaki', season: 1 },
 };
-const THEME_BG = { washi: '#f3ecdf', nuit: '#0f1522', matsuri: '#1a0b2e', sakura: '#fcf0f3', natsu: '#e9f7fc', aki: '#2a170f', fuyu: '#edf3f9' };
+const THEME_BG = { washi: '#f3ecdf', nuit: '#0f1522', matsuri: '#1a0b2e', sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9' };
 const FX_THEMES = ['matsuri', 'sakura', 'natsu', 'aki', 'fuyu'];
 const APP_VERSION = '2.1';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
@@ -661,8 +661,8 @@ const MAP_PAL = {
     label: '#ffe6c2', halo: 'rgba(26,11,46,.9)', shadow: '#000000', light: '#5a2f80', accent: '#2c1648', relief: [0.5, 0.42, 0.15] },
   sakura: { bg: '#fbf0f2', water: '#c9e1ef', wood: '#e4ecd8', grass: '#ecf1e2', res: '#f6e8ec', mw: '#f4b8ca', mwc: '#e597ae', road: '#fffafb', roadc: '#efd8df',
     label: '#5a3546', halo: 'rgba(255,250,252,.92)', shadow: '#8a6a78', light: '#ffffff', accent: '#c9a6b4', relief: [0.32, 0.28, 0.1] },
-  natsu: { bg: '#eef8f2', water: '#8fd4ec', wood: '#bfe3b0', grass: '#d2edc4', res: '#eef4ec', mw: '#ffd76a', mwc: '#f2b300', road: '#ffffff', roadc: '#cfe5ec',
-    label: '#14394a', halo: 'rgba(255,255,255,.92)', shadow: '#4c7584', light: '#ffffff', accent: '#9fc6d2', relief: [0.38, 0.32, 0.12] },
+  natsu: { bg: '#e8f3df', water: '#9ed3ea', wood: '#a9d891', grass: '#c3e6ad', res: '#eaf2e4', mw: '#f6dc7a', mwc: '#e2bd3c', road: '#ffffff', roadc: '#cde0c4',
+    label: '#1d3a26', halo: 'rgba(255,255,255,.92)', shadow: '#4f6d5a', light: '#ffffff', accent: '#a9c79a', relief: [0.42, 0.34, 0.12] },
   aki: { bg: '#2e1b12', water: '#1d1a22', wood: '#4a2414', grass: '#4d2e16', res: '#362117', mw: '#ea5f2a', mwc: '#8a3417', road: '#5a3826', roadc: '#3a2318',
     label: '#fbe2c6', halo: 'rgba(42,23,15,.9)', shadow: '#000000', light: '#6b4430', accent: '#3d2519', relief: [0.5, 0.42, 0.15] },
   fuyu: { bg: '#f1f5fa', water: '#b9cfe4', wood: '#e8eef4', grass: '#f0f4f8', res: '#eaeff5', mw: '#d6dfea', mwc: '#b8c6d6', road: '#ffffff', roadc: '#d6e0ea',

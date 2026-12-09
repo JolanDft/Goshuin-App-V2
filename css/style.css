@@ -746,10 +746,10 @@ html[data-fx="1"] .d-hero.is-empty { background: linear-gradient(color-mix(in sr
   color-scheme: light;
 }
 [data-theme="natsu"] {
-  --bg: #e9f7fc; --bg-2: #d8f0f8; --card: rgba(255, 255, 255, .93); --ink: #0e2e3c; --ink-2: #4c7584; --line: #c8e6ef;
-  --accent: #f0503a; --accent-2: #d4361f; --accent-soft: #ffe0d8; --gold: #f2b300; --gold-soft: #fff1c4; --on-accent: #fff;
-  --shadow: 0 8px 24px rgba(14, 90, 120, .14); --shadow-s: 0 2px 10px rgba(14, 90, 120, .1); --glass: rgba(246, 252, 255, .9);
-  --paper: radial-gradient(circle at 92% 8%, rgba(255, 226, 120, .55), transparent 32%), radial-gradient(ellipse at 50% 120%, rgba(64, 190, 230, .45), transparent 60%), radial-gradient(ellipse at 0% 50%, rgba(255, 255, 255, .8), transparent 55%);
+  --bg: #e6f4fb; --bg-2: #d5ecf6; --card: rgba(255, 255, 255, .92); --ink: #183224; --ink-2: #4f6d5a; --line: #cfe6d6;
+  --accent: #3f9a45; --accent-2: #2b7a34; --accent-soft: #dcf0d6; --gold: #f2b300; --gold-soft: #fff1c4; --on-accent: #fff;
+  --shadow: 0 8px 24px rgba(40, 100, 60, .14); --shadow-s: 0 2px 10px rgba(40, 100, 60, .1); --glass: rgba(248, 253, 250, .9);
+  --paper: linear-gradient(180deg, #e6f4fb 0, #d6eefa 45%, #e4f4e2 75%, #cde9c3 100%);
   color-scheme: light;
 }
 [data-theme="aki"] {
@@ -768,7 +768,7 @@ html[data-fx="1"] .d-hero.is-empty { background: linear-gradient(color-mix(in sr
 }
 /* Pastilles de choix */
 .theme-swatch.t-sakura i { background: radial-gradient(circle at 72% 32%, #fff 0 7%, #f7a8c0 8% 16%, transparent 17%), radial-gradient(circle at 35% 70%, #f7a8c0 0 9%, transparent 10%), linear-gradient(135deg, #fcf0f3 50%, #f3b7c9 50% 70%, #6b4a3a 70%); }
-.theme-swatch.t-natsu i { background: radial-gradient(circle at 78% 26%, #ffd33a 0 14%, transparent 15%), radial-gradient(ellipse at 50% 120%, #2bb4e0 0 45%, transparent 46%), linear-gradient(160deg, #e9f7fc 55%, #9fdcf0 55%); }
+.theme-swatch.t-natsu i { background: radial-gradient(ellipse at 30% 30%, #fff 0 16%, transparent 17%), radial-gradient(ellipse at 20% 130%, #4e9e40 0 52%, transparent 53%), radial-gradient(ellipse at 85% 140%, #6eb85c 0 55%, transparent 56%), linear-gradient(180deg, #bfe4f6, #e6f4fb); }
 .theme-swatch.t-aki i { background: radial-gradient(circle at 70% 35%, #ea5f2a 0 12%, transparent 13%), radial-gradient(circle at 35% 62%, #eab33e 0 9%, transparent 10%), linear-gradient(135deg, #2a170f 50%, #a8321b 50% 66%, #ea5f2a 66% 82%, #eab33e 82%); }
 .theme-swatch.t-fuyu i { background: radial-gradient(circle at 25% 30%, #fff 0 5%, transparent 6%), radial-gradient(circle at 70% 55%, #fff 0 6%, transparent 7%), radial-gradient(circle at 50% 80%, #c8304a 0 8%, transparent 9%), linear-gradient(170deg, #cfdeee 30%, #edf3f9 30% 70%, #ffffff 70%); }
 .set-seasons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 4px; }
@@ -778,7 +778,7 @@ html[data-fx="1"] .d-hero.is-empty { background: linear-gradient(color-mix(in sr
 
 /* Touches propres à chaque saison */
 [data-theme="sakura"] .page-title { background: linear-gradient(90deg, #c23a66, #f07ca0 45%, #c23a66); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 7s linear infinite; }
-[data-theme="natsu"] .page-title { background: linear-gradient(90deg, #0a6e92, #18a6d4 40%, #f0503a 60%, #0a6e92); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 6s linear infinite; }
+[data-theme="natsu"] .page-title { background: linear-gradient(90deg, #2b7a34, #3f9a45 35%, #2a8fc0 60%, #2b7a34); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 6s linear infinite; }
 [data-theme="aki"] .page-title { background: linear-gradient(90deg, #eab33e, #ea5f2a 40%, #c43a1c 60%, #eab33e); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 8s linear infinite; }
 [data-theme="fuyu"] .page-title { background: linear-gradient(90deg, #18293b, #6f93bd 45%, #18293b); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 9s linear infinite; }
 :is([data-theme="sakura"], [data-theme="natsu"], [data-theme="aki"], [data-theme="fuyu"]) .page-title .seal,
@@ -794,11 +794,11 @@ html[data-fx="1"] .d-hero.is-empty { background: linear-gradient(color-mix(in sr
 @keyframes ss-frost { 0%, 100% { box-shadow: 0 0 0 rgba(140, 180, 230, 0); } 50% { box-shadow: 0 0 16px rgba(140, 180, 230, .9); } }
 /* bouton + et carte des dépenses */
 [data-theme="sakura"] .fab { background: linear-gradient(150deg, #f07ca0, #c23a66); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(226, 85, 127, .45); }
-[data-theme="natsu"] .fab { background: linear-gradient(150deg, #ff7b4a, #f0503a); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(240, 80, 58, .4); }
+[data-theme="natsu"] .fab { background: linear-gradient(150deg, #62b146, #2b7a34); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(43, 122, 52, .4); }
 [data-theme="aki"] .fab { background: linear-gradient(150deg, #ff8b3d, #c43a1c); box-shadow: 0 0 0 3px var(--gold), 0 8px 24px rgba(234, 95, 42, .5); }
 [data-theme="fuyu"] .fab { background: linear-gradient(150deg, #e0566c, #a3213a); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(200, 48, 74, .35); }
 [data-theme="sakura"] .b-money { background: linear-gradient(120deg, #f07ca0, #e2557f, #f7b2c7, #f07ca0); background-size: 300% 300%; animation: mt-flow 9s ease infinite; }
-[data-theme="natsu"] .b-money { background: linear-gradient(120deg, #18a6d4, #0a6e92, #2bc4e8, #18a6d4); background-size: 300% 300%; animation: mt-flow 8s ease infinite; }
+[data-theme="natsu"] .b-money { background: linear-gradient(120deg, #3f9a45, #2a8fc0, #62b146, #3f9a45); background-size: 300% 300%; animation: mt-flow 8s ease infinite; }
 [data-theme="aki"] .b-money { background: linear-gradient(120deg, #c43a1c, #ea5f2a, #eab33e, #c43a1c); background-size: 300% 300%; animation: mt-flow 9s ease infinite; }
 [data-theme="fuyu"] .b-money { background: linear-gradient(120deg, #3a5f8c, #6f93bd, #a9c3e0, #3a5f8c); background-size: 300% 300%; animation: mt-flow 10s ease infinite; }
 :is([data-theme="sakura"], [data-theme="natsu"], [data-theme="aki"], [data-theme="fuyu"]) .btn.primary,

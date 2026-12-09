@@ -1,13 +1,14 @@
 /* 2.1 : les quatre saisons, dessinées en fond (même toile que les feux du Matsuri).
    sakura : pétales qui tombent en tournoyant + branche de cerisier fleurie
-   natsu  : soleil qui rayonne, bulles de ramune qui montent, poissons rouges
+   natsu  : plaine verdoyante à la Ghibli (collines, nuages qui passent, graines de pissenlit) + branche verte
    aki    : feuilles d'érable qui tombent en virevoltant + branche d'érable
    fuyu   : neige sur trois profondeurs + branche enneigée et tsubaki rouges
-   Faire défiler la page donne un coup de vent. */
+   Faire défiler la page donne un coup de vent.
+   De temps en temps, un visiteur traverse : oiseau, papillon, libellule, vol d'oies, grue… */
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
-let cv, g, W = 0, H = 0, dpr = 1, raf = 0, scene = null, parts = [], lastT = 0, gust = 0, decor = null, fish = [];
+let cv, g, W = 0, H = 0, dpr = 1, raf = 0, scene = null, parts = [], lastT = 0, gust = 0, decor = null, visitor = null, nextVisit = 0, clouds = [];
 
 function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -86,6 +87,19 @@ const DECOR = {
         x.save(); x.translate(tx + rand(-10, 10), ty + rand(-6, 10)); x.rotate(rand(-0.6, 0.6));
         x.fillStyle = pick(['#d8401f', '#ea5f2a', '#f08a2c', '#eab33e', '#b8301a']);
         mapleShape(x, rand(9, 14)); x.fill(); x.restore();
+      }
+    });
+  },
+  natsu(x, w, h) {
+    const tips = branch(x, w, h, '#4a3b26', 6);
+    tips.forEach(([tx, ty, d]) => {
+      const n = d === 0 ? 4 : 2;
+      for (let i = 0; i < n; i++) {
+        x.save(); x.translate(tx + rand(-8, 8), ty + rand(-6, 8)); x.rotate(rand(0, 6.3));
+        x.fillStyle = pick(['#4f9e3a', '#62b146', '#3d8a34', '#7cc35a', '#58a83f']);
+        x.beginPath(); x.ellipse(0, -7, 4.6, 9, 0, 0, 7); x.fill();
+        x.strokeStyle = 'rgba(30,70,25,.45)'; x.lineWidth = 0.8; x.beginPath(); x.moveTo(0, 1); x.lineTo(0, -14); x.stroke();
+        x.restore();
       }
     });
   },
@@ -184,48 +198,134 @@ const SCENES = {
     },
   },
   natsu: {
-    max: 26,
-    spawn: (p, first) => Object.assign(p, { x: rand(0, W), y: first ? rand(H * 0.2, H) : H + rand(5, 30), r: rand(3, 9), vy: rand(16, 34), sw: rand(0.6, 1.4), ph: rand(0, 6.3), a: rand(0.35, 0.7) }),
+    max: 16, decor: DECOR.natsu,
+    // graines de pissenlit qui flottent dans la brise
+    spawn: (p, first) => Object.assign(p, { x: first ? rand(0, W) : rand(-30, -5), y: rand(H * 0.15, H * 0.85), r: rand(4, 7), vx: rand(14, 30), vy: rand(-6, 4), sw: rand(0.6, 1.4), ph: rand(0, 6.3), a: rand(0.55, 0.9), rot: rand(0, 6.3) }),
     update: (p, dt, t) => {
-      p.y -= (p.vy + gust * 60) * dt; p.x += Math.sin(t * p.sw + p.ph) * 10 * dt;
-      return p.y > -20;
+      p.x += (p.vx + gust * 110) * dt; p.y += (p.vy + Math.sin(t * p.sw + p.ph) * 12) * dt; p.rot += 0.4 * dt;
+      return p.x < W + 20 && p.y > -20 && p.y < H + 20;
     },
     draw: p => {
-      g.globalAlpha = p.a;
-      g.strokeStyle = 'rgba(30,150,200,.7)'; g.lineWidth = 1.2;
-      g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.stroke();
-      g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(p.x - p.r * 0.35, p.y - p.r * 0.35, p.r * 0.25, 0, 7); g.fill();
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.globalAlpha = p.a;
+      g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 0.9;
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * p.r, Math.sin(a) * p.r); g.stroke(); }
+      g.strokeStyle = 'rgba(120,100,60,.6)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, p.r * 1.4); g.stroke();
+      g.restore();
     },
     back: t => {
-      // Soleil en haut à droite, rayons qui tournent lentement
-      const cx = W - 34, cy = 40, R = 26;
-      g.save(); g.translate(cx, cy); g.rotate(t * 0.15);
-      g.globalAlpha = 0.55; g.strokeStyle = '#ffc21a'; g.lineWidth = 3; g.lineCap = 'round';
-      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, l = i % 2 ? 14 : 22; g.beginPath(); g.moveTo(Math.cos(a) * (R + 6), Math.sin(a) * (R + 6)); g.lineTo(Math.cos(a) * (R + 6 + l), Math.sin(a) * (R + 6 + l)); g.stroke(); }
-      g.restore();
-      const gr = g.createRadialGradient(cx, cy, 2, cx, cy, R * 3);
-      gr.addColorStop(0, 'rgba(255,214,70,.55)'); gr.addColorStop(1, 'rgba(255,214,70,0)');
-      g.globalAlpha = 1; g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R * 3, 0, 7); g.fill();
-      g.fillStyle = '#ffd33a'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
-      // poissons rouges qui traversent doucement
-      if (fish.length < 2 && Math.random() < 0.004) fish.push({ x: -40, y: rand(H * 0.35, H * 0.8), v: rand(18, 30), ph: rand(0, 6), s: rand(0.8, 1.2), dir: 1 });
-      fish = fish.filter(f => f.x < W + 60);
-      fish.forEach(f => {
-        f.x += f.v * (1 / 60) * f.dir;
-        const yy = f.y + Math.sin(t * 1.5 + f.ph) * 8, tail = Math.sin(t * 8 + f.ph) * 0.4;
-        g.save(); g.translate(f.x, yy); g.scale(f.s, f.s); g.globalAlpha = 0.85;
-        g.fillStyle = '#f0503a';
-        g.beginPath(); g.ellipse(0, 0, 14, 7, 0, 0, 7); g.fill();
-        g.save(); g.translate(-12, 0); g.rotate(tail);
-        g.fillStyle = 'rgba(240,80,58,.75)'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-14, -12, -16, -4); g.quadraticCurveTo(-10, 0, -16, 6); g.quadraticCurveTo(-12, 10, 0, 0); g.fill();
+      // gros nuages d'été qui passent lentement
+      if (!clouds.length) for (let i = 0; i < 3; i++) clouds.push({ x: rand(-50, W), y: rand(H * 0.12, H * 0.42), s: rand(0.7, 1.25), v: rand(4, 9) });
+      for (const c of clouds) {
+        c.x += c.v * (1 / 60) * (1 + gust * 3);
+        if (c.x - 120 * c.s > W) { c.x = -140 * c.s; c.y = rand(H * 0.12, H * 0.42); c.s = rand(0.7, 1.25); }
+        g.save(); g.translate(c.x, c.y); g.scale(c.s, c.s); g.globalAlpha = 0.9;
+        g.fillStyle = 'rgba(160,190,210,.35)';
+        g.beginPath(); g.ellipse(4, 26, 92, 14, 0, 0, 7); g.fill();
+        g.fillStyle = '#ffffff';
+        [[-50, 10, 34], [-14, -6, 44], [30, 4, 36], [62, 14, 26], [-80, 18, 22]].forEach(([x0, y0, r]) => { g.beginPath(); g.arc(x0, y0, r, 0, 7); g.fill(); });
+        g.fillRect(-90, 14, 168, 24);
         g.restore();
-        g.fillStyle = '#fff'; g.beginPath(); g.arc(7, -2, 2, 0, 7); g.fill();
-        g.fillStyle = '#111'; g.beginPath(); g.arc(7.6, -2, 1, 0, 7); g.fill();
-        g.restore();
-      });
+      }
+      // collines vertes en trois plans, l'herbe ondule
+      const base = H - 70;
+      const hill = (y, amp, freq, phase, col, sway) => {
+        g.fillStyle = col; g.beginPath(); g.moveTo(0, H);
+        for (let x = 0; x <= W + 10; x += 10) g.lineTo(x, y - amp * Math.sin(x * freq + phase) - Math.sin(x * 0.05 + t * 1.2) * sway);
+        g.lineTo(W, H); g.closePath(); g.fill();
+      };
+      g.globalAlpha = 1;
+      hill(base - 150, 26, 0.009, 1.2, 'rgba(150,205,130,.55)', 0.6);
+      hill(base - 90, 34, 0.012, 3.1, 'rgba(110,184,92,.7)', 1);
+      hill(base - 30, 22, 0.016, 0.4, 'rgba(78,158,64,.85)', 1.5);
+      // touffes d'herbe au premier plan
+      g.strokeStyle = 'rgba(60,130,50,.9)'; g.lineWidth = 1.5;
+      for (let i = 0; i < 18; i++) {
+        const x0 = (i * 97.3) % W, y0 = base - 30 - 22 * Math.sin(x0 * 0.016 + 0.4) + 6;
+        const bend = Math.sin(t * 1.6 + i) * 4 + gust * 10;
+        for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(x0 + k * 3, y0); g.quadraticCurveTo(x0 + k * 3 + bend * 0.4, y0 - 8, x0 + k * 4 + bend, y0 - 14 - Math.abs(k) * -2); g.stroke(); }
+      }
     },
   },
 };
+
+/* ---------- Visiteurs occasionnels ---------- */
+function bird(x, y, s, flap, col) {
+  g.strokeStyle = col; g.lineWidth = 2; g.lineCap = 'round';
+  const w = Math.sin(flap) * 0.7;
+  g.beginPath(); g.moveTo(x - 9 * s, y - 6 * s * w); g.quadraticCurveTo(x - 4 * s, y - 2 * s, x, y); g.quadraticCurveTo(x + 4 * s, y - 2 * s, x + 9 * s, y - 6 * s * w); g.stroke();
+}
+const VISITORS = {
+  // papillon blanc et jaune qui volète en zigzag
+  butterfly: v => {
+    const fl = Math.abs(Math.sin(v.t * 14)) * 0.9 + 0.1;
+    const x = v.x, y = v.y + Math.sin(v.t * 3) * 18;
+    g.save(); g.translate(x, y); g.rotate(Math.sin(v.t * 2) * 0.25);
+    g.fillStyle = v.col;
+    g.beginPath(); g.ellipse(-5 * fl, -4, 6 * fl, 5, -0.5, 0, 7); g.ellipse(5 * fl, -4, 6 * fl, 5, 0.5, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(-4 * fl, 4, 4 * fl, 3.4, 0.4, 0, 7); g.ellipse(4 * fl, 4, 4 * fl, 3.4, -0.4, 0, 7); g.fill();
+    g.strokeStyle = '#3b2a20'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(0, -6); g.lineTo(0, 7); g.stroke();
+    g.restore();
+  },
+  // libellule rapide qui s'arrête un instant puis repart
+  dragonfly: v => {
+    const stop = Math.sin(v.t * 1.3) > 0.6;
+    const x = v.x, y = v.y + Math.sin(v.t * 5) * 4;
+    g.save(); g.translate(x, y); g.rotate(v.dir > 0 ? 0 : Math.PI);
+    g.fillStyle = 'rgba(200,235,255,.55)'; g.strokeStyle = 'rgba(80,130,160,.5)'; g.lineWidth = 0.6;
+    const wv = Math.sin(v.t * 60) * 0.15;
+    [[-2, -1], [-2, 1], [3, -1], [3, 1]].forEach(([wx, sd]) => { g.beginPath(); g.ellipse(wx, sd * 6, 3, 9, sd * (0.25 + wv), 0, 7); g.fill(); g.stroke(); });
+    g.strokeStyle = '#1f7a8c'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(-14, 0); g.lineTo(8, 0); g.stroke();
+    g.fillStyle = '#145a68'; g.beginPath(); g.arc(9, 0, 2.6, 0, 7); g.fill();
+    g.restore();
+    v.speed = stop ? 0.1 : 1;
+  },
+  // petit oiseau seul
+  bird: v => bird(v.x, v.y + Math.sin(v.t * 2) * 6, 1.1, v.t * 9, v.col),
+  // vol d'oies en V
+  geese: v => {
+    for (let i = 0; i < 7; i++) {
+      const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
+      bird(v.x - row * 16, v.y + (i ? side * row * 11 : 0), 0.85, v.t * 7 + i * 0.6, v.col);
+    }
+  },
+  // grue qui plane lentement, ailes larges
+  crane: v => {
+    const x = v.x, y = v.y + Math.sin(v.t * 0.8) * 10, fl = Math.sin(v.t * 2.2) * 0.35;
+    g.save(); g.translate(x, y);
+    g.strokeStyle = '#2a3340'; g.lineWidth = 2; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-26, 0); g.lineTo(22, 0); g.stroke();               // corps et cou
+    g.fillStyle = '#c8304a'; g.beginPath(); g.arc(22, -1, 2.4, 0, 7); g.fill(); // tête rouge
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#2a3340'; g.lineWidth = 1;
+    [-1, 1].forEach(sd => { g.beginPath(); g.moveTo(-4, 0); g.quadraticCurveTo(0, sd * 18 * (1 + fl), -16, sd * 30 * (1 + fl)); g.quadraticCurveTo(-14, sd * 12, -10, 0); g.closePath(); g.fill(); g.stroke(); });
+    g.fillStyle = '#2a3340'; [-1, 1].forEach(sd => { g.beginPath(); g.moveTo(-14, sd * 26 * (1 + fl)); g.lineTo(-17, sd * 30 * (1 + fl)); g.lineTo(-11, sd * 22 * (1 + fl)); g.fill(); });
+    g.restore();
+  },
+};
+const SCENE_VISITORS = {
+  sakura: [['butterfly', { col: '#fff7d6' }], ['bird', { col: '#6b5a4a' }], ['butterfly', { col: '#ffd6e4' }]],
+  natsu: [['dragonfly', {}], ['butterfly', { col: '#ffe066' }], ['bird', { col: '#3b4a3a' }]],
+  aki: [['geese', { col: '#f5d9b8' }], ['bird', { col: '#f0c9a0' }], ['dragonfly', {}]],
+  fuyu: [['crane', {}], ['bird', { col: '#4b5a6b' }]],
+};
+function visit(dt, now) {
+  if (!visitor) {
+    if (!nextVisit) nextVisit = now + rand(6, 12) * 1000;
+    if (now < nextVisit) return;
+    const [kind, opts] = pick(SCENE_VISITORS[scene.name] || []);
+    if (!kind) return;
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    visitor = { kind, ...opts, dir, x: dir > 0 ? -60 : W + 60, y: rand(H * 0.12, H * (kind === 'geese' || kind === 'crane' ? 0.35 : 0.7)), t: 0, speed: 1,
+      v: { butterfly: 38, dragonfly: 120, bird: 90, geese: 55, crane: 42 }[kind] };
+  }
+  const v = visitor;
+  v.t += dt;
+  v.x += v.dir * v.v * v.speed * dt;
+  g.save(); g.globalAlpha = 0.9;
+  if (v.dir < 0 && v.kind !== 'dragonfly') { g.translate(W, 0); g.scale(-1, 1); const x = v.x; v.x = W - x; VISITORS[v.kind](v); v.x = x; }
+  else VISITORS[v.kind](v);
+  g.restore();
+  if (v.x < -120 || v.x > W + 120) { visitor = null; nextVisit = now + rand(18, 35) * 1000; }
+}
 
 function frame(now) {
   raf = 0;
@@ -249,6 +349,7 @@ function frame(now) {
   parts = parts.filter(p => scene.update(p, dt, t) || (parts.length > scene.max ? false : (scene.spawn(p, false), true)));
   for (const p of parts) scene.draw(p);
   g.globalAlpha = 1;
+  visit(dt, now);
   if (!document.hidden) raf = requestAnimationFrame(frame);
 }
 
@@ -267,7 +368,7 @@ export function setSeason(name) {
   const next = SCENES[name] || null;
   if (next === scene) return;
   scene = next;
-  parts = []; fish = []; gust = 0;
+  parts = []; clouds = []; gust = 0; visitor = null; nextVisit = 0;
   if (scene) {
     g = cv.getContext('2d');
     resize();
@@ -285,4 +386,5 @@ export function setSeason(name) {
     g?.clearRect(0, 0, W, H);
   }
 }
+Object.entries(SCENES).forEach(([k, v]) => { v.name = k; });
 export const SEASONS = Object.keys(SCENES);
