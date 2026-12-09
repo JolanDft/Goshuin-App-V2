@@ -28,6 +28,15 @@ const THEMES = {
   matsuri: { name: 'Matsuri', sub: 'Fête & feux d\'artifice' },
 };
 let theme = THEMES[localStorage.getItem('theme')] ? localStorage.getItem('theme') : 'washi';
+// Animations (feux d'artifice, effets du thème) : on peut les couper si le téléphone rame
+const animOn = () => localStorage.getItem('anim') !== 'off';
+function setAnim(on) {
+  localStorage.setItem('anim', on ? 'on' : 'off');
+  document.documentElement.dataset.anim = on ? 'on' : 'off';
+  setFireworks(theme === 'matsuri' && on);
+}
+document.documentElement.dataset.anim = animOn() ? 'on' : 'off';
+
 function applyTheme(t) {
   theme = t;
   localStorage.setItem('theme', t);
@@ -35,7 +44,7 @@ function applyTheme(t) {
   const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   statusColor();
   restyleMaps();
-  setFireworks(t === 'matsuri');
+  setFireworks(t === 'matsuri' && animOn());
 }
 document.documentElement.dataset.theme = theme;
 // Barre d'état assombrie comme la page quand une fenêtre est ouverte
@@ -54,7 +63,7 @@ function setThemeColor(c) {
   document.head.appendChild(m);
 }
 setThemeColor({ washi: '#f3ecdf', nuit: '#0f1522', matsuri: '#1a0b2e' }[theme]);
-setTimeout(() => setFireworks(theme === 'matsuri'), 600);
+setTimeout(() => setFireworks(theme === 'matsuri' && animOn()), 600);
 /* ---------- Icônes ---------- */
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICONS = {
@@ -1250,8 +1259,8 @@ function accountCard() {
   const p = st.profile;
   return `<div class="acc-card" data-action="account" role="button">
     ${avatarHTML(p || { id: st.user.id, username: st.user.email }, 'lg')}
-    <div class="acc-txt"><b>${esc(p ? dispName(p) : '…')}</b>${p?.username ? `<span class="acc-at">@${esc(p.username)}</span>` : ''}${syncLine()}</div>
-    <span class="acc-edit">${ICONS.edit}</span>
+    <div class="acc-txt"><b>${esc(p ? dispName(p) : '…')}</b>${p?.username ? `<span class="acc-at">@${esc(p.username)}</span>` : ''}</div>
+    <button type="button" class="sync-dot s-${st.status}" data-action="sync-now" aria-label="${SYNC_LABEL[st.status] || 'Synchroniser'}"></button>
   </div>`;
 }
 function refreshAccount() {
@@ -1596,19 +1605,11 @@ async function settingsSheet() {
     <header class="sheet-head"><h2>Paramètres</h2></header>
     <div class="sheet-body">
       <section class="set-sec">
-        <h3>Compte</h3>
-        ${cloud.state.user ? `
-        <button type="button" class="set-acc" data-set="profile">${avatarHTML(cloud.state.profile || { id: cloud.state.user.id })}<span><b>${esc(cloud.state.profile?.username || '…')}</b><small>${esc(cloud.state.user.email || '')}</small></span><span class="acc-go">›</span></button>
-        <div class="b-row">
-          <button class="btn" data-set="sync">${SYNC_LABEL[cloud.state.status] || 'Synchroniser'}</button>
-          <button class="btn" data-set="logout">Se déconnecter</button>
-        </div>` : `<button class="btn primary wide" data-set="login">Se connecter</button>`}
-      </section>
-      <section class="set-sec">
         <h3>Style</h3>
         <div class="b-themes set-themes">
           ${Object.entries(THEMES).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
         </div>
+        <button type="button" class="set-toggle" data-set="anim" role="switch" aria-checked="${animOn()}"><span>Animations</span><i class="sw${animOn() ? ' on' : ''}"></i></button>
       </section>
       <section class="set-sec b-backup">
         <h3>Sauvegarde</h3>
@@ -1633,6 +1634,12 @@ async function settingsSheet() {
     }
     const b = e.target.closest('[data-set]');
     if (!b) return;
+    if (b.dataset.set === 'anim') {
+      setAnim(!animOn());
+      b.setAttribute('aria-checked', animOn());
+      $('.sw', b).classList.toggle('on', animOn());
+      return;
+    }
     if (b.dataset.set === 'login') { await closeSheet(); loginSheet(); return; }
     if (b.dataset.set === 'profile') { await closeSheet(); profileSheet(); return; }
     if (b.dataset.set === 'sync') { b.textContent = SYNC_LABEL.syncing; await cloud.sync(); b.textContent = cloud.state.status === 'error' ? 'Erreur' : SYNC_LABEL[cloud.state.status]; if (cloud.state.status === 'error') toast(cloud.state.error); return; }
