@@ -299,8 +299,8 @@ const VISITORS = {
     g.fillStyle = 'rgba(200,235,255,.55)'; g.strokeStyle = 'rgba(80,130,160,.5)'; g.lineWidth = 0.6;
     const wv = Math.sin(v.t * 60) * 0.15;
     [[-2, -1], [-2, 1], [3, -1], [3, 1]].forEach(([wx, sd]) => { g.beginPath(); g.ellipse(wx, sd * 6, 3, 9, sd * (0.25 + wv), 0, 7); g.fill(); g.stroke(); });
-    g.strokeStyle = '#1f7a8c'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(-14, 0); g.lineTo(8, 0); g.stroke();
-    g.fillStyle = '#145a68'; g.beginPath(); g.arc(9, 0, 2.6, 0, 7); g.fill();
+    g.strokeStyle = v.body || '#1f7a8c'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(-14, 0); g.lineTo(8, 0); g.stroke();
+    g.fillStyle = v.head || '#145a68'; g.beginPath(); g.arc(9, 0, 2.6, 0, 7); g.fill();
     g.restore();
     v.speed = stop ? 0.1 : 1;
   },
@@ -325,6 +325,24 @@ const VISITORS = {
     g.beginPath(); g.moveTo(-6, -11 * f); g.lineTo(-9, -14 * f); g.lineTo(-4, -8 * f); g.closePath(); g.fill();
     g.restore();
   },
+};
+// pleine lune d'automne (tsukimi) : apparaît doucement en haut à gauche, puis s'efface
+VISITORS.moon = v => {
+  const life = 16, k = v.t / life;
+  const a = Math.min(1, k * 4, (1 - k) * 4);
+  if (k >= 1) { v.x = 1e6; return; }
+  const cx = W * 0.6 + k * 24, cy = 52 - k * 10, R = 24;   // derrière la branche d'érable, comme sur une estampe
+  g.save(); g.globalAlpha = a;
+  const gl = g.createRadialGradient(cx, cy, R * 0.6, cx, cy, R * 3);
+  gl.addColorStop(0, 'rgba(255,226,160,.35)'); gl.addColorStop(1, 'rgba(255,226,160,0)');
+  g.fillStyle = gl; g.beginPath(); g.arc(cx, cy, R * 3, 0, 7); g.fill();
+  g.fillStyle = '#fbe3a8'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  g.fillStyle = 'rgba(220,180,110,.35)';
+  [[-9, -6, 6], [8, 4, 8], [-4, 12, 4], [10, -11, 3.5]].forEach(([dx, dy, r]) => { g.beginPath(); g.arc(cx + dx, cy + dy, r, 0, 7); g.fill(); });
+  // nuage fin qui passe devant
+  g.fillStyle = 'rgba(42,23,15,.55)';
+  g.beginPath(); g.ellipse(cx - 40 + k * 90, cy + 10, 34, 5, 0, 0, 7); g.fill();
+  g.restore();
 };
 // hirondelle : rapide, queue fourchue, grands piqués
 VISITORS.swallow = v => {
@@ -361,7 +379,7 @@ VISITORS.whirl = v => {
 const SCENE_VISITORS = {
   sakura: [['butterfly', { col: '#fff7d6' }], ['bird', { col: '#6b5a4a' }], ['butterfly', { col: '#ffd6e4' }], ['swallow', {}], ['drop', {}], ['whirl', {}]],
   natsu: [['dragonfly', {}], ['butterfly', { col: '#ffe066' }], ['bird', { col: '#3b4a3a' }], ['swallow', {}], ['swallow', {}], ['whirl', {}]],
-  aki: [['geese', { col: '#f5d9b8' }], ['bird', { col: '#f0c9a0' }], ['dragonfly', {}], ['drop', {}], ['whirl', {}], ['geese', { col: '#f5d9b8' }]],
+  aki: [['dragonfly', { body: '#d8401f', head: '#a8301a' }], ['dragonfly', { body: '#e85a24', head: '#b8301a' }], ['moon', {}], ['drop', {}], ['whirl', {}], ['drop', {}]],
   fuyu: [['crane', {}], ['bird', { col: '#4b5a6b' }], ['drop', {}], ['crane', {}], ['bird', { col: '#4b5a6b' }]],
 };
 function visit(dt, now) {
@@ -372,13 +390,14 @@ function visit(dt, now) {
     if (!kind) return;
     const dir = Math.random() < 0.5 ? 1 : -1;
     visitor = { kind, ...opts, dir, x: dir > 0 ? -60 : W + 60, y: rand(H * 0.12, H * (kind === 'geese' || kind === 'crane' ? 0.35 : 0.7)), t: 0, speed: 1,
-      v: { butterfly: 38, dragonfly: 120, bird: 90, geese: 55, crane: 42, swallow: 210, drop: 0, whirl: 0 }[kind] };
+      v: { butterfly: 38, dragonfly: 120, bird: 90, geese: 55, crane: 42, swallow: 210, drop: 0, whirl: 0, moon: 0 }[kind] };
   }
   const v = visitor;
+  if (v.kind === 'moon') return;   // déjà dessinée derrière la branche
   v.t += dt;
   v.x += v.dir * v.v * v.speed * dt;
   g.save(); g.globalAlpha = 0.9;
-  if (v.dir < 0 && !['dragonfly', 'drop', 'whirl'].includes(v.kind)) { g.translate(W, 0); g.scale(-1, 1); const x = v.x; v.x = W - x; VISITORS[v.kind](v); v.x = x; }
+  if (v.dir < 0 && !['dragonfly', 'drop', 'whirl', 'moon'].includes(v.kind)) { g.translate(W, 0); g.scale(-1, 1); const x = v.x; v.x = W - x; VISITORS[v.kind](v); v.x = x; }
   else VISITORS[v.kind](v);
   g.restore();
   if (v.x < -120 || v.x > W + 120) { visitor = null; nextVisit = now + rand(8, 16) * 1000; }
@@ -395,6 +414,7 @@ function frame(now) {
   g.clearRect(0, 0, W, H);
   g.globalAlpha = 1;
   scene.back?.(t);
+  if (visitor?.kind === 'moon') { visitor.t += dt; VISITORS.moon(visitor); if (visitor.x > 1e5) { visitor = null; nextVisit = now + rand(8, 16) * 1000; } }
   if (decor) {
     // la branche oscille légèrement dans le vent
     g.save();
