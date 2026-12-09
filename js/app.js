@@ -1454,6 +1454,67 @@ function loginSheet() {
   });
 }
 
+// Recadrage de la photo de profil : déplacer au doigt, pincer ou curseur pour zoomer, dans un cercle
+function cropAvatar(src) {
+  return new Promise(resolve => {
+    const url = typeof src === 'string' ? src : URL.createObjectURL(src);
+    const el = document.createElement('div');
+    el.className = 'avcrop';
+    el.innerHTML = `<div class="avc-stage"><img alt="" draggable="false"><i class="avc-ring"></i></div>
+      <input type="range" class="avc-zoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom">
+      <div class="avc-btns"><button type="button" class="btn" data-avc="no">Annuler</button><button type="button" class="btn primary" data-avc="ok">Valider</button></div>`;
+    document.body.appendChild(el);
+    const stage = $('.avc-stage', el), img = $('img', el), range = $('.avc-zoom', el);
+    img.style.pointerEvents = 'auto';
+    if (typeof src === 'string') img.crossOrigin = 'anonymous';
+    let S0 = 0, z = 1, x = 0, y = 0, iw = 1, ih = 1;
+    const size = () => stage.clientWidth;
+    const clamp = () => {
+      const D = size(), w = iw * S0 * z, h = ih * S0 * z;
+      x = Math.min(0, Math.max(D - w, x)); y = Math.min(0, Math.max(D - h, y));
+    };
+    const apply = () => { clamp(); img.style.width = iw * S0 * z + 'px'; img.style.height = ih * S0 * z + 'px'; img.style.transform = `translate(${x}px, ${y}px)`; range.value = z; };
+    const zoomAt = (nz, cx, cy) => {
+      nz = Math.min(4, Math.max(1, nz));
+      x = cx - (cx - x) * nz / z; y = cy - (cy - y) * nz / z; z = nz; apply();
+    };
+    img.onload = () => {
+      iw = img.naturalWidth; ih = img.naturalHeight;
+      S0 = size() / Math.min(iw, ih);
+      x = (size() - iw * S0) / 2; y = (size() - ih * S0) / 2; apply();
+    };
+    img.src = url;
+    const pts = new Map(); let last = null, pinch = 0;
+    stage.addEventListener('pointerdown', e => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = [e.clientX, e.clientY]; pinch = 0; });
+    stage.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      const r = stage.getBoundingClientRect();
+      if (pts.size >= 2) {
+        const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinch) zoomAt(z * d / pinch, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top);
+        pinch = d;
+      } else if (last) { x += e.clientX - last[0]; y += e.clientY - last[1]; last = [e.clientX, e.clientY]; apply(); }
+    });
+    const up = e => { pts.delete(e.pointerId); pinch = 0; const v = [...pts.values()][0]; last = v ? [...v] : null; };
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+    stage.addEventListener('wheel', e => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomAt(z * (e.deltaY < 0 ? 1.1 : 0.9), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    range.addEventListener('input', () => zoomAt(+range.value, size() / 2, size() / 2));
+    const done = blob => { el.remove(); if (typeof src !== 'string') URL.revokeObjectURL(url); resolve(blob); };
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-avc]');
+      if (!b) return;
+      if (b.dataset.avc === 'no') return done(null);
+      const D = size(), k = 1 / (S0 * z), out = document.createElement('canvas');
+      out.width = out.height = 640;
+      try {
+        out.getContext('2d').drawImage(img, -x * k, -y * k, D * k, D * k, 0, 0, 640, 640);
+        out.toBlob(bl => done(bl), 'image/jpeg', 0.9);
+      } catch { toast('Recadrage impossible pour cette photo'); done(null); }
+    });
+  });
+}
+
 function profileSheet(first = false) {
   const p = cloud.state.profile || {};
   const meta = cloud.state.user?.user_metadata || {};
@@ -1468,6 +1529,7 @@ function profileSheet(first = false) {
       <div class="prof-av"><span class="prof-pic">${pic()}</span></div>
       <div class="prof-pic-btns">
         <label class="btn small">${ICONS.camera} Changer<input type="file" accept="image/*" hidden></label>
+        <button type="button" class="btn small" data-pic-crop ${preview ? '' : 'hidden'}>Recadrer</button>
         <button type="button" class="btn ghost small" data-pic-remove ${preview ? '' : 'hidden'}>Retirer</button>
       </div>
       <form class="pf">
@@ -1481,14 +1543,24 @@ function profileSheet(first = false) {
         <button type="button" class="btn ghost small" data-pf="logout">Se déconnecter</button>
       </div>`}
     </div>`, 'profile-sheet');
-  const repaint = () => { $('.prof-pic', sh).innerHTML = pic(); $('[data-pic-remove]', sh).hidden = removed || !preview; };
-  $('input[type=file]', sh).addEventListener('change', e => {
-    file = e.target.files[0];
-    if (!file) return;
+  const repaint = () => { $('.prof-pic', sh).innerHTML = pic(); $('[data-pic-remove]', sh).hidden = $('[data-pic-crop]', sh).hidden = removed || !preview; };
+  let original = null;   // photo d'origine, pour pouvoir recadrer plusieurs fois
+  const crop = async src => {
+    const blob = await cropAvatar(src);
+    if (!blob) return;
+    file = blob;
     if (preview.startsWith('blob:')) URL.revokeObjectURL(preview);
-    preview = URL.createObjectURL(file); removed = false;
+    preview = URL.createObjectURL(blob); removed = false;
     repaint();
+  };
+  $('input[type=file]', sh).addEventListener('change', e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    original = f;
+    crop(f);
   });
+  sh.addEventListener('click', e => { if (e.target.closest('[data-pic-crop]')) crop(original || preview); });
   // Pseudo libre ou pris, vérifié pendant la saisie
   const uIn = $('input[name=u]', sh), uSt = $('.u-state', sh);
   let ut = 0, okName = true;

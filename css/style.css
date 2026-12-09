@@ -944,3 +944,12 @@ html[data-fx="1"] .d-hero.is-empty { background: linear-gradient(color-mix(in sr
 [data-theme="sumie"] .b-card, [data-theme="sumie"] .card { box-shadow: none; border-color: #cfc5b2; }
 [data-theme="ajisai"] .page-title .seal { animation: ss-sway 4s ease-in-out infinite; }
 .set-seasons { grid-template-columns: repeat(4, 1fr); }
+/* Recadrage de la photo de profil */
+.avcrop { position: fixed; inset: 0; z-index: 5000; background: rgba(8, 8, 10, .94); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 20px; }
+.avc-stage { position: relative; width: min(88vw, 360px); aspect-ratio: 1; overflow: hidden; touch-action: none; cursor: grab; border-radius: 4px; }
+.avc-stage img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; user-select: none; -webkit-user-select: none; }
+.avc-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 200vmax rgba(8, 8, 10, .62); border: 2px solid rgba(255, 255, 255, .85); pointer-events: none; }
+.avc-zoom { width: min(80vw, 320px); accent-color: var(--accent); }
+.avc-btns { display: flex; gap: 12px; }
+.avc-btns .btn { min-width: 130px; }
+.prof-pic-btns { flex-wrap: wrap; }
