@@ -8,7 +8,7 @@
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
-let cv, g, W = 0, H = 0, dpr = 1, raf = 0, scene = null, parts = [], lastT = 0, gust = 0, decor = null, visitor = null, nextVisit = 0, clouds = [];
+let cv, g, W = 0, H = 0, dpr = 1, raf = 0, scene = null, parts = [], lastT = 0, gust = 0, gustT = 0, decor = null, visitor = null, nextVisit = 0, clouds = [];
 
 function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -301,30 +301,62 @@ const VISITORS = {
     g.restore();
   },
 };
+// hirondelle : rapide, queue fourchue, grands piqués
+VISITORS.swallow = v => {
+  const x = v.x, y = v.y + Math.sin(v.t * 2.2) * 40, fl = Math.sin(v.t * 16);
+  g.save(); g.translate(x, y); g.rotate(Math.cos(v.t * 2.2) * 0.35);
+  g.fillStyle = '#1f2a3a';
+  g.beginPath(); g.ellipse(0, 0, 9, 3, 0, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(-7, 0); g.lineTo(-17, -4); g.lineTo(-12, 0); g.lineTo(-17, 4); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(2, 0); g.quadraticCurveTo(-4, -14 * fl, -12, -16 * fl); g.quadraticCurveTo(-2, -4, 2, 0); g.fill();
+  g.beginPath(); g.moveTo(2, 0); g.quadraticCurveTo(-4, 10 * fl, -10, 12 * fl); g.quadraticCurveTo(-2, 3, 2, 0); g.fill();
+  g.fillStyle = '#c8402a'; g.beginPath(); g.arc(8, 0, 1.8, 0, 7); g.fill();
+  g.restore();
+};
+// la branche lâche quelques pétales / feuilles / un paquet de neige
+VISITORS.drop = v => {
+  if (v.done) return;
+  v.done = true;
+  for (let i = 0; i < (scene.name === 'fuyu' ? 18 : 9); i++) {
+    const p = scene.spawn({}, false);
+    p.x = W - rand(30, Math.min(220, W * 0.55)); p.y = rand(15, 110);
+    if (scene.name === 'fuyu') { p.vy *= 1.8; p.r *= 1.2; }
+    parts.push(p);
+  }
+  v.x = 1e6;   // fini tout de suite
+};
+// tourbillon : une bouffée de vent fait danser tout ce qui tombe
+VISITORS.whirl = v => {
+  if (v.done) return;
+  v.done = true;
+  gustT = 0.9;
+  for (let i = 0; i < 10; i++) { const p = scene.spawn({}, false); p.x = rand(-40, -5); p.y = rand(H * 0.1, H * 0.7); parts.push(p); }
+  v.x = 1e6;
+};
 const SCENE_VISITORS = {
-  sakura: [['butterfly', { col: '#fff7d6' }], ['bird', { col: '#6b5a4a' }], ['butterfly', { col: '#ffd6e4' }]],
-  natsu: [['dragonfly', {}], ['butterfly', { col: '#ffe066' }], ['bird', { col: '#3b4a3a' }]],
-  aki: [['geese', { col: '#f5d9b8' }], ['bird', { col: '#f0c9a0' }], ['dragonfly', {}]],
-  fuyu: [['crane', {}], ['bird', { col: '#4b5a6b' }]],
+  sakura: [['butterfly', { col: '#fff7d6' }], ['bird', { col: '#6b5a4a' }], ['butterfly', { col: '#ffd6e4' }], ['swallow', {}], ['drop', {}], ['whirl', {}]],
+  natsu: [['dragonfly', {}], ['butterfly', { col: '#ffe066' }], ['bird', { col: '#3b4a3a' }], ['swallow', {}], ['swallow', {}], ['whirl', {}]],
+  aki: [['geese', { col: '#f5d9b8' }], ['bird', { col: '#f0c9a0' }], ['dragonfly', {}], ['drop', {}], ['whirl', {}], ['geese', { col: '#f5d9b8' }]],
+  fuyu: [['crane', {}], ['bird', { col: '#4b5a6b' }], ['drop', {}], ['crane', {}], ['bird', { col: '#4b5a6b' }]],
 };
 function visit(dt, now) {
   if (!visitor) {
-    if (!nextVisit) nextVisit = now + rand(6, 12) * 1000;
+    if (!nextVisit) nextVisit = now + rand(3, 6) * 1000;
     if (now < nextVisit) return;
     const [kind, opts] = pick(SCENE_VISITORS[scene.name] || []);
     if (!kind) return;
     const dir = Math.random() < 0.5 ? 1 : -1;
     visitor = { kind, ...opts, dir, x: dir > 0 ? -60 : W + 60, y: rand(H * 0.12, H * (kind === 'geese' || kind === 'crane' ? 0.35 : 0.7)), t: 0, speed: 1,
-      v: { butterfly: 38, dragonfly: 120, bird: 90, geese: 55, crane: 42 }[kind] };
+      v: { butterfly: 38, dragonfly: 120, bird: 90, geese: 55, crane: 42, swallow: 210, drop: 0, whirl: 0 }[kind] };
   }
   const v = visitor;
   v.t += dt;
   v.x += v.dir * v.v * v.speed * dt;
   g.save(); g.globalAlpha = 0.9;
-  if (v.dir < 0 && v.kind !== 'dragonfly') { g.translate(W, 0); g.scale(-1, 1); const x = v.x; v.x = W - x; VISITORS[v.kind](v); v.x = x; }
+  if (v.dir < 0 && !['dragonfly', 'drop', 'whirl'].includes(v.kind)) { g.translate(W, 0); g.scale(-1, 1); const x = v.x; v.x = W - x; VISITORS[v.kind](v); v.x = x; }
   else VISITORS[v.kind](v);
   g.restore();
-  if (v.x < -120 || v.x > W + 120) { visitor = null; nextVisit = now + rand(18, 35) * 1000; }
+  if (v.x < -120 || v.x > W + 120) { visitor = null; nextVisit = now + rand(8, 16) * 1000; }
 }
 
 function frame(now) {
@@ -332,14 +364,16 @@ function frame(now) {
   if (!scene) return;
   const dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now;
   const t = now / 1000;
-  gust *= Math.pow(0.15, dt);
+  // le vent monte et retombe en douceur (jamais d'à-coup)
+  gustT *= Math.pow(0.25, dt);
+  gust += (gustT - gust) * Math.min(1, dt * 2.5);
   g.clearRect(0, 0, W, H);
   g.globalAlpha = 1;
   scene.back?.(t);
   if (decor) {
     // la branche oscille légèrement dans le vent
     g.save();
-    g.translate(W, 0); g.rotate(Math.sin(t * 0.8) * 0.018 + gust * 0.04);
+    g.translate(W, 0); g.rotate(Math.sin(t * 0.55) * 0.016 + Math.sin(t * 1.37 + 1) * 0.006);
     g.globalAlpha = 0.92;
     g.drawImage(decor.c, -decor.w, 0, decor.w, decor.h);
     g.restore();
@@ -358,7 +392,7 @@ function onScroll() {
   const n = performance.now();
   if (n - lastScroll < 120) return;
   lastScroll = n;
-  gust = Math.min(1, gust + 0.25);
+  gustT = Math.min(0.8, gustT + 0.12);
 }
 function wake() { if (scene && !document.hidden && !raf) { lastT = 0; raf = requestAnimationFrame(frame); } }
 
@@ -368,7 +402,7 @@ export function setSeason(name) {
   const next = SCENES[name] || null;
   if (next === scene) return;
   scene = next;
-  parts = []; clouds = []; gust = 0; visitor = null; nextVisit = 0;
+  parts = []; clouds = []; gust = 0; gustT = 0; visitor = null; nextVisit = 0;
   if (scene) {
     g = cv.getContext('2d');
     resize();
