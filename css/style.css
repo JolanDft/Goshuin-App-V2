@@ -696,3 +696,7 @@ button.acc-card { cursor: pointer; }
 .at-in { display: flex; align-items: center; min-height: 50px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); padding-left: 14px; }
 .at-in span { color: var(--accent); font-weight: 800; font-size: 1.1rem; }
 .at-in input { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; padding-left: 4px !important; min-height: 48px; color: var(--ink); font: inherit; font-size: 1.05rem; outline: none; }
+/* Champ @pseudo : le contour de sélection est sur le cadre entier, pas sur le champ intérieur */
+.at-in input:focus { box-shadow: none !important; border: 0 !important; outline: none; background: transparent !important; }
+.at-in:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.at-in input { -webkit-appearance: none; appearance: none; border-radius: 0; }
