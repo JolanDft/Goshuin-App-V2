@@ -2292,7 +2292,18 @@ async function start() {
   setTimeout(autoFillPhotos, 1500);
   refreshRate();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      // Quand on revient sur l'app, on regarde s'il y a une nouvelle version…
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => {});
+    // … et dès qu'elle est installée, on recharge une fois pour l'afficher
+    const hadSW = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadSW || reloaded) return;
+      reloaded = true;
+      location.reload();
+    });
   }
 }
 start();
