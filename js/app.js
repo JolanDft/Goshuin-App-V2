@@ -1232,7 +1232,7 @@ function accountCard() {
   const p = st.profile;
   return `<div class="acc-card" data-action="account" role="button">
     ${avatarHTML(p || { id: st.user.id, username: st.user.email })}
-    <div class="acc-txt"><b>${p?.username ? '@' + esc(p.username) : '…'}</b>${p ? `<button type="button" class="acc-code" data-action="share-code">Partager</button>` : ''}</div>
+    <div class="acc-txt"><b>${p?.username ? '@' + esc(p.username) : '…'}</b></div>
     <button type="button" class="sync-dot s-${st.status}" data-action="sync-now" aria-label="${SYNC_LABEL[st.status] || 'Synchroniser'}"></button>
   </div>`;
 }
@@ -1410,7 +1410,6 @@ function accountSheet() {
       <div class="fr-hero">${avatarHTML({ ...p, id: st.user?.id }, 'xl')}<h1>${p.username ? '@' + esc(p.username) : '…'}</h1><span class="muted small">${esc(st.user?.email || '')}</span></div>
       <div class="btn-col">
         <button class="btn primary wide" data-ac="edit">Modifier le profil</button>
-        ${p.username ? `<button class="btn wide" data-ac="code">Partager mon profil</button>` : ''}
         <button class="btn wide" data-ac="switch">Changer de compte</button>
         <button class="btn ghost wide" data-ac="logout">Se déconnecter</button>
       </div>
@@ -1438,7 +1437,6 @@ async function addFriendSheet(prefill = '') {
         <label class="at-in"><span>@</span><input name="c" required maxlength="21" placeholder="pseudo" value="${esc(cloud.cleanPseudo(prefill))}" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"></label>
         <button class="btn primary wide">Ajouter</button>
       </form>
-      ${cloud.state.profile?.username ? `<button type="button" class="btn wide my-code" data-action-share>Partager mon profil <b>@${esc(cloud.state.profile.username)}</b></button>` : ''}
     </div>`, 'add-friend');
   sh.addEventListener('click', e => { if (e.target.closest('[data-action-share]')) shareCode(); });
   const cIn = $('input[name=c]', sh);
