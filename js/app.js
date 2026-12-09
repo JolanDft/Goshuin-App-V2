@@ -32,11 +32,19 @@ function applyTheme(t) {
   localStorage.setItem('theme', t);
   document.documentElement.dataset.theme = t;
   const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-  setThemeColor(bg || '#f3ecdf');
+  statusColor();
   restyleMaps();
   setFireworks(t === 'matsuri');
 }
 document.documentElement.dataset.theme = theme;
+// Barre d'état assombrie comme la page quand une fenêtre est ouverte
+function statusColor() {
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#f3ecdf';
+  if (!sheets.length) return setThemeColor(bg);
+  const n = parseInt(bg.slice(1), 16), mix = (c, d) => Math.round(c * 0.5 + d * 0.5);
+  const r = mix(n >> 16 & 255, 10), g = mix(n >> 8 & 255, 8), b = mix(n & 255, 6);
+  setThemeColor('#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1));
+}
 // iOS ne relit pas toujours une balise modifiée : on la remplace par une nouvelle
 function setThemeColor(c) {
   document.querySelectorAll('meta[name=theme-color]').forEach(m => m.remove());
@@ -362,6 +370,7 @@ function openSheet(html, cls = '') {
   document.body.appendChild(bd);
   requestAnimationFrame(() => bd.classList.add('open'));
   sheets.push(bd);
+  statusColor();
   history.pushState({ sheet: sheets.length }, '');
   bd.addEventListener('click', e => {
     if (e.target === bd || e.target.closest('[data-close]')) closeSheet();
@@ -449,6 +458,7 @@ function closeSheet() {
 window.addEventListener('popstate', () => {
   if (!sheets.length || $('.viewer') || $('.editor')) return;
   const bd = sheets.pop();
+  statusColor();
   bd._onClose?.();
   bd.classList.remove('open');
   setTimeout(() => bd.remove(), 250);
@@ -1204,7 +1214,7 @@ async function settingsSheet() {
     usage = `${(bytes / 1048576).toFixed(1)} Mo · ${photos.length} photo${photos.length > 1 ? 's' : ''}`;
   } catch {}
   const sh = openSheet(`
-    <header class="sheet-head"><button class="icon-btn" data-close aria-label="Fermer">✕</button><h2>Paramètres</h2><span class="head-space"></span></header>
+    <header class="sheet-head"><h2>Paramètres</h2></header>
     <div class="sheet-body">
       <section class="set-sec">
         <h3>Style</h3>
