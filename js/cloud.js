@@ -93,6 +93,20 @@ export async function saveProfile(fields) {
   return data;
 }
 
+// Photo de profil : carré 320 px, dans le dossier public "avatars"
+export async function uploadAvatar(blob) {
+  const c = await client();
+  const bm = await createImageBitmap(blob);
+  const side = Math.min(bm.width, bm.height), S = 320;
+  const cv = document.createElement('canvas'); cv.width = cv.height = S;
+  cv.getContext('2d').drawImage(bm, (bm.width - side) / 2, (bm.height - side) / 2, side, side, 0, 0, S, S);
+  const small = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
+  const path = `${state.user.id}/avatar.jpg`;
+  const { error } = await c.storage.from('avatars').upload(path, small, { upsert: true, contentType: 'image/jpeg' });
+  if (error) throw error;
+  return `${c.storage.from('avatars').getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
+}
+
 let onLoginCb = null;
 export const onLogin = fn => { onLoginCb = fn; };
 async function afterLogin() {

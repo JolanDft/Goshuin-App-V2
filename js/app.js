@@ -61,6 +61,7 @@ const ICONS = {
   map: svg('<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>'),
   list: svg('<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
+  camera: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
   trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   edit: svg('<path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/>'),
@@ -1208,10 +1209,11 @@ async function renderBilan() {
 }
 
 /* ---------- 2.0 : compte, amis ---------- */
-const AVATARS = ['寺', '社', '印', '帳', '桜', '狐', '龍', '鶴', '福', '富', '月', '禅'];
 const AV_COLORS = ['#c0392b', '#d35400', '#b8860b', '#2e7d32', '#00796b', '#1565c0', '#6a1b9a', '#ad1457'];
 const avColor = id => AV_COLORS[[...String(id || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % AV_COLORS.length];
-const avatarHTML = (p, cls = '') => `<span class="avatar ${cls}" style="--av:${avColor(p?.id)}">${esc(p?.avatar || (p?.username || '?').slice(0, 1).toUpperCase())}</span>`;
+const avatarHTML = (p, cls = '') => /^(https?:|blob:)/.test(p?.avatar || '')
+  ? `<span class="avatar ${cls}" style="--av:${avColor(p?.id)}"><img src="${esc(p.avatar)}" alt=""></span>`
+  : `<span class="avatar ${cls}" style="--av:${avColor(p?.id)}">${esc((p?.username || '?').slice(0, 1).toUpperCase())}</span>`;
 const SYNC_LABEL = { ok: 'Synchronisé', syncing: 'Synchronisation…', offline: 'Hors ligne', error: 'Erreur de synchronisation', off: '' };
 
 function computeStats(temples = S.temples, purchases = S.purchases) {
@@ -1228,7 +1230,7 @@ function accountCard() {
   const st = cloud.state;
   if (!st.user) return `<button type="button" class="acc-card acc-login" data-action="login"><span class="avatar">?</span><b>Se connecter</b><span class="acc-go">›</span></button>`;
   const p = st.profile;
-  return `<div class="acc-card">
+  return `<div class="acc-card" data-action="account" role="button">
     ${avatarHTML(p || { id: st.user.id, username: st.user.email })}
     <div class="acc-txt"><b>${esc(p?.username || '…')}</b>${p ? `<button type="button" class="acc-code" data-action="share-code">Code ami <span>${esc(p.friend_code)}</span></button>` : ''}</div>
     <button type="button" class="sync-dot s-${st.status}" data-action="sync-now" aria-label="${SYNC_LABEL[st.status] || 'Synchroniser'}"></button>
@@ -1360,35 +1362,68 @@ function loginSheet() {
 function profileSheet(first = false) {
   const p = cloud.state.profile || {};
   const meta = cloud.state.user?.user_metadata || {};
-  let av = p.avatar || AVATARS[0];
+  let file = null, preview = /^https?:/.test(p.avatar || '') ? p.avatar : (meta.avatar_url || meta.picture || '');
   const suggest = (p.username || meta.full_name || meta.name || (cloud.state.user?.email || '').split('@')[0] || '').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 24);
   const sh = openSheet(`
     <header class="sheet-head"><h2>${first ? 'Bienvenue' : 'Profil'}</h2></header>
     <div class="sheet-body prof-form">
-      <div class="prof-av">${avatarHTML({ id: cloud.state.user?.id, avatar: av }, 'xl')}</div>
-      <div class="av-grid">${AVATARS.map(a => `<button type="button" class="av-pick${a === av ? ' on' : ''}" data-av="${a}">${a}</button>`).join('')}</div>
+      <label class="prof-av">
+        <span class="prof-pic">${avatarHTML({ id: cloud.state.user?.id, avatar: preview, username: suggest }, 'xl')}<i>${ICONS.camera || '＋'}</i></span>
+        <input type="file" accept="image/*" hidden>
+      </label>
       <form class="pf">
         <input name="u" required minlength="2" maxlength="24" placeholder="Pseudo" value="${esc(suggest)}" autocomplete="nickname">
         <button class="btn primary wide">Enregistrer</button>
       </form>
     </div>`, 'profile-sheet');
-  sh.addEventListener('click', e => {
-    const b = e.target.closest('[data-av]');
-    if (!b) return;
-    av = b.dataset.av;
-    $$('.av-pick', sh).forEach(x => x.classList.toggle('on', x === b));
-    $('.prof-av', sh).innerHTML = avatarHTML({ id: cloud.state.user?.id, avatar: av }, 'xl');
+  $('input[type=file]', sh).addEventListener('change', e => {
+    file = e.target.files[0];
+    if (!file) return;
+    if (preview.startsWith('blob:')) URL.revokeObjectURL(preview);
+    preview = URL.createObjectURL(file);
+    $('.prof-pic', sh).innerHTML = avatarHTML({ id: cloud.state.user?.id, avatar: preview }, 'xl') + `<i>${ICONS.camera || '＋'}</i>`;
   });
   $('.pf', sh).addEventListener('submit', async e => {
     e.preventDefault();
     const btn = $('button', e.target); btn.disabled = true;
     try {
-      await cloud.saveProfile({ username: e.target.u.value.trim(), avatar: av });
+      let avatar = /^https?:/.test(p.avatar || '') ? p.avatar : null;
+      if (file) avatar = await cloud.uploadAvatar(file);
+      else if (!avatar && /^https?:/.test(preview)) avatar = preview;   // photo du compte Google
+      await cloud.saveProfile({ username: e.target.u.value.trim(), avatar });
       await closeSheet();
       cloud.sync();
       if (S.view === 'bilan') renderBilan();
     } catch (err) { toast(err.message || 'Erreur'); }
     btn.disabled = false;
+  });
+}
+
+function accountSheet() {
+  const st = cloud.state, p = st.profile || {};
+  const sh = openSheet(`
+    <header class="sheet-head"><h2>Compte</h2></header>
+    <div class="sheet-body acc-sheet">
+      <div class="fr-hero">${avatarHTML({ ...p, id: st.user?.id }, 'xl')}<h1>${esc(p.username || '…')}</h1><span class="muted small">${esc(st.user?.email || '')}</span></div>
+      <div class="btn-col">
+        <button class="btn primary wide" data-ac="edit">Modifier le profil</button>
+        ${p.friend_code ? `<button class="btn wide" data-ac="code">Partager mon code <b class="code-b">${esc(p.friend_code)}</b></button>` : ''}
+        <button class="btn wide" data-ac="switch">Changer de compte</button>
+        <button class="btn ghost wide" data-ac="logout">Se déconnecter</button>
+      </div>
+    </div>`, 'account');
+  sh.addEventListener('click', async e => {
+    const b = e.target.closest('[data-ac]');
+    if (!b) return;
+    const a = b.dataset.ac;
+    if (a === 'code') return shareCode();
+    await closeSheet();
+    if (a === 'edit') profileSheet();
+    else if (a === 'switch') { await cloud.signOut(); render(); loginSheet(); }
+    else if (a === 'logout') {
+      const ok = await ask('Se déconnecter ?', 'Ta collection reste sur ce téléphone.', [{ label: 'Se déconnecter', value: true }]);
+      if (ok) { await cloud.signOut(); render(); }
+    }
   });
 }
 
@@ -2530,6 +2565,7 @@ function bind() {
     if (a === 'add') addFlow();
     else if (a === 'settings') settingsSheet();
     else if (a === 'login') loginSheet();
+    else if (a === 'account') accountSheet();
     else if (a === 'share-code') shareCode();
     else if (a === 'add-friend') addFriendSheet();
     else if (a === 'friend-back') { if (history.length > 1 && sessionStorage.getItem('nav')) history.back(); else location.hash = '#/bilan'; }
