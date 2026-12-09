@@ -24,17 +24,24 @@ const S = {
 
 /* ---------- Thèmes ---------- */
 const THEMES = {
-  washi: { name: 'Washi', sub: 'Encre & papier' },
-  nuit: { name: 'Nuit', sub: 'Sanctuaire de nuit' },
-  matsuri: { name: 'Matsuri', sub: 'Fête & feux d\'artifice' },
-  sakura: { name: 'Printemps', sub: 'Cerisiers en fleurs', season: 1 },
-  natsu: { name: 'Été', sub: 'Plaine verdoyante', season: 1 },
-  aki: { name: 'Automne', sub: 'Érables rouges', season: 1 },
-  fuyu: { name: 'Hiver', sub: 'Neige & tsubaki', season: 1 },
+  sakura: { name: 'Printemps', sub: 'Cerisiers en fleurs' },
+  natsu: { name: 'Été', sub: 'Plaine verdoyante' },
+  aki: { name: 'Automne', sub: 'Érables rouges' },
+  fuyu: { name: 'Hiver', sub: 'Neige & tsubaki' },
+  inari: { name: 'Inari', sub: 'Torii vermillon' },
+  okinawa: { name: 'Okinawa', sub: 'Mer turquoise' },
+  fujisan: { name: 'Fujisan', sub: 'Fuji au matin' },
+  sumie: { name: 'Sumi-e', sub: 'Encre & bambou' },
+  ajisai: { name: 'Ajisai', sub: 'Pluie de juin' },
+  hotaru: { name: 'Hotaru', sub: 'Lucioles', dark: 1 },
+  neo: { name: 'Neo Tokyo', sub: 'Néons sous la pluie', dark: 1 },
+  tsukimi: { name: 'Tsukimi', sub: 'Lune & lapin', dark: 1 },
+  tanabata: { name: 'Tanabata', sub: 'Voie lactée', dark: 1 },
+  matsuri: { name: 'Matsuri', sub: 'Fête & feux d\'artifice', dark: 1 },
 };
-const THEME_BG = { washi: '#f3ecdf', nuit: '#0f1522', matsuri: '#1a0b2e', sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9' };
-const FX_THEMES = ['matsuri', 'sakura', 'natsu', 'aki', 'fuyu'];
-const APP_VERSION = '2.1';
+const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', inari: '#fbf4ec', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', matsuri: '#1a0b2e' };
+const FX_THEMES = Object.keys(THEMES);
+const APP_VERSION = '2.2';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -42,7 +49,7 @@ function updateFx() {
   setFireworks(theme === 'matsuri' && on);
   setSeason(on ? theme : null);
 }
-let theme = THEMES[localStorage.getItem('theme')] ? localStorage.getItem('theme') : 'washi';
+let theme = THEMES[localStorage.getItem('theme')] ? localStorage.getItem('theme') : 'sakura';
 // Animations (feux d'artifice, effets du thème) : on peut les couper si le téléphone rame
 const animOn = () => localStorage.getItem('anim') !== 'off';
 function setAnim(on) {
@@ -65,7 +72,7 @@ document.documentElement.dataset.theme = theme;
 document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
 // Barre d'état assombrie comme la page quand une fenêtre est ouverte
 function statusColor() {
-  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#f3ecdf';
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || THEME_BG[theme] || '#fcf0f3';
   if (!sheets.length) return setThemeColor(bg);
   const n = parseInt(bg.slice(1), 16), mix = (c, d) => Math.round(c * 0.5 + d * 0.5);
   const r = mix(n >> 16 & 255, 10), g = mix(n >> 8 & 255, 8), b = mix(n & 255, 6);
@@ -653,6 +660,25 @@ const JAPAN_LIMITS = [[23.5, 121.5], [46.5, 150.5]];
 
 // Couleurs du fond de carte pour chaque thème
 const MAP_PAL = {
+  inari: { bg: '#f8efe4', water: '#bcd8e6', wood: '#d4e2c2', grass: '#e2ebd2', res: '#f3e6d8', mw: '#f0a07a', mwc: '#e5481f', road: '#fffaf3', roadc: '#ecd8c4',
+    label: '#4a2a1c', halo: 'rgba(255,250,243,.92)', shadow: '#8a6a58', light: '#ffffff', accent: '#d8bfa8', relief: [0.4, 0.34, 0.12] },
+  okinawa: { bg: '#f4f1e4', water: '#7fd9d2', wood: '#bfe6b0', grass: '#d4efc6', res: '#eef3ea', mw: '#ffb08a', mwc: '#ff5a6e', road: '#ffffff', roadc: '#d6ece6',
+    label: '#123a3a', halo: 'rgba(255,255,255,.92)', shadow: '#4f7f7c', light: '#ffffff', accent: '#a8d4cc', relief: [0.4, 0.34, 0.12] },
+  fujisan: { bg: '#eef2f6', water: '#a9cce4', wood: '#cfdcc4', grass: '#dfe7d6', res: '#eceff2', mw: '#f2c4a0', mwc: '#e2703a', road: '#ffffff', roadc: '#d3dde8',
+    label: '#1c2a3c', halo: 'rgba(255,255,255,.92)', shadow: '#5f7186', light: '#ffffff', accent: '#b0bfcf', relief: [0.4, 0.34, 0.12] },
+  sumie: { bg: '#f3eee3', water: '#d9dcd8', wood: '#e1e0d4', grass: '#e9e7dc', res: '#efeadf', mw: '#d8d0c0', mwc: '#a8a090', road: '#fbf8f1', roadc: '#dcd4c4',
+    label: '#1b1916', halo: 'rgba(250,247,240,.95)', shadow: '#6d665c', light: '#ffffff', accent: '#bdb4a4', relief: [0.3, 0.26, 0.1] },
+  ajisai: { bg: '#eef0f8', water: '#b8c6ee', wood: '#d2e2cc', grass: '#e0ebd8', res: '#eceef8', mw: '#c9b6f0', mwc: '#8f7bff', road: '#ffffff', roadc: '#d9ddf2',
+    label: '#24283f', halo: 'rgba(255,255,255,.92)', shadow: '#6a6f92', light: '#ffffff', accent: '#b4b9d8', relief: [0.4, 0.34, 0.12] },
+  hotaru: { bg: '#0a1f1f', water: '#061414', wood: '#102a20', grass: '#123022', res: '#0f2424', mw: '#6f9a3a', mwc: '#3a5a20', road: '#1d3a36', roadc: '#0f2826',
+    label: '#d8f2c8', halo: 'rgba(7,26,28,.9)', shadow: '#000000', light: '#2a4a40', accent: '#142a28', relief: [0.5, 0.42, 0.15] },
+  neo: { bg: '#0e0c1c', water: '#090818', wood: '#14122a', grass: '#15132c', res: '#141228', mw: '#ff3da8', mwc: '#8a1f5c', road: '#2c2752', roadc: '#1a1834',
+    label: '#f3eaff', halo: 'rgba(10,10,22,.9)', shadow: '#000000', light: '#3a3070', accent: '#1a1830', relief: [0.5, 0.42, 0.15] },
+  tsukimi: { bg: '#0f1a38', water: '#0a1230', wood: '#152448', grass: '#17284c', res: '#142040', mw: '#c9a24a', mwc: '#7a6230', road: '#26355e', roadc: '#18264a',
+    label: '#f2f0e4', halo: 'rgba(11,20,48,.9)', shadow: '#000000', light: '#33447a', accent: '#1a2850', relief: [0.5, 0.42, 0.15] },
+  tanabata: { bg: '#16123a', water: '#0e0b2c', wood: '#1c1846', grass: '#1e1a4a', res: '#1a1642', mw: '#ff8ac0', mwc: '#8a3a6a', road: '#33296a', roadc: '#211c50',
+    label: '#f6f0ff', halo: 'rgba(18,14,46,.9)', shadow: '#000000', light: '#40368a', accent: '#211c50', relief: [0.5, 0.42, 0.15] },
+
   washi: { bg: '#f1ebdf', water: '#bcd5e3', wood: '#d6e2c6', grass: '#dfe8d1', res: '#e9e2d4', mw: '#f1d49a', mwc: '#dfc086', road: '#fffdf8', roadc: '#e0d6c4',
     label: '#4a3f35', halo: 'rgba(255,253,248,.92)', shadow: '#6f655a', light: '#ffffff', accent: '#8c8174', relief: [0.42, 0.36, 0.12] },
   nuit: { bg: '#121a28', water: '#0a1626', wood: '#16231f', grass: '#172620', res: '#1a2232', mw: '#7a5f2a', mwc: '#4a3b1f', road: '#2a3448', roadc: '#1b2434',
@@ -1649,11 +1675,8 @@ async function settingsSheet() {
     <div class="sheet-body">
       <section class="set-sec">
         <h3>Style</h3>
-        <div class="b-themes set-themes">
-          ${Object.entries(THEMES).filter(([, v]) => !v.season).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
-        </div>
         <div class="set-seasons">
-          ${Object.entries(THEMES).filter(([, v]) => v.season).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
+          ${Object.entries(THEMES).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
         </div>
         <button type="button" class="set-toggle" data-set="anim" role="switch" aria-checked="${animOn()}"><span>Animations</span><i class="sw${animOn() ? ' on' : ''}"></i></button>
       </section>
