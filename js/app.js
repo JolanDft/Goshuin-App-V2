@@ -3,6 +3,7 @@ import { PREFECTURES, matchPrefecture, ITEMS, KINDS, TOAT_MAX } from './data.js'
 import { JAPAN_VIEWBOX, INSET, PREF_PATHS, PREF_BOUNDS } from './japan-map.js';
 import { editPhoto } from './editor.js';
 import { mountAccordion } from './book3d.js';
+import { setFireworks } from './fx.js';
 
 /* ---------- État ---------- */
 const S = {
@@ -23,7 +24,7 @@ const S = {
 const THEMES = {
   washi: { name: 'Washi', sub: 'Encre & papier' },
   nuit: { name: 'Nuit', sub: 'Sanctuaire de nuit' },
-  minimal: { name: 'Épuré', sub: 'Minimal japonais' },
+  matsuri: { name: 'Matsuri', sub: 'Fête & feux d\'artifice' },
 };
 let theme = THEMES[localStorage.getItem('theme')] ? localStorage.getItem('theme') : 'washi';
 function applyTheme(t) {
@@ -33,14 +34,17 @@ function applyTheme(t) {
   const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', bg || '#f3ecdf');
   restyleMaps();
+  setFireworks(t === 'matsuri');
 }
 document.documentElement.dataset.theme = theme;
+setTimeout(() => setFireworks(theme === 'matsuri'), 600);
 /* ---------- Icônes ---------- */
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICONS = {
   map: svg('<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>'),
   list: svg('<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
+  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
   trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   edit: svg('<path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/>'),
   pin: svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
@@ -588,8 +592,8 @@ const MAP_PAL = {
     label: '#4a3f35', halo: 'rgba(255,253,248,.92)', shadow: '#6f655a', light: '#ffffff', accent: '#8c8174', relief: [0.42, 0.36, 0.12] },
   nuit: { bg: '#121a28', water: '#0a1626', wood: '#16231f', grass: '#172620', res: '#1a2232', mw: '#7a5f2a', mwc: '#4a3b1f', road: '#2a3448', roadc: '#1b2434',
     label: '#d9cdb8', halo: 'rgba(10,15,25,.9)', shadow: '#000000', light: '#3d4a66', accent: '#202838', relief: [0.5, 0.42, 0.15] },
-  minimal: { bg: '#f6f6f3', water: '#dbe5ea', wood: '#ecefe7', grass: '#eef1ea', res: '#efefec', mw: '#e5ded0', mwc: '#d8d0c0', road: '#ffffff', roadc: '#e4e4e0',
-    label: '#4f4f4f', halo: 'rgba(255,255,255,.95)', shadow: '#8a8a84', light: '#ffffff', accent: '#bdbdb5', relief: [0.25, 0.2, 0.08] },
+  matsuri: { bg: '#1d0d33', water: '#120a3a', wood: '#24183e', grass: '#261a40', res: '#2a1546', mw: '#ff6a2b', mwc: '#9a3a1a', road: '#3e2160', roadc: '#2a1548',
+    label: '#ffe6c2', halo: 'rgba(26,11,46,.9)', shadow: '#000000', light: '#5a2f80', accent: '#2c1648', relief: [0.5, 0.42, 0.15] },
 };
 
 function softenStyle(st, P) {
@@ -1159,16 +1163,8 @@ async function renderBilan() {
   const goshuins = S.purchases.filter(p => p.item === 'ecrit' || p.item === 'imprime').length;
   const carnets = S.purchases.filter(p => p.item === 'goshuincho').length;
   const prefs = new Set(S.temples.map(t => t.prefecture).filter(Boolean));
-  const last = +localStorage.getItem('lastExport') || 0;
-  const days = last ? Math.floor((Date.now() - last) / 864e5) : null;
-  let usage = '';
-  try {
-    const photos = await db.getAll('photos');
-    const bytes = photos.reduce((s, p) => s + (p.blob?.size || 0), 0) + JSON.stringify([S.temples, S.purchases]).length;
-    usage = `${(bytes / 1048576).toFixed(1)} Mo · ${photos.length} photo${photos.length > 1 ? 's' : ''}`;
-  } catch {}
   el.innerHTML = `
-    <h1 class="page-title"><span class="seal">記</span>Bilan</h1>
+    <h1 class="page-title with-action"><span class="seal">私</span>Profil<button type="button" class="icon-btn head-gear" data-action="settings" aria-label="Paramètres">${ICONS.gear}</button></h1>
     <button type="button" class="b-money" data-action="toggle-currency"><span>dépensés</span><b>${money(total)}</b></button>
     <div class="b-stats">
       <div><b>${S.temples.length}</b><span>lieux</span></div>
@@ -1185,21 +1181,62 @@ async function renderBilan() {
       <div class="pref-tip" hidden></div>
     </section>
 
-    <section class="b-card b-themes">
-      ${Object.entries(THEMES).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
-    </section>
-
-    <section class="b-card b-backup">
-      <p class="${days === null || days > 14 ? 'warn' : 'muted'}">${days === null ? 'Jamais sauvegardé' : days === 0 ? 'Sauvegardé aujourd\'hui' : `Sauvegardé il y a ${days} jour${days > 1 ? 's' : ''}`}<span class="muted"> · ${usage}</span></p>
-      <div class="b-row">
-        <button class="btn primary" data-action="export">${ICONS.up} Exporter</button>
-        <label class="btn">${ICONS.down} Importer<input type="file" accept=".json,application/json" id="import-file" hidden></label>
-      </div>
-    </section>
-
-    <button class="link-danger" data-action="wipe">Tout effacer</button>
     <div class="spacer"></div>`;
   setupPrefMap($('.pref-map', el));
+}
+
+/* ---------- Paramètres : style, sauvegarde, tout effacer ---------- */
+async function settingsSheet() {
+  const last = +localStorage.getItem('lastExport') || 0;
+  const days = last ? Math.floor((Date.now() - last) / 864e5) : null;
+  let usage = '';
+  try {
+    const photos = await db.getAll('photos');
+    const bytes = photos.reduce((s, p) => s + (p.blob?.size || 0), 0) + JSON.stringify([S.temples, S.purchases]).length;
+    usage = `${(bytes / 1048576).toFixed(1)} Mo · ${photos.length} photo${photos.length > 1 ? 's' : ''}`;
+  } catch {}
+  const sh = openSheet(`
+    <header class="sheet-head"><button class="icon-btn" data-close aria-label="Fermer">✕</button><h2>Paramètres</h2><span class="head-space"></span></header>
+    <div class="sheet-body">
+      <section class="set-sec">
+        <h3>Style</h3>
+        <div class="b-themes set-themes">
+          ${Object.entries(THEMES).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
+        </div>
+      </section>
+      <section class="set-sec b-backup">
+        <h3>Sauvegarde</h3>
+        <p class="${days === null || days > 14 ? 'warn' : 'muted'}">${days === null ? 'Jamais sauvegardé' : days === 0 ? 'Sauvegardé aujourd\'hui' : `Sauvegardé il y a ${days} jour${days > 1 ? 's' : ''}`}<span class="muted"> · ${usage}</span></p>
+        <div class="b-row">
+          <button class="btn primary" data-set="export">${ICONS.up} Exporter</button>
+          <label class="btn">${ICONS.down} Importer<input type="file" accept=".json,application/json" id="import-file" hidden></label>
+        </div>
+      </section>
+      <section class="set-sec">
+        <h3>Données</h3>
+        <button class="btn-wipe" data-set="wipe">${ICONS.trash} Tout effacer</button>
+      </section>
+    </div>`, 'settings');
+  sh.addEventListener('click', async e => {
+    const tp = e.target.closest('[data-theme-pick]');
+    if (tp) {
+      applyTheme(tp.dataset.themePick);
+      $$('[data-theme-pick]', sh).forEach(b => b.classList.toggle('on', b === tp));
+      if (S.view === 'bilan') renderBilan();
+      return;
+    }
+    const b = e.target.closest('[data-set]');
+    if (!b) return;
+    if (b.dataset.set === 'export') exportData();
+    else if (b.dataset.set === 'wipe') {
+      const ok = await ask('Tout effacer ?', 'Tous les lieux, goshuins et photos seront supprimés de ce téléphone.',
+        [{ label: 'Tout effacer', value: true, cls: 'danger' }]);
+      if (!ok) return;
+      await db.clearAll(); urlCache.clear(); await load(); fitted = false;
+      await closeSheet();
+      toast('Collection effacée'); render();
+    }
+  });
 }
 
 /* ---------- Glisser-déposer pour réordonner une liste ---------- */
@@ -1989,6 +2026,7 @@ async function importData(file) {
   fitted = false;
   setTimeout(autoFillPhotos, 500);
   const n = S.temples.filter(t => t.toat).length;
+  if ($('.sheet.settings')) await closeSheet();
   toast(n > TOAT_MAX ? `Import terminé. Attention : ${n} TOAT, le maximum est ${TOAT_MAX}.` : 'Import terminé');
   render();
 }
@@ -2034,8 +2072,58 @@ function blockPageZoom() {
   document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !own(e.target)) e.preventDefault(); }, { passive: false });
 }
 
+// Glisser à gauche / à droite pour passer d'un onglet à l'autre (Explorer ⇄ Carnets ⇄ Profil)
+const TAB_ORDER = ['explore', 'books', 'bilan'];
+function swipeTabs() {
+  let st = null;
+  const reset = v => { v.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1), opacity .22s'; v.style.transform = ''; v.style.opacity = ''; };
+  document.addEventListener('touchstart', e => {
+    st = null;
+    if (!TAB_ORDER.includes(S.view) || e.touches.length > 1 || sheets.length || S.sel || $('.viewer, .editor, .dialog, .lifted')) return;
+    if (e.target.closest('#map, .maplibregl-map, input, textarea, select, .ex-chips, .book-pick, .pref-map, .grip, .tabbar, .sel-bar, #peek')) return;
+    const v = $(`.view[data-view="${S.view}"]`);
+    if (!v) return;
+    st = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), v, dx: 0, drag: false };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!st) return;
+    if ($('.lifted') || S.sel) { if (st.drag) reset(st.v); st = null; return; }
+    const dx = e.touches[0].clientX - st.x, dy = e.touches[0].clientY - st.y;
+    if (!st.drag) {
+      if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) st.drag = true;
+      else if (Math.abs(dy) > 10) { st = null; return; }
+      else return;
+    }
+    const i = TAB_ORDER.indexOf(S.view), next = TAB_ORDER[i + (dx < 0 ? 1 : -1)];
+    st.dx = next ? dx : dx * 0.25;
+    st.v.style.transition = 'none';
+    st.v.style.transform = `translateX(${st.dx}px)`;
+    st.v.style.opacity = String(1 - Math.min(0.5, Math.abs(st.dx) / innerWidth * 0.8));
+  }, { passive: true });
+  const end = () => {
+    if (!st) return;
+    const { v, dx, drag, t } = st; st = null;
+    if (!drag) return;
+    const i = TAB_ORDER.indexOf(S.view), next = TAB_ORDER[i + (dx < 0 ? 1 : -1)];
+    const fast = Math.abs(dx) / Math.max(1, Date.now() - t) > 0.45 && Math.abs(dx) > 40;
+    if (!next || (Math.abs(dx) < innerWidth * 0.25 && !fast)) { reset(v); return; }
+    v.style.transition = 'transform .16s ease-in, opacity .16s';
+    v.style.transform = `translateX(${dx < 0 ? -55 : 55}%)`;
+    v.style.opacity = '0';
+    setTimeout(() => {
+      v.style.transition = 'none'; v.style.transform = ''; v.style.opacity = '';
+      location.replace('#/' + next);
+      const nv = $(`.view[data-view="${next}"]`);
+      if (nv) { nv.classList.remove('tab-in-l', 'tab-in-r'); void nv.offsetWidth; nv.classList.add(dx < 0 ? 'tab-in-r' : 'tab-in-l'); setTimeout(() => nv.classList.remove('tab-in-l', 'tab-in-r'), 300); }
+    }, 150);
+  };
+  document.addEventListener('touchend', end);
+  document.addEventListener('touchcancel', () => { if (st?.drag) reset(st.v); st = null; });
+}
+
 function bind() {
   blockPageZoom();
+  swipeTabs();
   // Les 3 onglets ne s'empilent pas dans l'historique : « retour » ne fait jamais passer d'un onglet à l'autre
   $('.tabbar').addEventListener('click', e => {
     const tab = e.target.closest('.tab');
@@ -2087,12 +2175,12 @@ function bind() {
 
   document.addEventListener('click', async e => {
     const tp = e.target.closest('[data-theme-pick]');
-    if (tp) { applyTheme(tp.dataset.themePick); renderBilan(); return; }
     const b = e.target.closest('[data-action]');
     if (!b || b.closest('.sheet')) return;
     const a = b.dataset.action;
     const t = S.temples.find(x => x.id === S.detailId);
     if (a === 'add') addFlow();
+    else if (a === 'settings') settingsSheet();
     else if (a === 'reset') resetFilters();
     else if (a === 'back') { if (sessionStorage.getItem('nav')) history.back(); else location.hash = '#/explore'; }
     else if (a === 'edit-temple' && t) templeForm(t);
