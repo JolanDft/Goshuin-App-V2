@@ -61,6 +61,7 @@ const ICONS = {
   map: svg('<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>'),
   list: svg('<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
+  cloud: svg('<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18z"/>'),
   camera: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
   trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
@@ -1226,14 +1227,30 @@ function computeStats(temples = S.temples, purchases = S.purchases) {
   };
 }
 
+const ago = t => {
+  if (!t) return '';
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'à l\'instant';
+  if (m < 60) return `il y a ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `il y a ${h} h`;
+  const d = Math.round(h / 24);
+  return `il y a ${d} j`;
+};
+const dispName = p => p?.display_name || p?.username || '?';
+function syncLine() {
+  const st = cloud.state;
+  const txt = st.status === 'syncing' ? 'Synchronisation…' : st.status === 'offline' ? 'Hors ligne' : st.status === 'error' ? 'Erreur de sauvegarde' : st.lastSync ? `Sauvegardé ${ago(st.lastSync)}` : 'Pas encore sauvegardé';
+  return `<button type="button" class="acc-sync s-${st.status}" data-action="sync-now">${ICONS.cloud}<span>${txt}</span></button>`;
+}
 function accountCard() {
   const st = cloud.state;
   if (!st.user) return `<button type="button" class="acc-card acc-login" data-action="login"><span class="avatar">?</span><b>Se connecter</b><span class="acc-go">›</span></button>`;
   const p = st.profile;
   return `<div class="acc-card" data-action="account" role="button">
-    ${avatarHTML(p || { id: st.user.id, username: st.user.email })}
-    <div class="acc-txt"><b>${p?.username ? '@' + esc(p.username) : '…'}</b></div>
-    <button type="button" class="sync-dot s-${st.status}" data-action="sync-now" aria-label="${SYNC_LABEL[st.status] || 'Synchroniser'}"></button>
+    ${avatarHTML(p || { id: st.user.id, username: st.user.email }, 'lg')}
+    <div class="acc-txt"><b>${esc(p ? dispName(p) : '…')}</b>${p?.username ? `<span class="acc-at">@${esc(p.username)}</span>` : ''}${syncLine()}</div>
+    <span class="acc-edit">${ICONS.edit}</span>
   </div>`;
 }
 function refreshAccount() {
@@ -1253,10 +1270,10 @@ async function renderFriendsList() {
   const ok = list.filter(f => f.status === 'accepted').sort((a, b) => (b.profile.stats?.goshuins || 0) - (a.profile.stats?.goshuins || 0));
   const line = p => { const s = p.stats || {}; return `${s.places || 0} lieux · ${s.goshuins || 0} goshuins · ${(s.prefs || []).length}/47`; };
   $('.fr-list', slot).innerHTML = [
-    ...incoming.map(f => `<div class="fr-card is-req">${avatarHTML(f.profile)}<div class="fr-txt"><b>@${esc(f.profile.username || '?')}</b><span>veut être ton ami</span></div>
+    ...incoming.map(f => `<div class="fr-card is-req">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>@${esc(f.profile.username || '?')} veut être ton ami</span></div>
       <button type="button" class="icon-btn fr-yes" data-fr-accept="${f.id}" aria-label="Accepter">✓</button><button type="button" class="icon-btn" data-fr-remove="${f.id}" aria-label="Refuser">✕</button></div>`),
-    ...ok.map(f => `<button type="button" class="fr-card" data-go="#/ami/${f.id}">${avatarHTML(f.profile)}<div class="fr-txt"><b>@${esc(f.profile.username || '?')}</b><span>${line(f.profile)}</span></div><span class="acc-go">›</span></button>`),
-    ...outgoing.map(f => `<div class="fr-card is-wait">${avatarHTML(f.profile)}<div class="fr-txt"><b>@${esc(f.profile.username || '?')}</b><span>en attente</span></div><button type="button" class="icon-btn" data-fr-remove="${f.id}" aria-label="Annuler">✕</button></div>`),
+    ...ok.map(f => `<button type="button" class="fr-card" data-go="#/ami/${f.id}">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>${line(f.profile)}</span></div><span class="acc-go">›</span></button>`),
+    ...outgoing.map(f => `<div class="fr-card is-wait">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>@${esc(f.profile.username || '?')} · en attente</span></div><button type="button" class="icon-btn" data-fr-remove="${f.id}" aria-label="Annuler">✕</button></div>`),
   ].join('') || `<button type="button" class="fr-card fr-add" data-action="add-friend"><span class="avatar">＋</span><b>Ajouter un ami</b></button>`;
   const badge = $('.tab[data-tab=bilan]');
   badge?.classList.toggle('has-req', incoming.length > 0);
@@ -1361,39 +1378,79 @@ function loginSheet() {
 function profileSheet(first = false) {
   const p = cloud.state.profile || {};
   const meta = cloud.state.user?.user_metadata || {};
-  let file = null, preview = /^https?:/.test(p.avatar || '') ? p.avatar : (meta.avatar_url || meta.picture || '');
+  let file = null, removed = false;
+  let preview = /^https?:/.test(p.avatar || '') ? p.avatar : (first ? (meta.avatar_url || meta.picture || '') : '');
   const suggest = cloud.cleanPseudo(p.username || meta.full_name || meta.name || (cloud.state.user?.email || '').split('@')[0] || '');
+  const name0 = p.display_name || (first ? (meta.given_name || (meta.full_name || meta.name || '').split(' ')[0] || '') : '');
+  const pic = () => avatarHTML({ id: cloud.state.user?.id, avatar: removed ? '' : preview, username: name0 || suggest }, 'xl');
   const sh = openSheet(`
-    <header class="sheet-head"><h2>${first ? 'Bienvenue' : 'Profil'}</h2></header>
+    <header class="sheet-head"><h2>${first ? 'Bienvenue' : 'Modifier mon profil'}</h2></header>
     <div class="sheet-body prof-form">
-      <label class="prof-av">
-        <span class="prof-pic">${avatarHTML({ id: cloud.state.user?.id, avatar: preview, username: suggest }, 'xl')}<i>${ICONS.camera || '＋'}</i></span>
-        <input type="file" accept="image/*" hidden>
-      </label>
+      <div class="prof-av"><span class="prof-pic">${pic()}</span></div>
+      <div class="prof-pic-btns">
+        <label class="btn small">${ICONS.camera} Changer<input type="file" accept="image/*" hidden></label>
+        <button type="button" class="btn ghost small" data-pic-remove ${preview ? '' : 'hidden'}>Retirer</button>
+      </div>
       <form class="pf">
-        <label class="at-in"><span>@</span><input name="u" required minlength="3" maxlength="20" placeholder="pseudo" value="${esc(suggest)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+        <label class="pf-lab">Prénom affiché</label>
+        <input name="n" maxlength="30" placeholder="Prénom" value="${esc(name0)}" autocomplete="given-name">
+        <label class="pf-lab">Pseudo</label>
+        <label class="at-in"><span>@</span><input name="u" required minlength="3" maxlength="20" placeholder="pseudo" value="${esc(suggest)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><em class="u-state"></em></label>
         <button class="btn primary wide">Enregistrer</button>
       </form>
+      ${first ? '' : `<div class="pf-more">
+        <button type="button" class="btn ghost small" data-pf="switch">Changer de compte</button>
+        <button type="button" class="btn ghost small" data-pf="logout">Se déconnecter</button>
+      </div>`}
     </div>`, 'profile-sheet');
-  const uIn = $('input[name=u]', sh);
-  uIn.addEventListener('input', () => { const v = cloud.cleanPseudo(uIn.value); if (v !== uIn.value) uIn.value = v; });
+  const repaint = () => { $('.prof-pic', sh).innerHTML = pic(); $('[data-pic-remove]', sh).hidden = removed || !preview; };
   $('input[type=file]', sh).addEventListener('change', e => {
     file = e.target.files[0];
     if (!file) return;
     if (preview.startsWith('blob:')) URL.revokeObjectURL(preview);
-    preview = URL.createObjectURL(file);
-    $('.prof-pic', sh).innerHTML = avatarHTML({ id: cloud.state.user?.id, avatar: preview }, 'xl') + `<i>${ICONS.camera || '＋'}</i>`;
+    preview = URL.createObjectURL(file); removed = false;
+    repaint();
+  });
+  // Pseudo libre ou pris, vérifié pendant la saisie
+  const uIn = $('input[name=u]', sh), uSt = $('.u-state', sh);
+  let ut = 0, okName = true;
+  const check = () => {
+    clearTimeout(ut);
+    const v = uIn.value;
+    if (v === p.username) { uSt.className = 'u-state'; uSt.textContent = ''; okName = true; return; }
+    if (!cloud.PSEUDO_RE.test(v)) { uSt.className = 'u-state bad'; uSt.textContent = v ? '3 car. min.' : ''; okName = false; return; }
+    uSt.className = 'u-state'; uSt.textContent = '…';
+    ut = setTimeout(async () => {
+      const free = await cloud.pseudoFree(v).catch(() => null);
+      if (uIn.value !== v) return;
+      okName = free !== false;
+      uSt.className = `u-state ${free === false ? 'bad' : free ? 'ok' : ''}`;
+      uSt.textContent = free === false ? '✕ pris' : free ? '✓ libre' : '';
+    }, 400);
+  };
+  uIn.addEventListener('input', () => { const v = cloud.cleanPseudo(uIn.value); if (v !== uIn.value) uIn.value = v; check(); });
+  if (first) check();
+  sh.addEventListener('click', async e => {
+    if (e.target.closest('[data-pic-remove]')) { removed = true; file = null; repaint(); return; }
+    const b = e.target.closest('[data-pf]');
+    if (!b) return;
+    if (b.dataset.pf === 'switch') { await closeSheet(); await cloud.signOut(); render(); loginSheet(); }
+    else if (b.dataset.pf === 'logout') {
+      const ok = await ask('Se déconnecter ?', 'Ta collection reste sur ce téléphone.', [{ label: 'Se déconnecter', value: true }]);
+      if (ok) { await closeSheet(); await cloud.signOut(); render(); }
+    }
   });
   $('.pf', sh).addEventListener('submit', async e => {
     e.preventDefault();
-    const btn = $('button', e.target); btn.disabled = true;
+    const btn = $('button.primary', e.target); btn.disabled = true;
     try {
-      let avatar = /^https?:/.test(p.avatar || '') ? p.avatar : null;
-      if (file) avatar = await cloud.uploadAvatar(file);
-      else if (!avatar && /^https?:/.test(preview)) avatar = preview;   // photo du compte Google
       const username = cloud.cleanPseudo(e.target.u.value);
       if (!cloud.PSEUDO_RE.test(username)) throw new Error('3 à 20 caractères : lettres, chiffres, _ ou .');
-      await cloud.saveProfile({ username, avatar });
+      if (!okName) throw new Error('Ce pseudo est déjà pris');
+      let avatar = removed ? null : (/^https?:/.test(p.avatar || '') ? p.avatar : null);
+      if (file) avatar = await cloud.uploadAvatar(file);
+      else if (!removed && !avatar && /^https?:/.test(preview)) avatar = preview;   // photo du compte Google
+      await cloud.saveProfile({ username, avatar, display_name: e.target.n.value.trim() || null });
       await closeSheet();
       cloud.sync();
       if (S.view === 'bilan') renderBilan();
@@ -1494,7 +1551,7 @@ async function renderFriend(id) {
   const TN = Object.fromEntries(d.temples.map(t => [t.id, t]));
   el.innerHTML = `
     <header class="fr-top"><button type="button" class="icon-btn" data-action="friend-back" aria-label="Retour">${ICONS.back}</button></header>
-    <div class="fr-hero">${avatarHTML(p, 'xl')}<h1>@${esc(p.username || '?')}</h1></div>
+    <div class="fr-hero">${avatarHTML(p, 'xl')}<h1>${esc(dispName(p))}</h1><span class="acc-at">@${esc(p.username || '?')}</span></div>
     <div class="b-stats">
       <div><b>${st.places}</b><span>lieux</span></div>
       <div><b>${st.goshuins}</b><span>goshuins</span></div>
@@ -2571,7 +2628,7 @@ function bind() {
     if (a === 'add') addFlow();
     else if (a === 'settings') settingsSheet();
     else if (a === 'login') loginSheet();
-    else if (a === 'account') accountSheet();
+    else if (a === 'account') profileSheet();
     else if (a === 'share-code') shareCode();
     else if (a === 'add-friend') addFriendSheet();
     else if (a === 'friend-back') { if (history.length > 1 && sessionStorage.getItem('nav')) history.back(); else location.hash = '#/bilan'; }
@@ -2664,6 +2721,7 @@ async function start() {
     if (code && st.profile) { localStorage.removeItem('pendingFriend'); addFriendSheet(code); }
     if (S.view === 'bilan') renderBilan();
   });
+  setInterval(() => { if (!document.hidden) refreshAccount(); }, 60e3);
   cloud.onSaved(() => toast('Collection sauvegardée en ligne ✓'));
   cloud.start();
   setTimeout(autoFillPhotos, 1500);

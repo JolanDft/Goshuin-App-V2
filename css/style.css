@@ -701,3 +701,24 @@ button.acc-card { cursor: pointer; }
 .at-in input:focus { box-shadow: none !important; border: 0 !important; outline: none; background: transparent !important; }
 .at-in:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .at-in input { -webkit-appearance: none; appearance: none; border-radius: 0; }
+.avatar.lg { width: 64px; height: 64px; border-radius: 50%; font-size: 1.8rem; }
+.avatar.xl { border-radius: 50%; }
+.prof-av .avatar.xl { border-radius: 50%; }
+.acc-txt { gap: 1px; }
+.acc-at { color: var(--ink-2); font-size: .9rem; }
+.acc-sync { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 2px 0 0; color: var(--ink-2); font: inherit; font-size: .8rem; cursor: pointer; }
+.acc-sync svg { width: 16px; height: 16px; }
+.acc-sync.s-error { color: #d64545; }
+.acc-sync.s-syncing svg { animation: spin 1.2s linear infinite; }
+.acc-edit { color: var(--ink-2); margin-left: auto; }
+.acc-edit svg { width: 20px; height: 20px; }
+.prof-pic-btns { display: flex; justify-content: center; gap: 10px; margin: -4px 0 18px; }
+.prof-pic-btns .btn { display: inline-flex; align-items: center; gap: 6px; }
+.prof-pic-btns svg { width: 18px; height: 18px; }
+.pf-lab { font-size: .82rem; color: var(--ink-2); margin: 4px 0 -4px 4px; }
+.at-in { padding-right: 14px; }
+.u-state { font-style: normal; font-size: .85rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.u-state.ok { color: #3fa66b; }
+.u-state.bad { color: #d64545; }
+.pf-more { display: flex; justify-content: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.fr-hero .acc-at { margin-top: -6px; }

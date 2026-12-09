@@ -84,10 +84,20 @@ export async function loadProfile() {
   state.profile = data; emit();
   return data;
 }
+export async function pseudoFree(u) {
+  const c = await client();
+  const { data, error } = await c.from('profiles').select('id').eq('username', u).maybeSingle();
+  if (error) throw error;
+  return !data || data.id === state.user?.id;
+}
 export async function saveProfile(fields) {
   const c = await client();
   const row = { id: state.user.id, ...fields, updated_at: new Date().toISOString() };
-  const { data, error } = await c.from('profiles').upsert(row).select().single();
+  let { data, error } = await c.from('profiles').upsert(row).select().single();
+  if (error && /display_name/.test(error.message || '')) {   // colonne pas encore créée (update-3.sql)
+    delete row.display_name;
+    ({ data, error } = await c.from('profiles').upsert(row).select().single());
+  }
   if (error) throw error.code === '23505' ? new Error('Ce pseudo est déjà pris') : error;
   state.profile = data; emit();
   return data;
@@ -343,7 +353,7 @@ export async function friends() {
   const ids = [...new Set(fs.map(f => f.requester === me ? f.addressee : f.requester))];
   let profiles = [];
   if (ids.length) {
-    const r = await c.from('profiles').select('id,username,avatar,friend_code,stats,updated_at').in('id', ids);
+    const r = await c.from('profiles').select('*').in('id', ids);
     if (r.error) throw r.error;
     profiles = r.data;
   }
@@ -367,7 +377,7 @@ export async function removeFriend(id) {
 export async function friendData(id) {
   const c = await client();
   const [p, it] = await Promise.all([
-    c.from('profiles').select('id,username,avatar,friend_code,stats').eq('id', id).maybeSingle(),
+    c.from('profiles').select('*').eq('id', id).maybeSingle(),
     c.from('items').select('kind,id,data').eq('user_id', id).eq('deleted', false).in('kind', ['temple', 'purchase']).limit(5000),
   ]);
   if (p.error) throw p.error;
