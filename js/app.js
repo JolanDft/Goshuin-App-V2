@@ -1625,9 +1625,6 @@ async function renderFriend(id) {
   const commonPlaces = d.temples.filter(t => myNames.has(normName(t.name))).length;
   const prefs = new Set(st.prefs);
   const toats = d.temples.filter(t => t.toat);
-  const shots = d.purchases.filter(x => (x.item === 'ecrit' || x.item === 'imprime') && x.photoIds?.length)
-    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 24);
-  const TN = Object.fromEntries(d.temples.map(t => [t.id, t]));
   el.innerHTML = `
     <header class="fr-top"><button type="button" class="icon-btn" data-action="friend-back" aria-label="Retour">${ICONS.back}</button></header>
     <div class="fr-hero">${avatarHTML(p, 'xl')}<h1>${esc(dispName(p))}</h1><span class="acc-at">@${esc(p.username || '?')}</span></div>
@@ -1646,18 +1643,9 @@ async function renderFriend(id) {
       <div class="pref-tip" hidden></div>
     </section>
     ${toats.length ? `<h2 class="fr-h">✦ TOAT</h2><div class="fr-toats">${toats.map(t => `<div class="fr-toat"><b>${esc(t.name)}</b><span>${esc(t.city || t.prefecture || '')}</span></div>`).join('')}</div>` : ''}
-    ${shots.length ? `<h2 class="fr-h">Derniers goshuins</h2><div class="shots fr-shots">${shots.map((x, i) => `<button type="button" class="shot" data-fr-shot="${i}"><div class="shot-img"><img data-fph="${x.photoIds[0]}" alt=""></div><div class="shot-info"><b>${esc(TN[x.templeId]?.name || '')}</b><span class="muted small">${x.date ? fmtShort(x.date) : ''}</span></div></button>`).join('')}</div>` : ''}
     <button type="button" class="btn ghost wide fr-remove" data-fr-unfriend="${id}">Retirer des amis</button>
     <div class="spacer"></div>`;
   setupPrefMap($('.pref-map', el), d);
-  if (shots.length) {
-    const urls = await cloud.friendPhotoURLs(id, shots.map(x => x.photoIds[0])).catch(() => ({}));
-    $$('img[data-fph]', el).forEach(img => { if (urls[img.dataset.fph]) img.src = urls[img.dataset.fph]; });
-    el.onclick = async e => {
-      const b = e.target.closest('[data-fr-shot]');
-      if (b) { const list = shots.map(x => urls[x.photoIds[0]]).filter(Boolean); viewer(list, Math.max(0, list.indexOf(urls[shots[+b.dataset.frShot].photoIds[0]]))); }
-    };
-  }
 }
 
 /* ---------- Paramètres : style, sauvegarde, tout effacer ---------- */
