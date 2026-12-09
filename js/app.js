@@ -1830,6 +1830,8 @@ function setupPrefMap(box, data = null) {
     vb.w = Math.min(BW, Math.max(BW / 8, vb.w)); vb.h = vb.w * BH / BW;
     vb.x = Math.min(Math.max(vb.x, 0), BW - vb.w); vb.y = Math.min(Math.max(vb.y, 0), BH - vb.h);
     svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+    // Carte entière : un doigt fait défiler la page ; zoomée : un doigt déplace la carte
+    box.classList.toggle('zoomed', vb.w < BW - 1);
     if (sel) placeTip(sel);
   };
   const rect = () => svg.getBoundingClientRect();
@@ -1916,7 +1918,7 @@ function setupPrefMap(box, data = null) {
     pts.delete(e.pointerId);
     if (pts.size < 2) pinchD = 0;
     if (pts.size === 0) {
-      if (down && !down.moved) tap(down.path);
+      if (down && !down.moved && e.type !== 'pointercancel') tap(down.path);   // annulé = la page défile
       down = null;
     } else if (pts.size === 1) {
       const [p] = [...pts.values()];
