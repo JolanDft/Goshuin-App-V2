@@ -132,6 +132,9 @@ export async function start() {
   } catch { setStatus('offline'); }
   addEventListener('online', () => sync());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+  addEventListener('focus', () => sync());
+  // App restée ouverte (ex. sur ordinateur) : on regarde chaque minute s'il y a du nouveau
+  setInterval(() => { if (!document.hidden) sync(); }, 60e3);
 }
 
 /* ---------- Photos : version allégée pour le cloud ---------- */
