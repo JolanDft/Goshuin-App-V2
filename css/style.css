@@ -589,7 +589,8 @@ html[data-theme="matsuri"] { background-size: 140% 140%; animation: mt-sky 18s e
 [data-theme="matsuri"] .page-title { background-image: linear-gradient(90deg, #ffc93c, #ff6a2b 25%, #ff3d6e 50%, #ff6a2b 75%, #ffc93c); }
 [data-theme="matsuri"] .page-title .seal { transform-origin: 50% -6px; animation: mt-swing 2.6s ease-in-out infinite; }
 @keyframes mt-swing { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
-[data-theme="matsuri"] .fab { animation: mt-pulse 2.2s ease-in-out infinite; }
+[data-theme="matsuri"] .fab { transform-origin: 50% -6px; animation: mt-pulse 2.2s ease-in-out infinite, mt-swing 2.6s ease-in-out infinite; }
+[data-theme="matsuri"] .fab span { transform: none; }
 @keyframes mt-pulse { 0%, 100% { box-shadow: 0 0 0 3px var(--gold), 0 8px 24px rgba(255, 61, 110, .45); } 50% { box-shadow: 0 0 0 3px var(--gold), 0 0 34px 6px rgba(255, 106, 43, .75); } }
 [data-theme="matsuri"] .b-money { background: linear-gradient(120deg, #ff3d6e, #ff6a2b, #ffc93c, #ff3d6e); background-size: 300% 300%; animation: mt-flow 7s ease infinite; }
 @keyframes mt-flow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
