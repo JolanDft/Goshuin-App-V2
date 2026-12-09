@@ -735,10 +735,10 @@ const SCENE_VISITORS = {
   okinawa: [['turtle', {}], ['fishes', {}], ['crab', {}], ['turtle', {}], ['fishes', {}]],
   fujisan: [['shinkansen', {}], ['crane', {}], ['boat', {}], ['bird', { col: '#3b4a5a' }], ['shinkansen', {}]],
   sumie: [['inkcrane', {}], ['inkdrop', {}], ['inkcrane', {}], ['whirl', {}], ['inkdrop', {}]],
-  ajisai: [['snail', {}], ['frog', { gk: 120 }], ['frog', { gk: 150 }], ['snail', {}]],
+  ajisai: [['snail', {}], ['butterfly', { col: '#c8d0ff' }], ['snail', {}]],
   hotaru: [['swarm', {}], ['frog', { col: '#0a1a14', eye: '#c8ff9a', gk: 40 }], ['swarm', {}], ['shooting', {}]],
   neo: [['train', {}], ['cat', {}], ['flash', {}], ['train', {}], ['cat', {}]],
-  tsukimi: [['bats', {}], ['veil', {}], ['shooting', {}], ['bats', {}]],
+  tsukimi: [['bats', {}], ['shooting', {}], ['bats', {}]],
   tanabata: [['shooting', {}], ['magpies', {}], ['shooting', {}], ['shooting', {}]],
 };
 function visit(dt, now) {
