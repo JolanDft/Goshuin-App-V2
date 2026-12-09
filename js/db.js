@@ -1,6 +1,6 @@
 // Stockage local (IndexedDB) : temples, achats, photos.
 const DB_NAME = 'goshuin';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 let dbPromise = null;
 
 function open() {
@@ -15,6 +15,8 @@ function open() {
         s.createIndex('templeId', 'templeId');
       }
       if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'id' });
+      // Miniatures prêtes à afficher (listes, cartes) : pas synchronisées, recréées si besoin
+      if (!db.objectStoreNames.contains('thumbs')) db.createObjectStore('thumbs', { keyPath: 'key' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -46,7 +48,12 @@ export const uid = () => Date.now().toString(36) + Math.random().toString(36).sl
 
 export const getAll = store => tx([store], 'readonly', t => reqP(t.objectStore(store).getAll()));
 export const get = (store, id) => tx([store], 'readonly', t => reqP(t.objectStore(store).get(id)));
-export const put = (store, obj) => tx([store], 'readwrite', t => { t.objectStore(store).put(obj); return obj; }).then(r => { changed(store, obj.id, 'up'); return r; });
+export const put = (store, obj) => tx(store === 'photos' ? ['photos', 'thumbs'] : [store], 'readwrite', t => {
+  t.objectStore(store).put(obj);
+  // photo remplacée : ses miniatures seront refaites
+  if (store === 'photos') ['640', '1280'].forEach(m => t.objectStore('thumbs').delete(`${obj.id}@${m}`));
+  return obj;
+}).then(r => { changed(store, obj.id, 'up'); return r; });
 export const del = (store, id) => tx([store], 'readwrite', t => { t.objectStore(store).delete(id); }).then(() => changed(store, id, 'del'));
 
 export async function deletePurchase(p) {
@@ -76,8 +83,8 @@ export async function deleteTemple(id) {
 
 // Vide ce téléphone seulement : rien n'est jamais effacé en ligne par ce biais
 export async function clearAll() {
-  await tx(['temples', 'purchases', 'photos'], 'readwrite', t => {
-    ['temples', 'purchases', 'photos'].forEach(s => t.objectStore(s).clear());
+  await tx(['temples', 'purchases', 'photos', 'thumbs'], 'readwrite', t => {
+    ['temples', 'purchases', 'photos', 'thumbs'].forEach(s => t.objectStore(s).clear());
   });
 }
 

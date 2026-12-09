@@ -208,12 +208,18 @@ async function photoURL(id) {
   urlCache.set(id, u);
   return u;
 }
+// Taille utile selon l'endroit : petite pour les listes, grande pour la fiche d'un temple
+const THUMB_SMALL = 640, THUMB_BIG = 1280;
+// Miniatures : fabriquées une seule fois puis gardées sur le téléphone (affichage instantané)
 const thumbCache = new Map();
 function thumbURL(id, max) {
+  max = max <= THUMB_SMALL ? THUMB_SMALL : THUMB_BIG;
   const key = id + '@' + max;
   if (!thumbCache.has(key)) thumbCache.set(key, (async () => {
+    const saved = await db.get('thumbs', key).catch(() => null);
+    if (saved?.blob) return URL.createObjectURL(saved.blob);
     const p = await db.get('photos', id);
-    if (!p) return '';
+    if (!p) { thumbCache.delete(key); return ''; }
     try {
       const bmp = await createImageBitmap(p.blob);
       const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
@@ -221,10 +227,22 @@ function thumbURL(id, max) {
       c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
       c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
       const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+      db.put('thumbs', { key, blob: b }).catch(() => {});
       return URL.createObjectURL(b);
     } catch { return photoURL(id); }
   })());
   return thumbCache.get(key);
+}
+function forgetPhoto(id) {
+  urlCache.delete(id); dimCache.delete(id);
+  [THUMB_SMALL, THUMB_BIG].forEach(m => thumbCache.delete(`${id}@${m}`));
+}
+async function warmThumbs() {
+  const ids = await db.allKeys('photos').catch(() => []);
+  for (const id of ids) {
+    await thumbURL(id, THUMB_SMALL);
+    await new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 300 }));
+  }
 }
 
 const dimCache = new Map();
@@ -243,7 +261,8 @@ const isWide = d => d && d.w > d.h * 1.15;
 function hydratePhotos(root) {
   $$('img[data-photo]', root).forEach(async img => {
     if (img.src) return;
-    const u = await photoURL(img.dataset.photo);
+    const big = img.closest('.view-detail, .viewer, .sheet');
+    const u = await thumbURL(img.dataset.photo, big ? THUMB_BIG : THUMB_SMALL);
     if (u) img.src = u; else img.closest('.thumb, .cover')?.classList.add('missing');
   });
 }
@@ -598,7 +617,7 @@ async function autoFillPhotos() {
       if (found) {
         cur.photoId = db.uid();
         cur.photoCredit = found.credit;
-        await db.put('photos', { id: cur.photoId, blob: found.blob, createdAt: Date.now() });
+        await db.put('photos', { id: cur.photoId, blob: found.blob, createdAt: Date.now() }); forgetPhoto(cur.photoId);
       }
       await db.put('temples', cur);
       await load();
@@ -2242,7 +2261,7 @@ function templeForm(existing, preset = null) {
     if (photo.mode === 'new') {
       if (t.photoId) { await db.del('photos', t.photoId); urlCache.delete(t.photoId); }
       t.photoId = db.uid();
-      await db.put('photos', { id: t.photoId, blob: photo.blob, createdAt: Date.now() });
+      await db.put('photos', { id: t.photoId, blob: photo.blob, createdAt: Date.now() }); forgetPhoto(t.photoId);
       urlCache.set(t.photoId, photo.url);
       t.photoCredit = photo.credit || null;
     } else if (photo.mode === 'none' && t.photoId) {
@@ -2677,7 +2696,7 @@ function bind() {
       if (!t) return;
       const blob = await compress(e.target.files[0]);
       t.photoId = db.uid(); delete t.photoCredit;
-      await db.put('photos', { id: t.photoId, blob, createdAt: Date.now() });
+      await db.put('photos', { id: t.photoId, blob, createdAt: Date.now() }); forgetPhoto(t.photoId);
       t.updatedAt = Date.now();
       await db.put('temples', t);
       await load(); renderDetail();
@@ -2733,6 +2752,7 @@ async function start() {
   cloud.onSaved(() => toast('Collection sauvegardée en ligne ✓'));
   cloud.start();
   setTimeout(autoFillPhotos, 1500);
+  setTimeout(warmThumbs, 2500);
   refreshRate();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').then(reg => {
