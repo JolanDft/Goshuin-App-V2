@@ -6,6 +6,7 @@ import { mountAccordion } from './book3d.js';
 import { setFireworks } from './fx.js';
 import { setSeason } from './seasons.js';
 import * as cloud from './cloud.js';
+import { openTrain, openDial } from './pickers.js';
 
 /* ---------- État ---------- */
 const S = {
@@ -38,11 +39,12 @@ const THEMES = {
   tanabata: { name: 'Tanabata', sub: 'Voie lactée', dark: 1 },
   yuyake: { name: 'Yuyake', sub: 'Coucher de soleil', dark: 1 },
   koi: { name: 'Koi', sub: 'Bassin de carpes' },
+  pachinko: { name: 'Pachinko', sub: 'Billes & néons', dark: 1 },
   matsuri: { name: 'Matsuri', sub: 'Fête & feux d\'artifice', dark: 1 },
 };
-const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', matsuri: '#1a0b2e' };
+const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', pachinko: '#1a0e36', matsuri: '#1a0b2e' };
 const FX_THEMES = Object.keys(THEMES);
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -681,6 +683,8 @@ const MAP_PAL = {
     label: '#fff0e0', halo: 'rgba(30,24,68,.9)', shadow: '#000000', light: '#5a4a8a', accent: '#2e2452', relief: [0.5, 0.42, 0.15] },
   koi: { bg: '#e4f0e8', water: '#a8d4c4', wood: '#bcdcb8', grass: '#cfe6c8', res: '#e8f0ea', mw: '#ffb88a', mwc: '#ff6a2a', road: '#ffffff', roadc: '#cfe2d6',
     label: '#163024', halo: 'rgba(255,255,255,.92)', shadow: '#5a7a68', light: '#ffffff', accent: '#a8c8b4', relief: [0.4, 0.34, 0.12] },
+  pachinko: { bg: '#1e1240', water: '#140a30', wood: '#24164a', grass: '#26184c', res: '#22144a', mw: '#ff3a8a', mwc: '#8a1f5c', road: '#3e2a70', roadc: '#2a1a52',
+    label: '#fff3e0', halo: 'rgba(26,14,54,.9)', shadow: '#000000', light: '#5a3a9a', accent: '#2a1a50', relief: [0.5, 0.42, 0.15] },
   tanabata: { bg: '#16123a', water: '#0e0b2c', wood: '#1c1846', grass: '#1e1a4a', res: '#1a1642', mw: '#ff8ac0', mwc: '#8a3a6a', road: '#33296a', roadc: '#211c50',
     label: '#f6f0ff', halo: 'rgba(18,14,46,.9)', shadow: '#000000', light: '#40368a', accent: '#211c50', relief: [0.5, 0.42, 0.15] },
 
@@ -1740,6 +1744,7 @@ async function settingsSheet() {
     <div class="sheet-body">
       <section class="set-sec">
         <h3>Style</h3>
+        <div class="pick-modes"><button type="button" data-set="train"><i>駅</i>Train</button><button type="button" data-set="dial"><i>輪</i>Molette</button></div>
         <div class="set-seasons">
           ${Object.entries(THEMES).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
         </div>
@@ -1773,6 +1778,12 @@ async function settingsSheet() {
       setAnim(!animOn());
       b.setAttribute('aria-checked', animOn());
       $('.sw', b).classList.toggle('on', animOn());
+      return;
+    }
+    if (b.dataset.set === 'train' || b.dataset.set === 'dial') {
+      await closeSheet();
+      const ctx = { themes: THEMES, get: () => theme, apply: t => { applyTheme(t); if (S.view === 'bilan') renderBilan(); }, statusBar: setThemeColor, onClose: () => statusColor() };
+      (b.dataset.set === 'train' ? openTrain : openDial)(ctx);
       return;
     }
     if (b.dataset.set === 'login') { await closeSheet(); loginSheet(); return; }

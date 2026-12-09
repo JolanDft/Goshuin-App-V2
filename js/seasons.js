@@ -815,6 +815,113 @@ const SCENES2 = {
       }
     },
   },
+  /* ---------- Pachinko : billes d'argent, clous dorés, écran à rouleaux, néons ---------- */
+  pachinko: {
+    max: 34,
+    // billes : tombent, rebondissent sur les clous, certaines entrent dans la tulipe
+    spawn: (p, first) => Object.assign(p, { x: rand(W * 0.08, W * 0.92), y: first ? rand(0, H * 0.9) : rand(-60, -8), vx: rand(-40, 40), vy: rand(0, 60), gold: false }),
+    update(p, dt) {
+      const P = SCENES.pachinko, s = P.st; if (!s) return true;
+      const sub = 2, h = dt / sub;
+      for (let k = 0; k < sub; k++) {
+        p.vy += 620 * h; p.x += p.vx * h; p.y += p.vy * h;
+        if (p.x < 6) { p.x = 6; p.vx = Math.abs(p.vx) * 0.6; } else if (p.x > W - 6) { p.x = W - 6; p.vx = -Math.abs(p.vx) * 0.6; }
+        // clous (grille : on ne teste que les voisins)
+        const cy = Math.round((p.y - s.py0) / s.dy);
+        for (let r = cy - 1; r <= cy + 1; r++) {
+          const row = s.rows[r]; if (!row) continue;
+          for (const [nx, ny] of row) {
+            const dx = p.x - nx, dy2 = p.y - ny, d2 = dx * dx + dy2 * dy2;
+            if (d2 < 49 && d2 > 0.01) { const d = Math.sqrt(d2), ux = dx / d, uy = dy2 / d; p.x = nx + ux * 7; p.y = ny + uy * 7; const vn = p.vx * ux + p.vy * uy; if (vn < 0) { p.vx -= 1.55 * vn * ux; p.vy -= 1.55 * vn * uy; p.vx += rand(-25, 25); } }
+          }
+        }
+        // l'écran central : on rebondit dessus
+        const sc = s.screen;
+        if (p.x > sc.x - 5 && p.x < sc.x + sc.w + 5 && p.y > sc.y - 5 && p.y < sc.y + sc.h) {
+          if (p.y - p.vy * h <= sc.y - 5) { p.y = sc.y - 5; p.vy = -Math.abs(p.vy) * 0.4; p.vx += (p.x < sc.x + sc.w / 2 ? -1 : 1) * 60; }
+          else { p.x = p.x < sc.x + sc.w / 2 ? sc.x - 5 : sc.x + sc.w + 5; p.vx = -p.vx * 0.5; }
+        }
+        // tulipe : la bille entre et lance les rouleaux
+        if (Math.abs(p.x - s.tulip.x) < 9 && Math.abs(p.y - s.tulip.y) < 7 && p.vy > 0) { s.hit = 1; if (!s.spin) P.roll(); return false; }
+      }
+      p.vx *= 0.995;
+      return p.y < H + 20;
+    },
+    draw(p) { const sp = this.sprite || (this.sprite = (() => { const c = document.createElement('canvas'); c.width = c.height = 24; const x = c.getContext('2d'); const gr = x.createRadialGradient(9, 8, 1, 12, 12, 11); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#d8dce4'); gr.addColorStop(0.8, '#7a8090'); gr.addColorStop(1, '#3a3e48'); x.fillStyle = gr; x.beginPath(); x.arc(12, 12, 11, 0, 7); x.fill(); return c; })()); g.drawImage(sp, p.x - 5, p.y - 5, 10, 10); },
+    st: null,
+    roll() {
+      const s = this.st, t = performance.now() / 1000;
+      const win = Math.random() < 0.22, reach = win || Math.random() < 0.45;
+      const a = 1 + Math.floor(Math.random() * 9);
+      const b = reach ? a : (a % 9) + 1, c = win ? a : (reach ? ((a + 1 + Math.floor(Math.random() * 7)) % 9) + 1 : 1 + Math.floor(Math.random() * 9));
+      s.spin = { t0: t, res: [win && Math.random() < 0.5 ? 7 : a, win && Math.random() < 0.5 ? 7 : b, c], stops: [t + 1.2, t + 1.9, t + (reach ? 4.2 : 2.6)], win };
+      if (win) s.spin.res = [s.spin.res[0], s.spin.res[0], s.spin.res[0]];
+    },
+    back(t) {
+      const sc = { x: W * 0.16, y: H * 0.3, w: W * 0.68, h: Math.min(H * 0.2, W * 0.45) };
+      if (!this.st || this.st.W !== W || this.st.H !== H) {
+        const rows = {}, dy = 24, py0 = H * 0.12;
+        for (let r = 0; py0 + r * dy < H - 120; r++) {
+          const y = py0 + r * dy, arr = [];
+          for (let x = (r % 2 ? 11 : 0) + 14; x < W - 8; x += 22) { if (x > sc.x - 14 && x < sc.x + sc.w + 14 && y > sc.y - 16 && y < sc.y + sc.h + 14) continue; if (Math.abs(x - W / 2) < 16 && Math.abs(y - (H - 150)) < 20) continue; arr.push([x, y]); }
+          rows[r] = arr;
+        }
+        this.st = { W, H, rows, dy, py0, screen: sc, tulip: { x: W / 2, y: H - 150 }, spin: null, res: [7, 3, 5], fever: 0, next: t + 4, hit: 0 };
+      }
+      const s = this.st;
+      if (!s.spin && t > s.next) this.roll();
+      // plateau : fond, rail en arc, clous (dessinés une fois)
+      blit(cached('pachi' + W + 'x' + H, x => {
+        const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#1a0e36'); gr.addColorStop(0.5, '#2a1250'); gr.addColorStop(1, '#14082a'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+        for (let i = 0; i < 9; i++) { const rg = x.createRadialGradient(Math.random() * W, Math.random() * H, 0, Math.random() * W, Math.random() * H, 160); rg.addColorStop(0, ['rgba(255,60,160,.22)', 'rgba(60,180,255,.2)', 'rgba(255,200,60,.16)'][i % 3]); rg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = rg; x.fillRect(0, 0, W, H); }
+        x.strokeStyle = '#c8ccd6'; x.lineWidth = 3; x.beginPath(); x.arc(W / 2, H * 0.5, Math.max(W, H * 0.5) * 0.62, Math.PI * 1.08, Math.PI * 1.92); x.stroke();
+        x.strokeStyle = 'rgba(255,255,255,.4)'; x.lineWidth = 1; x.stroke();
+        Object.values(s.rows).forEach(arr => arr.forEach(([nx, ny]) => { x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.arc(nx + 1, ny + 1.5, 2.4, 0, 7); x.fill(); x.fillStyle = '#e8c25a'; x.beginPath(); x.arc(nx, ny, 2.2, 0, 7); x.fill(); x.fillStyle = '#fff6c8'; x.fillRect(nx - 1, ny - 1.4, 1, 1); }));
+        // tulipes rouges sur les côtés
+        [[W * 0.18, H - 210], [W * 0.82, H - 210]].forEach(([tx, ty]) => { x.fillStyle = '#e8322a'; x.beginPath(); x.moveTo(tx - 10, ty - 6); x.lineTo(tx - 4, ty + 6); x.lineTo(tx + 4, ty + 6); x.lineTo(tx + 10, ty - 6); x.lineTo(tx + 4, ty); x.lineTo(tx, ty - 8); x.lineTo(tx - 4, ty); x.fill(); });
+      }));
+      // tulipe centrale (« start ») qui s'ouvre quand une bille entre
+      s.hit = Math.max(0, s.hit - 1 / 30);
+      const tu = s.tulip, op = s.hit * 0.5;
+      g.save(); g.translate(tu.x, tu.y); g.fillStyle = '#ff3a6a';
+      [-1, 1].forEach(sd => { g.save(); g.rotate(sd * op); g.beginPath(); g.moveTo(0, 8); g.lineTo(sd * 14, -8); g.lineTo(sd * 5, -2); g.closePath(); g.fill(); g.restore(); });
+      g.fillStyle = '#ffd84a'; g.beginPath(); g.arc(0, 6, 4, 0, 7); g.fill(); g.restore();
+      if (s.hit > 0) glowAt(tu.x, tu.y, 30, 'rgba(255,90,140,1)', s.hit);
+      // écran à rouleaux
+      const fever = t < s.fever;
+      g.save(); g.beginPath(); g.roundRect(sc.x - 8, sc.y - 8, sc.w + 16, sc.h + 16, 18); g.fillStyle = '#c8ccd6'; g.fill();
+      const fg = g.createLinearGradient(sc.x, sc.y, sc.x + sc.w, sc.y + sc.h); fg.addColorStop(0, '#ffd84a'); fg.addColorStop(0.5, '#ff3a8a'); fg.addColorStop(1, '#3ab8ff'); g.strokeStyle = fg; g.lineWidth = 4; g.stroke();
+      g.beginPath(); g.roundRect(sc.x, sc.y, sc.w, sc.h, 12); g.clip();
+      const bg = g.createLinearGradient(0, sc.y, 0, sc.y + sc.h); bg.addColorStop(0, fever ? `hsl(${(t * 300) % 360},80%,35%)` : '#0c1a3a'); bg.addColorStop(1, fever ? `hsl(${(t * 300 + 120) % 360},80%,20%)` : '#1a0a30'); g.fillStyle = bg; g.fillRect(sc.x, sc.y, sc.w, sc.h);
+      g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1; for (let k = 0; k < 12; k++) { g.beginPath(); g.moveTo(sc.x + sc.w / 2, sc.y + sc.h / 2); g.lineTo(sc.x + sc.w / 2 + Math.cos(k / 2 + t * 0.3) * sc.w, sc.y + sc.h / 2 + Math.sin(k / 2 + t * 0.3) * sc.w); g.stroke(); }
+      const cw = sc.w / 3, fs = Math.min(cw * 0.8, sc.h * 0.62);
+      g.font = `900 ${fs}px "Arial Black", Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (let k = 0; k < 3; k++) {
+        const cx = sc.x + cw * (k + 0.5), cy = sc.y + sc.h / 2;
+        const spinning = s.spin && t < s.spin.stops[k];
+        const dg = (txt, y, a = 1) => { const gg = g.createLinearGradient(0, y - fs / 2, 0, y + fs / 2); gg.addColorStop(0, '#fff6b0'); gg.addColorStop(0.5, txt === 7 ? '#ff3a3a' : '#ffc030'); gg.addColorStop(1, '#ff7a1a'); g.globalAlpha = a; g.fillStyle = gg; g.fillText(txt, cx, y); g.strokeStyle = 'rgba(80,0,40,.6)'; g.lineWidth = 2; g.strokeText(txt, cx, y); g.globalAlpha = 1; };
+        if (spinning) { const off = (t * 900 + k * 40) % fs; for (let j = -1; j <= 1; j++) dg(1 + ((Math.floor(t * 18) + j + k * 3) % 9 + 9) % 9, cy + j * fs + off - fs / 2, 0.55); }
+        else { const v = s.spin ? s.spin.res[k] : s.res[k]; if (s.spin && t - s.spin.stops[k] < 0.25) { g.save(); g.translate(0, Math.sin((t - s.spin.stops[k]) * 40) * 4); dg(v, cy); g.restore(); } else dg(v, cy); }
+      }
+      // « reach » : les deux premiers sont pareils et le dernier tourne encore
+      if (s.spin && t > s.spin.stops[1] && t < s.spin.stops[2] && s.spin.res[0] === s.spin.res[1]) { g.font = `900 ${fs * 0.3}px "Arial Black", sans-serif`; g.fillStyle = `rgba(255,255,255,${0.6 + 0.4 * Math.sin(t * 12)})`; g.fillText('リーチ!', sc.x + sc.w / 2, sc.y + fs * 0.22); }
+      if (fever) { g.font = `900 ${fs * 0.32}px "Arial Black", sans-serif`; g.fillStyle = '#fff'; g.fillText('大当たり', sc.x + sc.w / 2, sc.y + sc.h - fs * 0.2); }
+      g.restore(); g.textAlign = 'start'; g.textBaseline = 'alphabetic';
+      if (s.spin && t > s.spin.stops[2] + 0.3) {
+        s.res = s.spin.res;
+        if (s.spin.win) { s.fever = t + 7; this.max = 80; for (let k = 0; k < 30; k++) parts.push(this.spawn({}, false)); }
+        s.spin = null; s.next = t + rand(5, 9);
+      }
+      if (!fever && this.max !== 34) this.max = 34;
+      // néons du cadre qui défilent (plus vite pendant la fièvre)
+      const sp = fever ? 900 : 260, n = Math.ceil(H / 22);
+      for (let k = 0; k < n; k++) {
+        const y = k * 22 + 10, hue = (k * 28 + t * sp) % 360, on = Math.floor(k - t * (fever ? 20 : 6)) % 3 === 0;
+        [5, W - 5].forEach(x => { g.fillStyle = `hsla(${hue},100%,${on ? 70 : 45}%,${on ? 1 : 0.5})`; g.beginPath(); g.arc(x, y, on ? 3.4 : 2.6, 0, 7); g.fill(); if (on) { g.fillStyle = `hsla(${hue},100%,60%,.25)`; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); } });
+      }
+      if (fever) { g.globalAlpha = 0.08 + 0.06 * Math.sin(t * 20); g.fillStyle = `hsl(${(t * 400) % 360},100%,60%)`; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+    },
+  },
 };
 Object.assign(SCENES, SCENES2);
 
@@ -916,8 +1023,9 @@ function visit(dt, now) {
   if (!visitor) {
     if (!nextVisit) nextVisit = now + rand(3, 6) * 1000;
     if (now < nextVisit) return;
-    const [kind, opts] = pick(SCENE_VISITORS[scene.name] || []);
-    if (!kind) return;
+    const vv = pick(SCENE_VISITORS[scene.name] || []);
+    if (!vv) { nextVisit = now + 1e9; return; }
+    const [kind, opts] = vv;
     const dir = Math.random() < 0.5 ? 1 : -1;
     const yr = Y2[kind] || [0.12, kind === 'geese' || kind === 'crane' ? 0.35 : 0.7];
     const far = kind === 'shinkansen' || kind === 'train' ? 40 : 0;
@@ -981,6 +1089,7 @@ export function setSeason(name) {
   if (next === scene) return;
   scene = next;
   if (scene) scene.st = null;
+  if (SCENES.pachinko) SCENES.pachinko.max = 34;
   parts = []; clouds = []; gust = 0; gustT = 0; visitor = null; nextVisit = 0;
   if (scene) {
     g = cv.getContext('2d');
