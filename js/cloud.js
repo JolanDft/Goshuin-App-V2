@@ -97,6 +97,7 @@ export async function saveProfile(fields) {
   if (error && /display_name/.test(error.message || '')) {   // colonne pas encore créée (update-3.sql)
     delete row.display_name;
     ({ data, error } = await c.from('profiles').upsert(row).select().single());
+    if (!error) state.noDisplayName = true;
   }
   if (error) throw error.code === '23505' ? new Error('Ce pseudo est déjà pris') : error;
   state.profile = data; emit();

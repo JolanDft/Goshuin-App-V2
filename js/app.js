@@ -1240,7 +1240,8 @@ const ago = t => {
 const dispName = p => p?.display_name || p?.username || '?';
 function syncLine() {
   const st = cloud.state;
-  const txt = st.status === 'syncing' ? 'Synchronisation…' : st.status === 'offline' ? 'Hors ligne' : st.status === 'error' ? 'Erreur de sauvegarde' : st.lastSync ? `Sauvegardé ${ago(st.lastSync)}` : 'Pas encore sauvegardé';
+  if (st.status !== 'error') return '';   // on ne montre que les problèmes
+  const txt = 'Erreur de sauvegarde';
   return `<button type="button" class="acc-sync s-${st.status}" data-action="sync-now">${ICONS.cloud}<span>${txt}</span></button>`;
 }
 function accountCard() {
@@ -1452,6 +1453,7 @@ function profileSheet(first = false) {
       else if (!removed && !avatar && /^https?:/.test(preview)) avatar = preview;   // photo du compte Google
       await cloud.saveProfile({ username, avatar, display_name: e.target.n.value.trim() || null });
       await closeSheet();
+      if (cloud.state.noDisplayName && e.target.n.value.trim()) toast('Prénom non enregistré : il manque la ligne SQL dans Supabase');
       cloud.sync();
       if (S.view === 'bilan') renderBilan();
     } catch (err) { toast(err.message || 'Erreur'); }
