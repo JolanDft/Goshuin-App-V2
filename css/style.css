@@ -602,3 +602,7 @@ html[data-theme="matsuri"] { background-size: 140% 140%; animation: mt-sky 18s e
 @media (prefers-reduced-motion: reduce) { [data-theme="matsuri"] *, html[data-theme="matsuri"] { animation: none !important; } }
 /* Liste : la carte reste cachée derrière (on ne voit que le ciel et les feux) */
 body[data-mode="list"] #map, body[data-mode="list"] .map-fit, body[data-mode="list"] #map-empty { visibility: hidden; }
+/* Haut de l'écran : toujours la couleur exacte de la barre d'état, puis fondu vers la page */
+body::before { content: ""; position: fixed; z-index: -2; left: 0; right: 0; top: 0; height: 140px; pointer-events: none;
+  background: linear-gradient(to bottom, var(--bg) 0, var(--bg) 18px, color-mix(in srgb, var(--bg) 60%, transparent) 70px, transparent 100%); }
+[data-theme="matsuri"] body::before { z-index: -1; }

@@ -2124,8 +2124,19 @@ function placeTabInd(anim = true) {
   ind.style.transform = `translateX(${on.offsetLeft}px)`;
 }
 
+// Sur les 3 onglets, le geste « bord gauche » d'iOS ne sert à rien (pas de retour) : on le bloque
+function blockEdgeBack() {
+  document.addEventListener('touchstart', e => {
+    if (!TAB_ROOTS.includes(S.view) || sheets.length || $('.viewer, .editor')) return;
+    const x = e.touches[0].clientX;
+    if (x < 16) e.preventDefault();
+  }, { passive: false });
+}
+const TAB_ROOTS = ['explore', 'books', 'bilan'];
+
 function bind() {
   blockPageZoom();
+  blockEdgeBack();
   slideTabs();
   // Les 3 onglets ne s'empilent pas dans l'historique : « retour » ne fait jamais passer d'un onglet à l'autre
   $('.tabbar').addEventListener('click', e => {
