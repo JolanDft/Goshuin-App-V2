@@ -74,13 +74,8 @@ export async function deleteTemple(id) {
   purchases.forEach(p => { changed('purchases', p.id, 'del'); (p.photoIds || []).forEach(pid => changed('photos', pid, 'del')); });
 }
 
+// Vide ce téléphone seulement : rien n'est jamais effacé en ligne par ce biais
 export async function clearAll() {
-  if (hook && !muted) {
-    for (const st of ['temples', 'purchases', 'photos']) {
-      const keys = await tx([st], 'readonly', t => reqP(t.objectStore(st).getAllKeys()));
-      keys.forEach(k => changed(st, k, 'del'));
-    }
-  }
   await tx(['temples', 'purchases', 'photos'], 'readwrite', t => {
     ['temples', 'purchases', 'photos'].forEach(s => t.objectStore(s).clear());
   });

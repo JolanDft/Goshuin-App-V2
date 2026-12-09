@@ -151,7 +151,8 @@ async function shrink(blob, max = 1600, q = 0.82) {
 }
 
 /* ---------- Synchronisation ---------- */
-let running = null, again = false, onPulled = null;
+let running = null, again = false, onPulled = null, onSavedCb = null;
+export const onSaved = fn => { onSavedCb = fn; };
 export const onRemoteChange = fn => { onPulled = fn; };
 
 export function sync() {
@@ -166,13 +167,18 @@ export function sync() {
         const c = await client();
         // 1) les données (rapide) dans les deux sens, 2) puis les photos, une par une
         await push(c, false);
-        const { changed, photos } = await pull(c);
+        const { changed, photos, restored } = await pull(c);
+        if (restored) { again = true; await push(c, false); }
         if (changed) onPulled?.();
         await pushStats(c);
         await push(c, true);
         if (await fetchPhotos(c, photos)) onPulled?.();
         state.lastSync = Date.now(); localStorage.setItem('syncLast', state.lastSync);
         setStatus('ok');
+        if (!pending() && localStorage.getItem('syncSaved') !== state.user.id) {
+          localStorage.setItem('syncSaved', state.user.id);
+          onSavedCb?.();
+        }
       } catch (e) {
         console.warn('sync', e);
         setStatus('error', e?.message || String(e));
@@ -241,10 +247,23 @@ async function pull(c) {
   const from = new Date(Math.max(0, since - 600e3)).toISOString();
   let page = 0, max = since, changed = false;
   const q = readQ(), photos = [];
+  let restoredAny = false;
   for (;;) {
     const { data, error } = await c.from('items').select('kind,id,data,deleted,updated_at')
       .eq('user_id', uid).gt('updated_at', from).order('updated_at').range(page * 1000, page * 1000 + 999);
     if (error) throw error;
+    // Sécurité : une vague de suppressions venue d'ailleurs ne vide jamais ce téléphone
+    const dels = [];
+    for (const r of data) if (r.deleted && STORE[r.kind] && r.kind !== 'photo' && !q[`${r.kind}:${r.id}`] && await db.get(STORE[r.kind], r.id)) dels.push(r);
+    const localCount = (await db.allKeys('temples')).length + (await db.allKeys('purchases')).length;
+    const blockDel = dels.length > 5 && dels.length > localCount * 0.2;
+    if (blockDel) {
+      const q2 = readQ();
+      dels.forEach(r => { q2[`${r.kind}:${r.id}`] = 'up'; });
+      writeQ(q2);
+      Object.assign(q, q2);
+      restoredAny = true;
+    }
     db.mute(true);
     try {
       for (const r of data) {
@@ -253,6 +272,7 @@ async function pull(c) {
         const st = STORE[r.kind];
         if (!st) continue;
         if (r.deleted) {
+          if (r.kind === 'photo' && blockDel) continue;
           if (await db.get(st, r.id)) { await db.del(st, r.id); changed = true; }
         } else if (r.kind === 'photo') {
           photos.push(r);
@@ -266,7 +286,7 @@ async function pull(c) {
     page++;
   }
   localStorage.setItem(PULLKEY, String(max));
-  return { changed, photos };
+  return { changed, photos, restored: restoredAny };
 }
 
 // Photos manquantes sur ce téléphone : téléchargées une par une
@@ -303,10 +323,17 @@ async function pushStats(c) {
 }
 
 /* ---------- Amis ---------- */
-export async function addFriend(code) {
+export const PSEUDO_RE = /^[a-z0-9_.]{3,20}$/;
+export const cleanPseudo = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9_.]/g, '').slice(0, 20);
+export async function addFriend(name) {
   const c = await client();
-  const { error } = await c.rpc('add_friend', { code });
-  if (error) throw new Error(/inconnu/i.test(error.message) ? 'Code inconnu' : /propre/i.test(error.message) ? 'C\'est ton propre code' : error.message);
+  const u = cleanPseudo(name);
+  const { data: p, error: e1 } = await c.from('profiles').select('id,friend_code').eq('username', u).maybeSingle();
+  if (e1) throw e1;
+  if (!p) throw new Error(`@${u} n'existe pas`);
+  if (p.id === state.user.id) throw new Error('C\'est toi !');
+  const { error } = await c.rpc('add_friend', { code: p.friend_code });
+  if (error) throw error;
 }
 export async function friends() {
   const c = await client();

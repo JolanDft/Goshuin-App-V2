@@ -1232,7 +1232,7 @@ function accountCard() {
   const p = st.profile;
   return `<div class="acc-card" data-action="account" role="button">
     ${avatarHTML(p || { id: st.user.id, username: st.user.email })}
-    <div class="acc-txt"><b>${esc(p?.username || '…')}</b>${p ? `<button type="button" class="acc-code" data-action="share-code">Code ami <span>${esc(p.friend_code)}</span></button>` : ''}</div>
+    <div class="acc-txt"><b>${p?.username ? '@' + esc(p.username) : '…'}</b>${p ? `<button type="button" class="acc-code" data-action="share-code">Partager</button>` : ''}</div>
     <button type="button" class="sync-dot s-${st.status}" data-action="sync-now" aria-label="${SYNC_LABEL[st.status] || 'Synchroniser'}"></button>
   </div>`;
 }
@@ -1253,10 +1253,10 @@ async function renderFriendsList() {
   const ok = list.filter(f => f.status === 'accepted').sort((a, b) => (b.profile.stats?.goshuins || 0) - (a.profile.stats?.goshuins || 0));
   const line = p => { const s = p.stats || {}; return `${s.places || 0} lieux · ${s.goshuins || 0} goshuins · ${(s.prefs || []).length}/47`; };
   $('.fr-list', slot).innerHTML = [
-    ...incoming.map(f => `<div class="fr-card is-req">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(f.profile.username || '?')}</b><span>veut être ton ami</span></div>
+    ...incoming.map(f => `<div class="fr-card is-req">${avatarHTML(f.profile)}<div class="fr-txt"><b>@${esc(f.profile.username || '?')}</b><span>veut être ton ami</span></div>
       <button type="button" class="icon-btn fr-yes" data-fr-accept="${f.id}" aria-label="Accepter">✓</button><button type="button" class="icon-btn" data-fr-remove="${f.id}" aria-label="Refuser">✕</button></div>`),
-    ...ok.map(f => `<button type="button" class="fr-card" data-go="#/ami/${f.id}">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(f.profile.username || '?')}</b><span>${line(f.profile)}</span></div><span class="acc-go">›</span></button>`),
-    ...outgoing.map(f => `<div class="fr-card is-wait">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(f.profile.username || '?')}</b><span>en attente</span></div><button type="button" class="icon-btn" data-fr-remove="${f.id}" aria-label="Annuler">✕</button></div>`),
+    ...ok.map(f => `<button type="button" class="fr-card" data-go="#/ami/${f.id}">${avatarHTML(f.profile)}<div class="fr-txt"><b>@${esc(f.profile.username || '?')}</b><span>${line(f.profile)}</span></div><span class="acc-go">›</span></button>`),
+    ...outgoing.map(f => `<div class="fr-card is-wait">${avatarHTML(f.profile)}<div class="fr-txt"><b>@${esc(f.profile.username || '?')}</b><span>en attente</span></div><button type="button" class="icon-btn" data-fr-remove="${f.id}" aria-label="Annuler">✕</button></div>`),
   ].join('') || `<button type="button" class="fr-card fr-add" data-action="add-friend"><span class="avatar">＋</span><b>Ajouter un ami</b></button>`;
   const badge = $('.tab[data-tab=bilan]');
   badge?.classList.toggle('has-req', incoming.length > 0);
@@ -1363,7 +1363,7 @@ function profileSheet(first = false) {
   const p = cloud.state.profile || {};
   const meta = cloud.state.user?.user_metadata || {};
   let file = null, preview = /^https?:/.test(p.avatar || '') ? p.avatar : (meta.avatar_url || meta.picture || '');
-  const suggest = (p.username || meta.full_name || meta.name || (cloud.state.user?.email || '').split('@')[0] || '').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 24);
+  const suggest = cloud.cleanPseudo(p.username || meta.full_name || meta.name || (cloud.state.user?.email || '').split('@')[0] || '');
   const sh = openSheet(`
     <header class="sheet-head"><h2>${first ? 'Bienvenue' : 'Profil'}</h2></header>
     <div class="sheet-body prof-form">
@@ -1372,10 +1372,12 @@ function profileSheet(first = false) {
         <input type="file" accept="image/*" hidden>
       </label>
       <form class="pf">
-        <input name="u" required minlength="2" maxlength="24" placeholder="Pseudo" value="${esc(suggest)}" autocomplete="nickname">
+        <label class="at-in"><span>@</span><input name="u" required minlength="3" maxlength="20" placeholder="pseudo" value="${esc(suggest)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
         <button class="btn primary wide">Enregistrer</button>
       </form>
     </div>`, 'profile-sheet');
+  const uIn = $('input[name=u]', sh);
+  uIn.addEventListener('input', () => { const v = cloud.cleanPseudo(uIn.value); if (v !== uIn.value) uIn.value = v; });
   $('input[type=file]', sh).addEventListener('change', e => {
     file = e.target.files[0];
     if (!file) return;
@@ -1390,7 +1392,9 @@ function profileSheet(first = false) {
       let avatar = /^https?:/.test(p.avatar || '') ? p.avatar : null;
       if (file) avatar = await cloud.uploadAvatar(file);
       else if (!avatar && /^https?:/.test(preview)) avatar = preview;   // photo du compte Google
-      await cloud.saveProfile({ username: e.target.u.value.trim(), avatar });
+      const username = cloud.cleanPseudo(e.target.u.value);
+      if (!cloud.PSEUDO_RE.test(username)) throw new Error('3 à 20 caractères : lettres, chiffres, _ ou .');
+      await cloud.saveProfile({ username, avatar });
       await closeSheet();
       cloud.sync();
       if (S.view === 'bilan') renderBilan();
@@ -1404,10 +1408,10 @@ function accountSheet() {
   const sh = openSheet(`
     <header class="sheet-head"><h2>Compte</h2></header>
     <div class="sheet-body acc-sheet">
-      <div class="fr-hero">${avatarHTML({ ...p, id: st.user?.id }, 'xl')}<h1>${esc(p.username || '…')}</h1><span class="muted small">${esc(st.user?.email || '')}</span></div>
+      <div class="fr-hero">${avatarHTML({ ...p, id: st.user?.id }, 'xl')}<h1>${p.username ? '@' + esc(p.username) : '…'}</h1><span class="muted small">${esc(st.user?.email || '')}</span></div>
       <div class="btn-col">
         <button class="btn primary wide" data-ac="edit">Modifier le profil</button>
-        ${p.friend_code ? `<button class="btn wide" data-ac="code">Partager mon code <b class="code-b">${esc(p.friend_code)}</b></button>` : ''}
+        ${p.username ? `<button class="btn wide" data-ac="code">Partager mon profil</button>` : ''}
         <button class="btn wide" data-ac="switch">Changer de compte</button>
         <button class="btn ghost wide" data-ac="logout">Se déconnecter</button>
       </div>
@@ -1432,17 +1436,19 @@ async function addFriendSheet(prefill = '') {
     <header class="sheet-head"><h2>Ajouter un ami</h2></header>
     <div class="sheet-body">
       <form class="af">
-        <input name="c" required maxlength="6" placeholder="Code ami" class="code-in" value="${esc(prefill)}" autocapitalize="characters" autocomplete="off">
+        <label class="at-in"><span>@</span><input name="c" required maxlength="21" placeholder="pseudo" value="${esc(cloud.cleanPseudo(prefill))}" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"></label>
         <button class="btn primary wide">Ajouter</button>
       </form>
-      ${cloud.state.profile ? `<button type="button" class="btn wide my-code" data-action-share>Partager mon code <b>${esc(cloud.state.profile.friend_code)}</b></button>` : ''}
+      ${cloud.state.profile?.username ? `<button type="button" class="btn wide my-code" data-action-share>Partager mon profil <b>@${esc(cloud.state.profile.username)}</b></button>` : ''}
     </div>`, 'add-friend');
   sh.addEventListener('click', e => { if (e.target.closest('[data-action-share]')) shareCode(); });
+  const cIn = $('input[name=c]', sh);
+  cIn.addEventListener('input', () => { const v = cloud.cleanPseudo(cIn.value); if (v !== cIn.value) cIn.value = v; });
   $('.af', sh).addEventListener('submit', async e => {
     e.preventDefault();
     const btn = $('button', e.target); btn.disabled = true;
     try {
-      await cloud.addFriend(e.target.c.value.trim().toUpperCase());
+      await cloud.addFriend(e.target.c.value);
       await closeSheet();
       toast('Demande envoyée');
       renderFriendsList();
@@ -1456,15 +1462,15 @@ async function addFriendFlow(code) {
 }
 
 async function shareCode() {
-  const code = cloud.state.profile?.friend_code;
+  const code = cloud.state.profile?.username;
   if (!code) return;
   const url = `${location.origin}${location.pathname}#/add/${code}`;
-  const text = `Ajoute-moi sur GoshuinDex : ${code}`;
+  const text = `Ajoute-moi sur GoshuinDex : @${code}`;
   try {
     if (navigator.share) await navigator.share({ title: 'GoshuinDex', text, url });
-    else { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Code copié'); }
+    else { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Lien copié'); }
   } catch (e) {
-    if (e.name !== 'AbortError') { try { await navigator.clipboard.writeText(code); toast('Code copié'); } catch {} }
+    if (e.name !== 'AbortError') { try { await navigator.clipboard.writeText('@' + code); toast('Pseudo copié'); } catch {} }
   }
 }
 
@@ -1491,7 +1497,7 @@ async function renderFriend(id) {
   const TN = Object.fromEntries(d.temples.map(t => [t.id, t]));
   el.innerHTML = `
     <header class="fr-top"><button type="button" class="icon-btn" data-action="friend-back" aria-label="Retour">${ICONS.back}</button></header>
-    <div class="fr-hero">${avatarHTML(p, 'xl')}<h1>${esc(p.username || '?')}</h1></div>
+    <div class="fr-hero">${avatarHTML(p, 'xl')}<h1>@${esc(p.username || '?')}</h1></div>
     <div class="b-stats">
       <div><b>${st.places}</b><span>lieux</span></div>
       <div><b>${st.goshuins}</b><span>goshuins</span></div>
@@ -1586,6 +1592,7 @@ async function settingsSheet() {
         [{ label: 'Tout effacer', value: true, cls: 'danger' }]);
       if (!ok) return;
       await db.clearAll(); urlCache.clear(); await load(); fitted = false;
+      if (cloud.state.user) await cloud.signOut();   // la sauvegarde en ligne n'est pas touchée
       await closeSheet();
       toast('Collection effacée'); render();
     }
@@ -2653,11 +2660,12 @@ async function start() {
   let lastUser = null;
   cloud.onState(st => { const u = st.user?.id || null; if (u !== lastUser) { lastUser = u; if (S.view === 'bilan') renderBilan(); } });
   cloud.onLogin(st => {
-    if (!st.profile) profileSheet(true);
+    if (!st.profile || !cloud.PSEUDO_RE.test(st.profile.username || '')) profileSheet(!st.profile);
     const code = localStorage.getItem('pendingFriend');
     if (code && st.profile) { localStorage.removeItem('pendingFriend'); addFriendSheet(code); }
     if (S.view === 'bilan') renderBilan();
   });
+  cloud.onSaved(() => toast('Collection sauvegardée en ligne ✓'));
   cloud.start();
   setTimeout(autoFillPhotos, 1500);
   refreshRate();

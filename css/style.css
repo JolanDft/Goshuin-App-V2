@@ -693,3 +693,6 @@ button.acc-card { cursor: pointer; }
 .code-b { letter-spacing: .12em; color: var(--accent); margin-left: 6px; }
 .g-official { display: flex; justify-content: center; }
 .g-official > div { border-radius: 999px; overflow: hidden; }
+.at-in { display: flex; align-items: center; min-height: 50px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); padding-left: 14px; }
+.at-in span { color: var(--accent); font-weight: 800; font-size: 1.1rem; }
+.at-in input { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; padding-left: 4px !important; min-height: 48px; color: var(--ink); font: inherit; font-size: 1.05rem; outline: none; }
