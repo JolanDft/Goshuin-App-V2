@@ -1,0 +1,319 @@
+/* Goshuin 2.0 : compte, synchronisation en ligne (Supabase) et amis.
+   Le téléphone reste la source principale : tout marche hors ligne,
+   les changements partent en ligne dès que possible (le dernier qui écrit gagne). */
+import * as db from './db.js';
+
+export const SB_URL = 'https://vukcaoziasebbkbyntdz.supabase.co';
+const SB_KEY = 'sb_publishable_Gi42dUq3WJcsZSpQTwdb0w_GTNEZ6Cj';
+export const GOOGLE_CLIENT_ID = '955490706765-jn89c8cfhbllchp4ijq170l944s318m8.apps.googleusercontent.com';
+const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const STORE = { temple: 'temples', purchase: 'purchases', photo: 'photos' };
+const QKEY = 'syncQueue', PULLKEY = 'syncPull', USERKEY = 'syncUser';
+
+let sb = null, sbP = null;
+export const state = { user: null, profile: null, status: 'off', error: '', lastSync: +localStorage.getItem('syncLast') || 0 };
+const listeners = new Set();
+export const onState = fn => { listeners.add(fn); return () => listeners.delete(fn); };
+const emit = () => listeners.forEach(fn => { try { fn(state); } catch {} });
+const setStatus = (s, err = '') => { state.status = s; state.error = err; emit(); };
+
+// Une session existe déjà sur ce téléphone ? (évite de charger la bibliothèque pour rien)
+export const hasSession = () => Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k));
+
+export function client() {
+  if (sb) return Promise.resolve(sb);
+  if (!sbP) sbP = import(LIB).then(m => {
+    sb = m.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } });
+    sb.auth.onAuthStateChange((ev, session) => {
+      const u = session?.user || null;
+      if ((u?.id || null) !== (state.user?.id || null)) { state.user = u; state.profile = null; emit(); if (u) afterLogin(); }
+    });
+    return sb;
+  }).catch(e => { sbP = null; throw e; });
+  return sbP;
+}
+
+/* ---------- File d'attente des changements locaux ---------- */
+const readQ = () => { try { return JSON.parse(localStorage.getItem(QKEY)) || {}; } catch { return {}; } };
+const writeQ = q => localStorage.setItem(QKEY, JSON.stringify(q));
+let pushTimer = 0;
+db.onChange((kind, id, op) => {
+  const q = readQ(); q[`${kind}:${id}`] = op; writeQ(q);
+  if (state.user) { clearTimeout(pushTimer); pushTimer = setTimeout(() => sync(), 3000); }
+});
+export const pending = () => Object.keys(readQ()).length;
+
+/* ---------- Connexion ---------- */
+export async function signInEmail(email) {
+  const c = await client();
+  const { error } = await c.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  if (error) throw error;
+}
+export async function verifyEmail(email, token) {
+  const c = await client();
+  let r = await c.auth.verifyOtp({ email, token, type: 'email' });
+  if (r.error) r = await c.auth.verifyOtp({ email, token, type: 'signup' });
+  if (r.error) throw r.error;
+  return r.data.user;
+}
+export async function signInGoogleToken(idToken, nonce) {
+  const c = await client();
+  const { data, error } = await c.auth.signInWithIdToken({ provider: 'google', token: idToken, nonce });
+  if (error) throw error;
+  return data.user;
+}
+export async function signInGoogleRedirect() {
+  const c = await client();
+  const { error } = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+  if (error) throw error;
+}
+export async function signOut() {
+  const c = await client();
+  await c.auth.signOut();
+  state.user = null; state.profile = null;
+  localStorage.removeItem(PULLKEY); localStorage.removeItem(USERKEY); localStorage.removeItem(QKEY);
+  setStatus('off');
+}
+
+/* ---------- Profil ---------- */
+export async function loadProfile() {
+  if (!state.user) return null;
+  const c = await client();
+  const { data, error } = await c.from('profiles').select('*').eq('id', state.user.id).maybeSingle();
+  if (error) throw error;
+  state.profile = data; emit();
+  return data;
+}
+export async function saveProfile(fields) {
+  const c = await client();
+  const row = { id: state.user.id, ...fields, updated_at: new Date().toISOString() };
+  const { data, error } = await c.from('profiles').upsert(row).select().single();
+  if (error) throw error.code === '23505' ? new Error('Ce pseudo est déjà pris') : error;
+  state.profile = data; emit();
+  return data;
+}
+
+let onLoginCb = null;
+export const onLogin = fn => { onLoginCb = fn; };
+async function afterLogin() {
+  // Premier passage de ce compte sur ce téléphone : tout ce qui est déjà là doit partir en ligne
+  if (localStorage.getItem(USERKEY) !== state.user.id) {
+    const q = readQ();
+    for (const [kind, st] of Object.entries(STORE)) (await db.allKeys(st)).forEach(k => { q[`${kind}:${k}`] = 'up'; });
+    writeQ(q);
+    localStorage.removeItem(PULLKEY);
+    localStorage.setItem(USERKEY, state.user.id);
+  }
+  try { await loadProfile(); } catch {}
+  onLoginCb?.(state);
+  sync();
+}
+
+export async function start() {
+  if (!hasSession() && !/[?#&](code|access_token)=/.test(location.href)) return;
+  try {
+    const c = await client();
+    const { data } = await c.auth.getSession();
+    if (data.session && !state.user) { state.user = data.session.user; emit(); afterLogin(); }
+  } catch { setStatus('offline'); }
+  addEventListener('online', () => sync());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+}
+
+/* ---------- Photos : version allégée pour le cloud ---------- */
+async function shrink(blob, max = 1600, q = 0.82) {
+  try {
+    const bm = await createImageBitmap(blob);
+    const k = Math.min(1, max / Math.max(bm.width, bm.height));
+    if (k === 1 && blob.size < 450e3 && blob.type === 'image/jpeg') return blob;
+    const c = document.createElement('canvas');
+    c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
+    c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(b => r(b || blob), 'image/jpeg', q));
+  } catch { return blob; }
+}
+
+/* ---------- Synchronisation ---------- */
+let running = null, again = false, onPulled = null;
+export const onRemoteChange = fn => { onPulled = fn; };
+
+export function sync() {
+  if (!state.user) return Promise.resolve();
+  if (running) { again = true; return running; }
+  running = (async () => {
+    do {
+      again = false;
+      if (!navigator.onLine) { setStatus('offline'); break; }
+      setStatus('syncing');
+      try {
+        const c = await client();
+        await push(c);
+        const changed = await pull(c);
+        await pushStats(c);
+        state.lastSync = Date.now(); localStorage.setItem('syncLast', state.lastSync);
+        setStatus('ok');
+        if (changed) onPulled?.();
+      } catch (e) {
+        console.warn('sync', e);
+        setStatus('error', e?.message || String(e));
+        break;
+      }
+    } while (again);
+  })().finally(() => { running = null; });
+  return running;
+}
+
+async function push(c) {
+  const uid = state.user.id;
+  const q = readQ();
+  const keys = Object.keys(q);
+  if (!keys.length) return;
+  const rows = [], done = [];
+  for (const key of keys) {
+    const op = q[key], i = key.indexOf(':'), kind = key.slice(0, i), id = key.slice(i + 1);
+    if (!STORE[kind]) { done.push([key, op]); continue; }
+    if (kind === 'photo') {
+      const path = `${uid}/${id}.jpg`;
+      if (op === 'up') {
+        const rec = await db.get('photos', id);
+        if (rec?.blob) {
+          const { error } = await c.storage.from('photos').upload(path, await shrink(rec.blob), { upsert: true, contentType: 'image/jpeg' });
+          if (error) throw error;
+          rows.push({ user_id: uid, kind, id, data: { createdAt: rec.createdAt || Date.now() }, deleted: false, updated_at: new Date().toISOString() });
+        }
+      } else {
+        await c.storage.from('photos').remove([path]);
+        rows.push({ user_id: uid, kind, id, data: {}, deleted: true, updated_at: new Date().toISOString() });
+      }
+    } else {
+      const rec = op === 'up' ? await db.get(STORE[kind], id) : null;
+      rows.push(rec
+        ? { user_id: uid, kind, id, data: rec, deleted: false, updated_at: new Date().toISOString() }
+        : { user_id: uid, kind, id, data: {}, deleted: true, updated_at: new Date().toISOString() });
+    }
+    done.push([key, op]);
+    if (rows.length >= 200) { await upsert(c, rows.splice(0)); clear(done.splice(0)); }
+  }
+  if (rows.length) await upsert(c, rows);
+  clear(done);
+}
+async function upsert(c, rows) {
+  const { error } = await c.from('items').upsert(rows, { onConflict: 'user_id,kind,id' });
+  if (error) throw error;
+}
+// N'efface de la file que si rien n'a changé pendant l'envoi
+function clear(done) {
+  const q = readQ();
+  done.forEach(([k, op]) => { if (q[k] === op) delete q[k]; });
+  writeQ(q);
+}
+
+async function pull(c) {
+  const uid = state.user.id;
+  const since = +localStorage.getItem(PULLKEY) || 0;
+  // marge de 10 min pour les horloges de téléphones un peu décalées
+  const from = new Date(Math.max(0, since - 600e3)).toISOString();
+  let page = 0, max = since, changed = false;
+  const q = readQ();
+  for (;;) {
+    const { data, error } = await c.from('items').select('kind,id,data,deleted,updated_at')
+      .eq('user_id', uid).gt('updated_at', from).order('updated_at').range(page * 1000, page * 1000 + 999);
+    if (error) throw error;
+    db.mute(true);
+    try {
+      for (const r of data) {
+        max = Math.max(max, Date.parse(r.updated_at));
+        if (q[`${r.kind}:${r.id}`]) continue;        // changement local pas encore envoyé : il gagne
+        const st = STORE[r.kind];
+        if (!st) continue;
+        if (r.deleted) {
+          if (await db.get(st, r.id)) { await db.del(st, r.id); changed = true; }
+        } else if (r.kind === 'photo') {
+          if (!(await db.get('photos', r.id))) {
+            const { data: blob, error: e2 } = await c.storage.from('photos').download(`${uid}/${r.id}.jpg`);
+            if (!e2 && blob) { await db.put('photos', { id: r.id, blob, createdAt: r.data?.createdAt || Date.now() }); changed = true; }
+          }
+        } else {
+          const cur = await db.get(st, r.id);
+          if (JSON.stringify(cur) !== JSON.stringify(r.data)) { await db.put(st, r.data); changed = true; }
+        }
+      }
+    } finally { db.mute(false); }
+    if (data.length < 1000) break;
+    page++;
+  }
+  localStorage.setItem(PULLKEY, String(max));
+  return changed;
+}
+
+// Résumé visible par les amis (sans les prix)
+let statsFn = null, lastStats = '';
+export const setStatsSource = fn => { statsFn = fn; };
+async function pushStats(c) {
+  if (!statsFn || !state.profile) return;
+  const stats = statsFn();
+  const s = JSON.stringify(stats);
+  if (s === lastStats) return;
+  const { error } = await c.from('profiles').update({ stats, updated_at: new Date().toISOString() }).eq('id', state.user.id);
+  if (!error) { lastStats = s; state.profile.stats = stats; }
+}
+
+/* ---------- Amis ---------- */
+export async function addFriend(code) {
+  const c = await client();
+  const { error } = await c.rpc('add_friend', { code });
+  if (error) throw new Error(/inconnu/i.test(error.message) ? 'Code inconnu' : /propre/i.test(error.message) ? 'C\'est ton propre code' : error.message);
+}
+export async function friends() {
+  const c = await client();
+  const me = state.user.id;
+  const { data: fs, error } = await c.from('friendships').select('*');
+  if (error) throw error;
+  const ids = [...new Set(fs.map(f => f.requester === me ? f.addressee : f.requester))];
+  let profiles = [];
+  if (ids.length) {
+    const r = await c.from('profiles').select('id,username,avatar,friend_code,stats,updated_at').in('id', ids);
+    if (r.error) throw r.error;
+    profiles = r.data;
+  }
+  const P = Object.fromEntries(profiles.map(p => [p.id, p]));
+  return fs.map(f => {
+    const other = f.requester === me ? f.addressee : f.requester;
+    return { id: other, profile: P[other] || { id: other }, status: f.status, incoming: f.addressee === me, requester: f.requester, addressee: f.addressee };
+  });
+}
+export async function acceptFriend(id) {
+  const c = await client();
+  const { error } = await c.from('friendships').update({ status: 'accepted' }).eq('requester', id).eq('addressee', state.user.id);
+  if (error) throw error;
+}
+export async function removeFriend(id) {
+  const c = await client();
+  const me = state.user.id;
+  const { error } = await c.from('friendships').delete().or(`and(requester.eq.${me},addressee.eq.${id}),and(requester.eq.${id},addressee.eq.${me})`);
+  if (error) throw error;
+}
+export async function friendData(id) {
+  const c = await client();
+  const [p, it] = await Promise.all([
+    c.from('profiles').select('id,username,avatar,friend_code,stats').eq('id', id).maybeSingle(),
+    c.from('items').select('kind,id,data').eq('user_id', id).eq('deleted', false).in('kind', ['temple', 'purchase']).limit(5000),
+  ]);
+  if (p.error) throw p.error;
+  if (it.error) throw it.error;
+  return {
+    profile: p.data,
+    temples: it.data.filter(r => r.kind === 'temple').map(r => r.data),
+    purchases: it.data.filter(r => r.kind === 'purchase').map(r => r.data),
+  };
+}
+const signed = new Map();
+export async function friendPhotoURLs(uid, ids) {
+  const need = ids.filter(id => !signed.has(`${uid}/${id}`));
+  if (need.length) {
+    const c = await client();
+    const { data } = await c.storage.from('photos').createSignedUrls(need.map(id => `${uid}/${id}.jpg`), 3600);
+    (data || []).forEach(d => { if (d.signedUrl) signed.set(d.path, d.signedUrl); });
+  }
+  return Object.fromEntries(ids.map(id => [id, signed.get(`${uid}/${id}`) || '']));
+}

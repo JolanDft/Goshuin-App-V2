@@ -4,6 +4,7 @@ import { JAPAN_VIEWBOX, INSET, PREF_PATHS, PREF_BOUNDS } from './japan-map.js';
 import { editPhoto } from './editor.js';
 import { mountAccordion } from './book3d.js';
 import { setFireworks } from './fx.js';
+import * as cloud from './cloud.js';
 
 /* ---------- État ---------- */
 const S = {
@@ -298,7 +299,7 @@ function viewer(ids, start = 0) {
   };
   const show = async () => {
     z = 1; x = 0; y = 0; apply();
-    img.src = await photoURL(ids[i]);
+    img.src = /^(https?:|blob:)/.test(ids[i]) ? ids[i] : await photoURL(ids[i]);
     $('.v-count', el).textContent = ids.length > 1 ? `${i + 1} / ${ids.length}` : '';
   };
   const go = d => { i = (i + d + ids.length) % ids.length; show(); };
@@ -1183,6 +1184,7 @@ async function renderBilan() {
   const prefs = new Set(S.temples.map(t => t.prefecture).filter(Boolean));
   el.innerHTML = `
     <h1 class="page-title with-action"><span class="seal">私</span>Profil<button type="button" class="icon-btn head-gear" data-action="settings" aria-label="Paramètres">${ICONS.gear}</button></h1>
+    <div class="acc-slot">${accountCard()}</div>
     <button type="button" class="b-money" data-action="toggle-currency"><span>dépensés</span><b>${money(total)}</b></button>
     <div class="b-stats">
       <div><b>${S.temples.length}</b><span>lieux</span></div>
@@ -1199,8 +1201,289 @@ async function renderBilan() {
       <div class="pref-tip" hidden></div>
     </section>
 
+    <section class="friends-slot"></section>
     <div class="spacer"></div>`;
   setupPrefMap($('.pref-map', el));
+  renderFriendsList();
+}
+
+/* ---------- 2.0 : compte, amis ---------- */
+const AVATARS = ['寺', '社', '印', '帳', '桜', '狐', '龍', '鶴', '福', '富', '月', '禅'];
+const AV_COLORS = ['#c0392b', '#d35400', '#b8860b', '#2e7d32', '#00796b', '#1565c0', '#6a1b9a', '#ad1457'];
+const avColor = id => AV_COLORS[[...String(id || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % AV_COLORS.length];
+const avatarHTML = (p, cls = '') => `<span class="avatar ${cls}" style="--av:${avColor(p?.id)}">${esc(p?.avatar || (p?.username || '?').slice(0, 1).toUpperCase())}</span>`;
+const SYNC_LABEL = { ok: 'Synchronisé', syncing: 'Synchronisation…', offline: 'Hors ligne', error: 'Erreur de synchronisation', off: '' };
+
+function computeStats(temples = S.temples, purchases = S.purchases) {
+  return {
+    places: temples.length,
+    goshuins: purchases.filter(p => p.item === 'ecrit' || p.item === 'imprime').length,
+    books: purchases.filter(p => p.item === 'goshuincho').length,
+    prefs: [...new Set(temples.map(t => t.prefecture).filter(Boolean))],
+    toat: temples.filter(t => t.toat).map(t => t.name).slice(0, TOAT_MAX),
+  };
+}
+
+function accountCard() {
+  const st = cloud.state;
+  if (!st.user) return `<button type="button" class="acc-card acc-login" data-action="login"><span class="avatar">?</span><b>Se connecter</b><span class="acc-go">›</span></button>`;
+  const p = st.profile;
+  return `<div class="acc-card">
+    ${avatarHTML(p || { id: st.user.id, username: st.user.email })}
+    <div class="acc-txt"><b>${esc(p?.username || '…')}</b>${p ? `<button type="button" class="acc-code" data-action="share-code">Code ami <span>${esc(p.friend_code)}</span></button>` : ''}</div>
+    <button type="button" class="sync-dot s-${st.status}" data-action="sync-now" aria-label="${SYNC_LABEL[st.status] || 'Synchroniser'}"></button>
+  </div>`;
+}
+function refreshAccount() {
+  const slot = $('.view-bilan .acc-slot');
+  if (slot && S.view === 'bilan') slot.innerHTML = accountCard();
+}
+
+async function renderFriendsList() {
+  const slot = $('.view-bilan .friends-slot');
+  if (!slot) return;
+  if (!cloud.state.user) { slot.innerHTML = ''; return; }
+  slot.innerHTML = `<div class="fr-head"><h2>Amis</h2><button type="button" class="icon-btn" data-action="add-friend" aria-label="Ajouter un ami">＋</button></div><div class="fr-list"><div class="fr-empty muted">…</div></div>`;
+  let list;
+  try { list = await cloud.friends(); } catch (e) { $('.fr-list', slot).innerHTML = `<div class="fr-empty muted">Hors ligne</div>`; return; }
+  const incoming = list.filter(f => f.status === 'pending' && f.incoming);
+  const outgoing = list.filter(f => f.status === 'pending' && !f.incoming);
+  const ok = list.filter(f => f.status === 'accepted').sort((a, b) => (b.profile.stats?.goshuins || 0) - (a.profile.stats?.goshuins || 0));
+  const line = p => { const s = p.stats || {}; return `${s.places || 0} lieux · ${s.goshuins || 0} goshuins · ${(s.prefs || []).length}/47`; };
+  $('.fr-list', slot).innerHTML = [
+    ...incoming.map(f => `<div class="fr-card is-req">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(f.profile.username || '?')}</b><span>veut être ton ami</span></div>
+      <button type="button" class="icon-btn fr-yes" data-fr-accept="${f.id}" aria-label="Accepter">✓</button><button type="button" class="icon-btn" data-fr-remove="${f.id}" aria-label="Refuser">✕</button></div>`),
+    ...ok.map(f => `<button type="button" class="fr-card" data-go="#/ami/${f.id}">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(f.profile.username || '?')}</b><span>${line(f.profile)}</span></div><span class="acc-go">›</span></button>`),
+    ...outgoing.map(f => `<div class="fr-card is-wait">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(f.profile.username || '?')}</b><span>en attente</span></div><button type="button" class="icon-btn" data-fr-remove="${f.id}" aria-label="Annuler">✕</button></div>`),
+  ].join('') || `<button type="button" class="fr-card fr-add" data-action="add-friend"><span class="avatar">＋</span><b>Ajouter un ami</b></button>`;
+  const badge = $('.tab[data-tab=bilan]');
+  badge?.classList.toggle('has-req', incoming.length > 0);
+}
+
+async function friendAction(e) {
+  const a = e.target.closest('[data-fr-accept], [data-fr-remove]');
+  if (!a) return false;
+  try {
+    if (a.dataset.frAccept) { await cloud.acceptFriend(a.dataset.frAccept); toast('Ami ajouté'); }
+    else await cloud.removeFriend(a.dataset.frRemove);
+  } catch (err) { toast(err.message || 'Erreur'); }
+  renderFriendsList();
+  return true;
+}
+
+// Connexion : Google ou code reçu par e-mail
+async function sha256hex(s) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+let gisP = null;
+const loadGIS = () => gisP || (gisP = new Promise((res, rej) => {
+  if (window.google?.accounts?.id) return res();
+  const sc = document.createElement('script');
+  sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+  sc.onload = () => res(); sc.onerror = () => { gisP = null; rej(new Error('gis')); };
+  document.head.appendChild(sc);
+  setTimeout(() => { if (!window.google?.accounts?.id) { gisP = null; rej(new Error('gis')); } }, 8000);
+}));
+
+function loginSheet() {
+  const sh = openSheet(`
+    <header class="sheet-head"><h2>Connexion</h2></header>
+    <div class="sheet-body login">
+      <div class="g-slot"><button type="button" class="btn wide g-btn" data-g-redirect><span class="g-logo">G</span>Continuer avec Google</button></div>
+      <div class="or"><span>ou</span></div>
+      <form class="em-form">
+        <input type="email" name="email" required placeholder="E-mail" autocomplete="email" inputmode="email">
+        <button class="btn primary wide">Recevoir un code</button>
+      </form>
+      <form class="code-form" hidden>
+        <p class="muted code-to"></p>
+        <input name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code" class="code-in">
+        <button class="btn primary wide">Valider</button>
+        <button type="button" class="btn ghost wide" data-code-back>Changer d'e-mail</button>
+      </form>
+    </div>`, 'login');
+  const done = async () => { if (sheets.length) await closeSheet(); };
+  // Bouton Google officiel (fenêtre Google, sans quitter l'app)
+  (async () => {
+    try {
+      await loadGIS();
+      const raw = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+      const nonce = await sha256hex(raw);
+      google.accounts.id.initialize({
+        client_id: cloud.GOOGLE_CLIENT_ID, nonce, ux_mode: 'popup', itp_support: true, auto_select: false,
+        callback: async r => {
+          try { await cloud.signInGoogleToken(r.credential, raw); await done(); }
+          catch (e) { toast(e.message || 'Connexion Google impossible'); }
+        },
+      });
+      const slot = $('.g-slot', sh);
+      if (!slot) return;
+      const box = document.createElement('div');
+      box.className = 'g-official';
+      slot.prepend(box);
+      google.accounts.id.renderButton(box, { type: 'standard', theme: theme === 'washi' ? 'outline' : 'filled_black', size: 'large', text: 'continue_with', shape: 'pill', locale: 'fr', width: Math.min(400, slot.clientWidth || 320) });
+      const fb = $('[data-g-redirect]', slot);
+      fb.classList.remove('wide'); fb.classList.add('ghost', 'small', 'g-alt'); fb.innerHTML = 'Autre façon avec Google';
+    } catch {}
+  })();
+  let email = '';
+  sh.addEventListener('click', async e => {
+    if (e.target.closest('[data-g-redirect]')) {
+      try { await cloud.signInGoogleRedirect(); } catch (err) { toast(err.message || 'Connexion Google impossible'); }
+    } else if (e.target.closest('[data-code-back]')) {
+      $('.code-form', sh).hidden = true; $('.em-form', sh).hidden = false;
+    }
+  });
+  $('.em-form', sh).addEventListener('submit', async e => {
+    e.preventDefault();
+    email = e.target.email.value.trim();
+    const b = $('button', e.target); b.disabled = true;
+    try {
+      await cloud.signInEmail(email);
+      $('.em-form', sh).hidden = true;
+      $('.code-form', sh).hidden = false;
+      $('.code-to', sh).textContent = email;
+      $('.code-in', sh).focus();
+    } catch (err) { toast(/rate|limit/i.test(err.message) ? 'Trop d\'essais, réessaie dans un moment' : err.message || 'Envoi impossible'); }
+    b.disabled = false;
+  });
+  $('.code-form', sh).addEventListener('submit', async e => {
+    e.preventDefault();
+    const b = $('button', e.target); b.disabled = true;
+    try { await cloud.verifyEmail(email, e.target.code.value.replace(/\D/g, '')); await done(); }
+    catch (err) { toast('Code incorrect ou expiré'); }
+    b.disabled = false;
+  });
+}
+
+function profileSheet(first = false) {
+  const p = cloud.state.profile || {};
+  const meta = cloud.state.user?.user_metadata || {};
+  let av = p.avatar || AVATARS[0];
+  const suggest = (p.username || meta.full_name || meta.name || (cloud.state.user?.email || '').split('@')[0] || '').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 24);
+  const sh = openSheet(`
+    <header class="sheet-head"><h2>${first ? 'Bienvenue' : 'Profil'}</h2></header>
+    <div class="sheet-body prof-form">
+      <div class="prof-av">${avatarHTML({ id: cloud.state.user?.id, avatar: av }, 'xl')}</div>
+      <div class="av-grid">${AVATARS.map(a => `<button type="button" class="av-pick${a === av ? ' on' : ''}" data-av="${a}">${a}</button>`).join('')}</div>
+      <form class="pf">
+        <input name="u" required minlength="2" maxlength="24" placeholder="Pseudo" value="${esc(suggest)}" autocomplete="nickname">
+        <button class="btn primary wide">Enregistrer</button>
+      </form>
+    </div>`, 'profile-sheet');
+  sh.addEventListener('click', e => {
+    const b = e.target.closest('[data-av]');
+    if (!b) return;
+    av = b.dataset.av;
+    $$('.av-pick', sh).forEach(x => x.classList.toggle('on', x === b));
+    $('.prof-av', sh).innerHTML = avatarHTML({ id: cloud.state.user?.id, avatar: av }, 'xl');
+  });
+  $('.pf', sh).addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('button', e.target); btn.disabled = true;
+    try {
+      await cloud.saveProfile({ username: e.target.u.value.trim(), avatar: av });
+      await closeSheet();
+      cloud.sync();
+      if (S.view === 'bilan') renderBilan();
+    } catch (err) { toast(err.message || 'Erreur'); }
+    btn.disabled = false;
+  });
+}
+
+async function addFriendSheet(prefill = '') {
+  const sh = openSheet(`
+    <header class="sheet-head"><h2>Ajouter un ami</h2></header>
+    <div class="sheet-body">
+      <form class="af">
+        <input name="c" required maxlength="6" placeholder="Code ami" class="code-in" value="${esc(prefill)}" autocapitalize="characters" autocomplete="off">
+        <button class="btn primary wide">Ajouter</button>
+      </form>
+      ${cloud.state.profile ? `<button type="button" class="btn wide my-code" data-action-share>Partager mon code <b>${esc(cloud.state.profile.friend_code)}</b></button>` : ''}
+    </div>`, 'add-friend');
+  sh.addEventListener('click', e => { if (e.target.closest('[data-action-share]')) shareCode(); });
+  $('.af', sh).addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('button', e.target); btn.disabled = true;
+    try {
+      await cloud.addFriend(e.target.c.value.trim().toUpperCase());
+      await closeSheet();
+      toast('Demande envoyée');
+      renderFriendsList();
+    } catch (err) { toast(err.message || 'Erreur'); }
+    btn.disabled = false;
+  });
+}
+async function addFriendFlow(code) {
+  if (!cloud.state.user) { localStorage.setItem('pendingFriend', code); loginSheet(); return; }
+  addFriendSheet(code);
+}
+
+async function shareCode() {
+  const code = cloud.state.profile?.friend_code;
+  if (!code) return;
+  const url = `${location.origin}${location.pathname}#/add/${code}`;
+  const text = `Ajoute-moi sur GoshuinDex : ${code}`;
+  try {
+    if (navigator.share) await navigator.share({ title: 'GoshuinDex', text, url });
+    else { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Code copié'); }
+  } catch (e) {
+    if (e.name !== 'AbortError') { try { await navigator.clipboard.writeText(code); toast('Code copié'); } catch {} }
+  }
+}
+
+// Page d'un ami
+const normName = s => deMacron(String(s || '')).toLowerCase().replace(/[^a-z0-9぀-ヿ一-鿿]/g, '');
+async function renderFriend(id) {
+  const el = $('.view-ami');
+  if (!el) return;
+  el.innerHTML = `<header class="fr-top"><button type="button" class="icon-btn" data-action="friend-back" aria-label="Retour">${ICONS.back}</button></header><div class="fr-loading muted">…</div>`;
+  if (!cloud.state.user) { el.innerHTML += ''; return; }
+  let d;
+  try { d = await cloud.friendData(id); } catch { $('.fr-loading', el).textContent = 'Hors ligne'; return; }
+  if (S.view !== 'ami' || S.detailId !== id) return;
+  const p = d.profile || { id };
+  const st = computeStats(d.temples, d.purchases);
+  const mine = new Set(S.temples.map(t => t.prefecture).filter(Boolean));
+  const commonPrefs = st.prefs.filter(x => mine.has(x)).length;
+  const myNames = new Set(S.temples.map(t => normName(t.name)).filter(Boolean));
+  const commonPlaces = d.temples.filter(t => myNames.has(normName(t.name))).length;
+  const prefs = new Set(st.prefs);
+  const toats = d.temples.filter(t => t.toat);
+  const shots = d.purchases.filter(x => (x.item === 'ecrit' || x.item === 'imprime') && x.photoIds?.length)
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 24);
+  const TN = Object.fromEntries(d.temples.map(t => [t.id, t]));
+  el.innerHTML = `
+    <header class="fr-top"><button type="button" class="icon-btn" data-action="friend-back" aria-label="Retour">${ICONS.back}</button></header>
+    <div class="fr-hero">${avatarHTML(p, 'xl')}<h1>${esc(p.username || '?')}</h1></div>
+    <div class="b-stats">
+      <div><b>${st.places}</b><span>lieux</span></div>
+      <div><b>${st.goshuins}</b><span>goshuins</span></div>
+      <div><b>${st.books}</b><span>carnets</span></div>
+    </div>
+    <div class="fr-common"><span><b>${commonPrefs}</b> préf. en commun</span><span><b>${commonPlaces}</b> lieux en commun</span></div>
+    <section class="b-card pref-map">
+      <div class="pref-score"><b>${prefs.size}<small> / 47</small></b><span>${Math.round(prefs.size / 47 * 100)} %</span></div>
+      <svg viewBox="${JAPAN_VIEWBOX}" role="img" aria-label="Préfectures visitées">
+        <path class="inset" d="${INSET}"/>
+        ${PREFECTURES.map((x, n) => `<path class="pref${prefs.has(x.fr) ? ' on' : ''}${mine.has(x.fr) && prefs.has(x.fr) ? ' both' : ''}" data-pref="${esc(x.fr)}" d="${PREF_PATHS[n + 1]}"><title>${esc(x.fr)} ${x.ja}</title></path>`).join('')}
+      </svg>
+      <div class="pref-tip" hidden></div>
+    </section>
+    ${toats.length ? `<h2 class="fr-h">✦ TOAT</h2><div class="fr-toats">${toats.map(t => `<div class="fr-toat"><b>${esc(t.name)}</b><span>${esc(t.city || t.prefecture || '')}</span></div>`).join('')}</div>` : ''}
+    ${shots.length ? `<h2 class="fr-h">Derniers goshuins</h2><div class="shots fr-shots">${shots.map((x, i) => `<button type="button" class="shot" data-fr-shot="${i}"><div class="shot-img"><img data-fph="${x.photoIds[0]}" alt=""></div><div class="shot-info"><b>${esc(TN[x.templeId]?.name || '')}</b><span class="muted small">${x.date ? fmtShort(x.date) : ''}</span></div></button>`).join('')}</div>` : ''}
+    <button type="button" class="btn ghost wide fr-remove" data-fr-unfriend="${id}">Retirer des amis</button>
+    <div class="spacer"></div>`;
+  setupPrefMap($('.pref-map', el), d);
+  if (shots.length) {
+    const urls = await cloud.friendPhotoURLs(id, shots.map(x => x.photoIds[0])).catch(() => ({}));
+    $$('img[data-fph]', el).forEach(img => { if (urls[img.dataset.fph]) img.src = urls[img.dataset.fph]; });
+    el.onclick = async e => {
+      const b = e.target.closest('[data-fr-shot]');
+      if (b) { const list = shots.map(x => urls[x.photoIds[0]]).filter(Boolean); viewer(list, Math.max(0, list.indexOf(urls[shots[+b.dataset.frShot].photoIds[0]]))); }
+    };
+  }
 }
 
 /* ---------- Paramètres : style, sauvegarde, tout effacer ---------- */
@@ -1216,6 +1499,15 @@ async function settingsSheet() {
   const sh = openSheet(`
     <header class="sheet-head"><h2>Paramètres</h2></header>
     <div class="sheet-body">
+      <section class="set-sec">
+        <h3>Compte</h3>
+        ${cloud.state.user ? `
+        <button type="button" class="set-acc" data-set="profile">${avatarHTML(cloud.state.profile || { id: cloud.state.user.id })}<span><b>${esc(cloud.state.profile?.username || '…')}</b><small>${esc(cloud.state.user.email || '')}</small></span><span class="acc-go">›</span></button>
+        <div class="b-row">
+          <button class="btn" data-set="sync">${SYNC_LABEL[cloud.state.status] || 'Synchroniser'}</button>
+          <button class="btn" data-set="logout">Se déconnecter</button>
+        </div>` : `<button class="btn primary wide" data-set="login">Se connecter</button>`}
+      </section>
       <section class="set-sec">
         <h3>Style</h3>
         <div class="b-themes set-themes">
@@ -1245,6 +1537,14 @@ async function settingsSheet() {
     }
     const b = e.target.closest('[data-set]');
     if (!b) return;
+    if (b.dataset.set === 'login') { await closeSheet(); loginSheet(); return; }
+    if (b.dataset.set === 'profile') { await closeSheet(); profileSheet(); return; }
+    if (b.dataset.set === 'sync') { b.textContent = SYNC_LABEL.syncing; await cloud.sync(); b.textContent = cloud.state.status === 'error' ? 'Erreur' : SYNC_LABEL[cloud.state.status]; if (cloud.state.status === 'error') toast(cloud.state.error); return; }
+    if (b.dataset.set === 'logout') {
+      const ok = await ask('Se déconnecter ?', 'Ta collection reste sur ce téléphone.', [{ label: 'Se déconnecter', value: true }]);
+      if (!ok) return;
+      await cloud.signOut(); await closeSheet(); render(); return;
+    }
     if (b.dataset.set === 'export') exportData();
     else if (b.dataset.set === 'wipe') {
       const ok = await ask('Tout effacer ?', 'Tous les lieux, goshuins et photos seront supprimés de ce téléphone.',
@@ -1479,8 +1779,9 @@ function organizeBook(b) {
 }
 
 /* ---------- Carte des préfectures (Collection) ---------- */
-function setupPrefMap(box) {
+function setupPrefMap(box, data = null) {
   if (!box) return;
+  const TS = data?.temples || S.temples, PS = data?.purchases || S.purchases;
   const svg = $('svg', box), tip = $('.pref-tip', box);
   const [, , BW, BH] = JAPAN_VIEWBOX.split(' ').map(Number);
   let vb = { x: 0, y: 0, w: BW, h: BH }, sel = null;
@@ -1499,8 +1800,8 @@ function setupPrefMap(box) {
     setVB();
   };
   const tipText = (name, selected) => {
-    const ts = S.temples.filter(t => t.prefecture === name);
-    const n = S.purchases.filter(p => ts.some(t => t.id === p.templeId)).length;
+    const ts = TS.filter(t => t.prefecture === name);
+    const n = PS.filter(p => ts.some(t => t.id === p.templeId)).length;
     return `<b>${esc(name)}</b> ${prefJa(name)}${ts.length ? `<br><small>${ts.length} lieu${ts.length > 1 ? 'x' : ''} · ${n} achat${n > 1 ? 's' : ''}</small>` : ''}`;
   };
   const placeTip = path => {
@@ -1520,6 +1821,7 @@ function setupPrefMap(box) {
   };
   const tap = path => {
     if (!path) return select(null);
+    if (path === sel && data) return select(null);
     if (path === sel) {
       S.focusPref = path.dataset.pref;
       S.mode = 'map'; localStorage.setItem('exMode', 'map');
@@ -2052,7 +2354,7 @@ async function importData(file) {
 function updateBackupDot() {}
 
 /* ---------- Navigation ---------- */
-const VIEWS = ['explore', 't', 'books', 'book', 'bilan'];
+const VIEWS = ['explore', 't', 'books', 'book', 'bilan', 'ami', 'add'];
 function route() {
   const [view, id, sub] = (location.hash.replace(/^#\/?/, '') || 'explore').split('/');
   S.bookFocus = view === 'book' ? sub || null : null;
@@ -2060,7 +2362,7 @@ function route() {
   if (S.view !== 'book' && bookView) { bookView.destroy(); bookView = null; }
   S.detailId = id || null;
   $$('.view').forEach(v => { v.hidden = v.dataset.view !== S.view; });
-  const tab = { t: 'explore', book: 'books' }[S.view] || S.view;
+  const tab = { t: 'explore', book: 'books', ami: 'bilan', add: 'bilan' }[S.view] || S.view;
   $$('.tab[data-tab]').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   placeTabInd();
   document.body.dataset.view = S.view;
@@ -2076,6 +2378,8 @@ function render() {
   else if (S.view === 'bilan') renderBilan();
   else if (S.view === 'books') renderBooks();
   else if (S.view === 'book') renderBook();
+  else if (S.view === 'ami') renderFriend(S.detailId);
+  else if (S.view === 'add') { const code = S.detailId; location.replace('#/bilan'); if (code) addFriendFlow(code); }
 }
 
 function setMode(m) {
@@ -2204,6 +2508,19 @@ function bind() {
     renderExplore();
   };
 
+  // Amis : accepter, refuser, retirer
+  document.addEventListener('click', async e => {
+    if (e.target.closest('.sheet')) return;
+    const u = e.target.closest('[data-fr-unfriend]');
+    if (u) {
+      const ok = await ask('Retirer cet ami ?', '', [{ label: 'Retirer', value: true, cls: 'danger' }]);
+      if (!ok) return;
+      try { await cloud.removeFriend(u.dataset.frUnfriend); location.hash = '#/bilan'; } catch (err) { toast(err.message || 'Erreur'); }
+      return;
+    }
+    friendAction(e);
+  });
+
   document.addEventListener('click', async e => {
     const tp = e.target.closest('[data-theme-pick]');
     const b = e.target.closest('[data-action]');
@@ -2212,6 +2529,11 @@ function bind() {
     const t = S.temples.find(x => x.id === S.detailId);
     if (a === 'add') addFlow();
     else if (a === 'settings') settingsSheet();
+    else if (a === 'login') loginSheet();
+    else if (a === 'share-code') shareCode();
+    else if (a === 'add-friend') addFriendSheet();
+    else if (a === 'friend-back') { if (history.length > 1 && sessionStorage.getItem('nav')) history.back(); else location.hash = '#/bilan'; }
+    else if (a === 'sync-now') { await cloud.sync(); const st = cloud.state; toast(st.status === 'error' ? `Erreur : ${st.error}` : SYNC_LABEL[st.status] || ''); }
     else if (a === 'reset') resetFilters();
     else if (a === 'back') { if (sessionStorage.getItem('nav')) history.back(); else location.hash = '#/explore'; }
     else if (a === 'edit-temple' && t) templeForm(t);
@@ -2289,6 +2611,18 @@ async function start() {
   await load();
   if (!window.maplibregl && document.readyState !== 'complete') await new Promise(res => { window.addEventListener('load', res, { once: true }); setTimeout(res, 5000); });
   route();
+  cloud.setStatsSource(() => computeStats());
+  cloud.onRemoteChange(async () => { await load(); render(); });
+  cloud.onState(() => refreshAccount());
+  let lastUser = null;
+  cloud.onState(st => { const u = st.user?.id || null; if (u !== lastUser) { lastUser = u; if (S.view === 'bilan') renderBilan(); } });
+  cloud.onLogin(st => {
+    if (!st.profile) profileSheet(true);
+    const code = localStorage.getItem('pendingFriend');
+    if (code && st.profile) { localStorage.removeItem('pendingFriend'); addFriendSheet(code); }
+    if (S.view === 'bilan') renderBilan();
+  });
+  cloud.start();
   setTimeout(autoFillPhotos, 1500);
   refreshRate();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

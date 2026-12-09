@@ -35,18 +35,27 @@ function tx(stores, mode, fn) {
 
 const reqP = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
+// Suivi des changements pour la synchronisation en ligne
+const KIND = { temples: 'temple', purchases: 'purchase', photos: 'photo' };
+let hook = null, muted = false;
+export const onChange = fn => { hook = fn; };
+export const mute = on => { muted = on; };
+const changed = (store, id, op) => { if (hook && !muted && KIND[store] && id != null) hook(KIND[store], String(id), op); };
+
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export const getAll = store => tx([store], 'readonly', t => reqP(t.objectStore(store).getAll()));
 export const get = (store, id) => tx([store], 'readonly', t => reqP(t.objectStore(store).get(id)));
-export const put = (store, obj) => tx([store], 'readwrite', t => { t.objectStore(store).put(obj); return obj; });
-export const del = (store, id) => tx([store], 'readwrite', t => { t.objectStore(store).delete(id); });
+export const put = (store, obj) => tx([store], 'readwrite', t => { t.objectStore(store).put(obj); return obj; }).then(r => { changed(store, obj.id, 'up'); return r; });
+export const del = (store, id) => tx([store], 'readwrite', t => { t.objectStore(store).delete(id); }).then(() => changed(store, id, 'del'));
 
 export async function deletePurchase(p) {
   await tx(['purchases', 'photos'], 'readwrite', t => {
     t.objectStore('purchases').delete(p.id);
     (p.photoIds || []).forEach(id => t.objectStore('photos').delete(id));
   });
+  changed('purchases', p.id, 'del');
+  (p.photoIds || []).forEach(id => changed('photos', id, 'del'));
 }
 
 export async function deleteTemple(id) {
@@ -60,9 +69,18 @@ export async function deleteTemple(id) {
       (p.photoIds || []).forEach(pid => t.objectStore('photos').delete(pid));
     });
   });
+  changed('temples', id, 'del');
+  if (temple?.photoId) changed('photos', temple.photoId, 'del');
+  purchases.forEach(p => { changed('purchases', p.id, 'del'); (p.photoIds || []).forEach(pid => changed('photos', pid, 'del')); });
 }
 
 export async function clearAll() {
+  if (hook && !muted) {
+    for (const st of ['temples', 'purchases', 'photos']) {
+      const keys = await tx([st], 'readonly', t => reqP(t.objectStore(st).getAllKeys()));
+      keys.forEach(k => changed(st, k, 'del'));
+    }
+  }
   await tx(['temples', 'purchases', 'photos'], 'readwrite', t => {
     ['temples', 'purchases', 'photos'].forEach(s => t.objectStore(s).clear());
   });
@@ -74,4 +92,9 @@ export async function bulkPut(data) {
     data.purchases.forEach(o => t.objectStore('purchases').put(o));
     data.photos.forEach(o => t.objectStore('photos').put(o));
   });
+  data.temples.forEach(o => changed('temples', o.id, 'up'));
+  data.purchases.forEach(o => changed('purchases', o.id, 'up'));
+  data.photos.forEach(o => changed('photos', o.id, 'up'));
 }
+
+export const allKeys = st => tx([st], 'readonly', t => reqP(t.objectStore(st).getAllKeys()));
