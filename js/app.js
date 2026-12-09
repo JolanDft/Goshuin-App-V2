@@ -1400,7 +1400,6 @@ function profileSheet(first = false) {
         <button class="btn primary wide">Enregistrer</button>
       </form>
       ${first ? '' : `<div class="pf-more">
-        <button type="button" class="btn ghost small" data-pf="switch">Changer de compte</button>
         <button type="button" class="btn ghost small" data-pf="logout">Se déconnecter</button>
       </div>`}
     </div>`, 'profile-sheet');
