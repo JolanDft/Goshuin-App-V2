@@ -32,12 +32,19 @@ function applyTheme(t) {
   localStorage.setItem('theme', t);
   document.documentElement.dataset.theme = t;
   const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', bg || '#f3ecdf');
+  setThemeColor(bg || '#f3ecdf');
   restyleMaps();
   setFireworks(t === 'matsuri');
 }
 document.documentElement.dataset.theme = theme;
-document.querySelector('meta[name=theme-color]')?.setAttribute('content', { washi: '#f3ecdf', nuit: '#0f1522', matsuri: '#1a0b2e' }[theme]);
+// iOS ne relit pas toujours une balise modifiée : on la remplace par une nouvelle
+function setThemeColor(c) {
+  document.querySelectorAll('meta[name=theme-color]').forEach(m => m.remove());
+  const m = document.createElement('meta');
+  m.name = 'theme-color'; m.content = c;
+  document.head.appendChild(m);
+}
+setThemeColor({ washi: '#f3ecdf', nuit: '#0f1522', matsuri: '#1a0b2e' }[theme]);
 setTimeout(() => setFireworks(theme === 'matsuri'), 600);
 /* ---------- Icônes ---------- */
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -2127,7 +2134,7 @@ function placeTabInd(anim = true) {
 // Sur les 3 onglets, le geste « bord gauche » d'iOS ne sert à rien (pas de retour) : on le bloque
 function blockEdgeBack() {
   document.addEventListener('touchstart', e => {
-    if (!TAB_ROOTS.includes(S.view) || sheets.length || $('.viewer, .editor')) return;
+    if (!TAB_ROOTS.includes(S.view) || $('.viewer, .editor')) return;
     const x = e.touches[0].clientX;
     if (x < 16) e.preventDefault();
   }, { passive: false });
