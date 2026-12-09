@@ -731,3 +731,8 @@ button.acc-card { cursor: pointer; }
 /* Animations coupées */
 html[data-anim="off"] #fx { display: none !important; }
 html[data-anim="off"] [data-theme="matsuri"] *, html[data-anim="off"][data-theme="matsuri"] *, html[data-anim="off"][data-theme="matsuri"] { animation: none !important; }
+/* Matsuri : le fond n'est pas uni, donc la photo s'efface elle-même vers la transparence */
+[data-theme="matsuri"] .d-hero { background: transparent; }
+[data-theme="matsuri"] .d-hero::after { display: none; }
+[data-theme="matsuri"] .d-hero-img img { -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+[data-theme="matsuri"] .d-hero.is-empty { background: linear-gradient(rgba(60, 24, 96, .6), transparent); }
