@@ -600,3 +600,5 @@ html[data-theme="matsuri"] { background-size: 140% 140%; animation: mt-sky 18s e
 @keyframes mt-glow { 0%, 100% { box-shadow: 0 2px 12px rgba(0, 0, 0, .4); } 50% { box-shadow: 0 2px 22px rgba(255, 61, 110, .28); } }
 [data-theme="matsuri"] #type-chips button.on { background: linear-gradient(135deg, #ff3d6e, #ff6a2b); color: #fff; border-color: transparent; }
 @media (prefers-reduced-motion: reduce) { [data-theme="matsuri"] *, html[data-theme="matsuri"] { animation: none !important; } }
+/* Liste : la carte reste cachée derrière (on ne voit que le ciel et les feux) */
+body[data-mode="list"] #map, body[data-mode="list"] .map-fit, body[data-mode="list"] #map-empty { visibility: hidden; }
