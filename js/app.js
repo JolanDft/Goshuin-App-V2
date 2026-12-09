@@ -36,9 +36,11 @@ const THEMES = {
   neo: { name: 'Neo Tokyo', sub: 'Néons sous la pluie', dark: 1 },
   tsukimi: { name: 'Tsukimi', sub: 'Lune & lapin', dark: 1 },
   tanabata: { name: 'Tanabata', sub: 'Voie lactée', dark: 1 },
+  yuyake: { name: 'Yuyake', sub: 'Coucher de soleil', dark: 1 },
+  koi: { name: 'Koi', sub: 'Bassin de carpes' },
   matsuri: { name: 'Matsuri', sub: 'Fête & feux d\'artifice', dark: 1 },
 };
-const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', matsuri: '#1a0b2e' };
+const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', matsuri: '#1a0b2e' };
 const FX_THEMES = Object.keys(THEMES);
 const APP_VERSION = '2.2';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
@@ -675,6 +677,10 @@ const MAP_PAL = {
     label: '#f3eaff', halo: 'rgba(10,10,22,.9)', shadow: '#000000', light: '#3a3070', accent: '#1a1830', relief: [0.5, 0.42, 0.15] },
   tsukimi: { bg: '#0f1a38', water: '#0a1230', wood: '#152448', grass: '#17284c', res: '#142040', mw: '#c9a24a', mwc: '#7a6230', road: '#26355e', roadc: '#18264a',
     label: '#f2f0e4', halo: 'rgba(11,20,48,.9)', shadow: '#000000', light: '#33447a', accent: '#1a2850', relief: [0.5, 0.42, 0.15] },
+  yuyake: { bg: '#241c48', water: '#1a1440', wood: '#2c2050', grass: '#2e2252', res: '#2a1e4a', mw: '#ff8a5a', mwc: '#a04a3a', road: '#4a3a6a', roadc: '#2e2450',
+    label: '#fff0e0', halo: 'rgba(30,24,68,.9)', shadow: '#000000', light: '#5a4a8a', accent: '#2e2452', relief: [0.5, 0.42, 0.15] },
+  koi: { bg: '#e4f0e8', water: '#a8d4c4', wood: '#bcdcb8', grass: '#cfe6c8', res: '#e8f0ea', mw: '#ffb88a', mwc: '#ff6a2a', road: '#ffffff', roadc: '#cfe2d6',
+    label: '#163024', halo: 'rgba(255,255,255,.92)', shadow: '#5a7a68', light: '#ffffff', accent: '#a8c8b4', relief: [0.4, 0.34, 0.12] },
   tanabata: { bg: '#16123a', water: '#0e0b2c', wood: '#1c1846', grass: '#1e1a4a', res: '#1a1642', mw: '#ff8ac0', mwc: '#8a3a6a', road: '#33296a', roadc: '#211c50',
     label: '#f6f0ff', halo: 'rgba(18,14,46,.9)', shadow: '#000000', light: '#40368a', accent: '#211c50', relief: [0.5, 0.42, 0.15] },
 

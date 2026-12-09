@@ -926,6 +926,37 @@ html[data-fx="1"] .d-hero.is-empty { background: linear-gradient(color-mix(in sr
 [data-theme="tanabata"] .b-money { background: linear-gradient(120deg, #ff8ac0, #c7a0ff, #7a8cff, #ff8ac0); background-size: 300% 300%; animation: mt-flow 9s ease infinite; color: #fff; }
 [data-theme="tanabata"] .btn.primary, [data-theme="tanabata"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
 [data-theme="tanabata"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
+[data-theme="yuyake"] {
+  --bg: #1e1844; --bg-2: #2a2054; --card: rgba(38,28,72,.88); --ink: #fff0e0; --ink-2: #d4b8c8; --line: #4a3a72;
+  --accent: #ff8a5a; --accent-2: #c2407a; --accent-soft: #4a2c50; --gold: #ffc86b; --gold-soft: #4a3828; --on-accent: #fff;
+  --shadow: 0 8px 26px rgba(0,0,0,.45); --shadow-s: 0 2px 10px rgba(0,0,0,.35); --glass: rgba(38,28,72,.9);
+  --paper: linear-gradient(180deg, #1e1844 0, #4a3a8a 30%, #b45a92 55%, #ff8a5a 72%, #ffbe6e 86%, #1c1428 100%);
+  color-scheme: dark;
+}
+.theme-swatch.t-yuyake i { background: radial-gradient(circle at 42% 74%, #fff1c8 0 13%, transparent 14%), linear-gradient(180deg, #1e1844, #4a3a8a 30%, #b45a92 55%, #ff8a5a 75%, #ffbe6e 86%, #1c1428 87%); }
+[data-theme="yuyake"] .page-title { background: linear-gradient(90deg, #ffc86b, #ff8a5a 40%, #ff9ac0 60%, #ffc86b); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 7s linear infinite; }
+[data-theme="yuyake"] .page-title .seal, [data-theme="yuyake"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
+[data-theme="yuyake"] .page-title .seal { color: var(--accent); }
+[data-theme="yuyake"] .fab { background: linear-gradient(150deg, #ff8a5a, #c2407a); color: var(--on-accent); box-shadow: 0 0 0 3px #ffc86b, 0 8px 24px rgba(0,0,0,.45); }
+[data-theme="yuyake"] .b-money { background: linear-gradient(120deg, #c2407a, #ff8a5a, #ffc86b, #c2407a); background-size: 300% 300%; animation: mt-flow 9s ease infinite; color: #fff; }
+[data-theme="yuyake"] .btn.primary, [data-theme="yuyake"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
+[data-theme="yuyake"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
+[data-theme="yuyake"] .tab.on { color: #ffc86b; }
+[data-theme="koi"] {
+  --bg: #d9ece2; --bg-2: #c8e2d6; --card: rgba(255,255,255,.9); --ink: #163024; --ink-2: #5a7a68; --line: #cfe2d6;
+  --accent: #ff6a2a; --accent-2: #1f7a5a; --accent-soft: #ffe2d2; --gold: #ffd36b; --gold-soft: #fff1d0; --on-accent: #fff;
+  --shadow: 0 8px 24px rgba(20,60,40,.13); --shadow-s: 0 2px 10px rgba(20,60,40,.09); --glass: rgba(255,255,255,.9);
+  --paper: linear-gradient(180deg, #d9ece2 0, #b2d4c6 100%);
+  color-scheme: light;
+}
+.theme-swatch.t-koi i { background: radial-gradient(ellipse 22% 9% at 40% 40%, #ff6a2a 0 90%, transparent 100%), radial-gradient(ellipse 18% 8% at 64% 66%, #fff 0 90%, transparent 100%), radial-gradient(circle at 78% 30%, #3f8a5a 0 12%, transparent 13%), linear-gradient(180deg, #d9ece2, #b2d4c6); }
+[data-theme="koi"] .page-title { background: linear-gradient(90deg, #1f7a5a, #2f9a6a 40%, #ff6a2a 65%, #1f7a5a); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 7s linear infinite; }
+[data-theme="koi"] .page-title .seal, [data-theme="koi"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
+[data-theme="koi"] .page-title .seal { color: var(--accent); animation: ss-float 3.6s ease-in-out infinite; }
+[data-theme="koi"] .fab { background: linear-gradient(150deg, #ff6a2a, #1f7a5a); color: var(--on-accent); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(0,0,0,.18); }
+[data-theme="koi"] .b-money { background: linear-gradient(120deg, #1f7a5a, #2f9a6a, #ff8a4a, #1f7a5a); background-size: 300% 300%; animation: mt-flow 9s ease infinite; color: #fff; }
+[data-theme="koi"] .btn.primary, [data-theme="koi"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
+[data-theme="koi"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
 /* Touches propres */
 [data-theme="neo"] .page-title { text-shadow: none; filter: drop-shadow(0 0 6px rgba(255,61,168,.7)); animation: mt-shine 6s linear infinite, neo-flick 14s steps(1) infinite; }
 @keyframes neo-flick { 0%, 96%, 97%, 100% { opacity: 1; } 96.5% { opacity: .4; } }
