@@ -249,10 +249,35 @@ const SCENES = {
 };
 
 /* ---------- Visiteurs occasionnels ---------- */
-function bird(x, y, s, flap, col) {
-  g.strokeStyle = col; g.lineWidth = 2; g.lineCap = 'round';
-  const w = Math.sin(flap) * 0.7;
-  g.beginPath(); g.moveTo(x - 9 * s, y - 6 * s * w); g.quadraticCurveTo(x - 4 * s, y - 2 * s, x, y); g.quadraticCurveTo(x + 4 * s, y - 2 * s, x + 9 * s, y - 6 * s * w); g.stroke();
+// Oiseau vu de profil, tourné vers la droite (le sens de son vol) ; l'aile bat de haut en bas
+function bird(x, y, s, flap, col, opt = {}) {
+  const f = Math.sin(flap);                      // +1 aile en haut, -1 aile en bas
+  const neck = opt.neck || 0;                    // long cou (oie, grue)
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.fillStyle = col; g.strokeStyle = col; g.lineCap = 'round'; g.lineJoin = 'round';
+  // aile du fond (plus claire), en léger décalage
+  g.globalAlpha *= 0.55;
+  g.beginPath(); g.moveTo(1, -1); g.quadraticCurveTo(-1, -7 * f - 2, -8, -13 * f); g.lineTo(-4, -1); g.closePath(); g.fill();
+  g.globalAlpha /= 0.55;
+  // queue
+  g.beginPath(); g.moveTo(-5, -1); g.lineTo(-12, -2.5); g.lineTo(-12, 2); g.lineTo(-5, 1.5); g.closePath(); g.fill();
+  // corps
+  g.beginPath(); g.ellipse(0, 0, 7, 3.4, -0.05, 0, 7); g.fill();
+  if (opt.outline) { g.strokeStyle = opt.outline; g.lineWidth = 0.5; g.stroke(); g.strokeStyle = col; }
+  // cou + tête + bec
+  if (neck) { g.strokeStyle = opt.neckCol || col; g.lineWidth = 2.2; g.beginPath(); g.moveTo(5, -1); g.lineTo(6 + neck, -2.5); g.stroke(); }
+  const hx = 7 + neck;
+  g.fillStyle = opt.neckCol || col;
+  g.beginPath(); g.arc(hx, -2.4, 2.4, 0, 7); g.fill();
+  g.fillStyle = opt.beak || '#e0a030';
+  g.beginPath(); g.moveTo(hx + 2, -3); g.lineTo(hx + 5.5, -2.2); g.lineTo(hx + 2, -1.4); g.closePath(); g.fill();
+  if (opt.crown) { g.fillStyle = opt.crown; g.beginPath(); g.arc(hx, -4, 1.3, 0, 7); g.fill(); }
+  // aile de devant
+  g.fillStyle = opt.wing || col;
+  g.beginPath(); g.moveTo(2, -1); g.quadraticCurveTo(0, -8 * f - 1, -9, -14 * f); g.quadraticCurveTo(-5, -3 * f, -4, 0); g.closePath(); g.fill();
+  if (opt.outline) { g.strokeStyle = opt.outline; g.lineWidth = 0.5; g.stroke(); }
+  if (opt.legs) { g.strokeStyle = '#2a3340'; g.lineWidth = 1; g.beginPath(); g.moveTo(-4, 2); g.lineTo(-16, 3); g.moveTo(-3, 2.4); g.lineTo(-15, 4.4); g.stroke(); }
+  g.restore();
 }
 const VISITORS = {
   // papillon blanc et jaune qui volète en zigzag
@@ -280,24 +305,24 @@ const VISITORS = {
     v.speed = stop ? 0.1 : 1;
   },
   // petit oiseau seul
-  bird: v => bird(v.x, v.y + Math.sin(v.t * 2) * 6, 1.1, v.t * 9, v.col),
+  bird: v => bird(v.x, v.y + Math.sin(v.t * 2) * 6 - Math.sin(v.t * 9) * 1.5, 1.2, v.t * 9, v.col),
   // vol d'oies en V
   geese: v => {
+    // le meneur devant, les autres en V derrière lui (vers l'arrière = vers la gauche)
     for (let i = 0; i < 7; i++) {
-      const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
-      bird(v.x - row * 16, v.y + (i ? side * row * 11 : 0), 0.85, v.t * 7 + i * 0.6, v.col);
+      const row = Math.ceil(i / 2), side = i % 2 ? -1 : 1;
+      bird(v.x - row * 22, v.y + (i ? side * row * 12 : 0) + Math.sin(v.t * 2 + i) * 1.5, 1, v.t * 6 + i * 0.7, v.col, { neck: 4, beak: '#3a2a20', wing: '#c9b49a' });
     }
   },
   // grue qui plane lentement, ailes larges
   crane: v => {
-    const x = v.x, y = v.y + Math.sin(v.t * 0.8) * 10, fl = Math.sin(v.t * 2.2) * 0.35;
-    g.save(); g.translate(x, y);
-    g.strokeStyle = '#2a3340'; g.lineWidth = 2; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(-26, 0); g.lineTo(22, 0); g.stroke();               // corps et cou
-    g.fillStyle = '#c8304a'; g.beginPath(); g.arc(22, -1, 2.4, 0, 7); g.fill(); // tête rouge
-    g.fillStyle = '#ffffff'; g.strokeStyle = '#2a3340'; g.lineWidth = 1;
-    [-1, 1].forEach(sd => { g.beginPath(); g.moveTo(-4, 0); g.quadraticCurveTo(0, sd * 18 * (1 + fl), -16, sd * 30 * (1 + fl)); g.quadraticCurveTo(-14, sd * 12, -10, 0); g.closePath(); g.fill(); g.stroke(); });
-    g.fillStyle = '#2a3340'; [-1, 1].forEach(sd => { g.beginPath(); g.moveTo(-14, sd * 26 * (1 + fl)); g.lineTo(-17, sd * 30 * (1 + fl)); g.lineTo(-11, sd * 22 * (1 + fl)); g.fill(); });
+    // grue du Japon de profil : long cou tendu, calotte rouge, pattes qui traînent, battements lents
+    const y = v.y + Math.sin(v.t * 0.8) * 10 + Math.sin(v.t * 2.2) * 2;
+    bird(v.x, y, 2.1, v.t * 2.2, '#ffffff', { neck: 9, neckCol: '#1e2630', beak: '#8a9a6a', crown: '#d0263e', wing: '#ffffff', legs: true, outline: '#7d8fa3' });
+    // bout des ailes noir
+    const f = Math.sin(v.t * 2.2);
+    g.save(); g.translate(v.x, y); g.scale(2.1, 2.1); g.fillStyle = '#2a3340';
+    g.beginPath(); g.moveTo(-6, -11 * f); g.lineTo(-9, -14 * f); g.lineTo(-4, -8 * f); g.closePath(); g.fill();
     g.restore();
   },
 };
@@ -422,3 +447,7 @@ export function setSeason(name) {
 }
 Object.entries(SCENES).forEach(([k, v]) => { v.name = k; });
 export const SEASONS = Object.keys(SCENES);
+// pour les tests : faire passer un visiteur tout de suite
+export function debugVisitor(kind, opts = {}) {
+  visitor = { kind, ...opts, dir: opts.dir || 1, x: opts.x ?? 80, y: opts.y ?? 200, t: 0, speed: 1, v: 40 };
+}
