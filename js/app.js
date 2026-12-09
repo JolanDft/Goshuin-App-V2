@@ -1325,8 +1325,7 @@ function loginSheet() {
       box.className = 'g-official';
       slot.prepend(box);
       google.accounts.id.renderButton(box, { type: 'standard', theme: theme === 'washi' ? 'outline' : 'filled_black', size: 'large', text: 'continue_with', shape: 'pill', locale: 'fr', width: Math.min(400, slot.clientWidth || 320) });
-      const fb = $('[data-g-redirect]', slot);
-      fb.classList.remove('wide'); fb.classList.add('ghost', 'small', 'g-alt'); fb.innerHTML = 'Autre façon avec Google';
+      $('[data-g-redirect]', slot)?.remove();
     } catch {}
   })();
   let email = '';
