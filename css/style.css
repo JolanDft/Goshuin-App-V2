@@ -20,7 +20,7 @@
   --title: "Shippori Mincho", "Noto Serif", "Hiragino Mincho ProN", "Yu Mincho", serif;
   --ui: "Zen Kaku Gothic New", "Noto Sans", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Segoe UI", sans-serif;
   --radius: 18px;
-  --paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .35 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --paper: none;
   color-scheme: light;
 }
 [data-theme="nuit"] {
@@ -59,7 +59,7 @@
   --shadow-s: 0 2px 12px rgba(0, 0, 0, .4);
   --glass: rgba(36, 16, 64, .88);
   --radius: 20px;
-  --paper: radial-gradient(circle at 20% -10%, rgba(255, 106, 43, .25), transparent 45%), radial-gradient(circle at 110% 30%, rgba(255, 61, 110, .18), transparent 40%), radial-gradient(circle at -10% 90%, rgba(60, 200, 255, .12), transparent 45%);
+  --paper: radial-gradient(circle at 15% 40%, rgba(255, 106, 43, .22), transparent 45%), radial-gradient(circle at 110% 30%, rgba(255, 61, 110, .18), transparent 40%), radial-gradient(circle at -10% 90%, rgba(60, 200, 255, .12), transparent 45%);
   color-scheme: dark;
 }
 
@@ -166,7 +166,9 @@ body[data-view="t"] .fab, body[data-view="book"] .fab, body[data-view="bilan"] .
 #map { position: absolute; inset: 0; background: var(--bg-2); }
 .ex-top { position: absolute; z-index: 20; left: 0; right: 0; top: 0; padding: calc(10px + var(--safe-t)) 12px 8px; pointer-events: none; }
 .ex-top > * { pointer-events: auto; }
-body[data-mode="list"] .ex-top { background: var(--bg); background-image: var(--paper); border-bottom: 1px solid var(--line); }
+body[data-mode="list"] .ex-top { background: var(--bg); border-bottom: 1px solid var(--line); }
+/* Carte : le haut se fond dans la couleur de la barre d'état, sans coupure */
+body[data-mode="map"] .ex-top, body:not([data-mode]) .ex-top { background: linear-gradient(to bottom, var(--bg) 0, color-mix(in srgb, var(--bg) 82%, transparent) 26px, color-mix(in srgb, var(--bg) 35%, transparent) 70%, transparent 100%); padding-bottom: 22px; }
 .ex-bar { display: flex; gap: 8px; align-items: center; max-width: 760px; margin: 0 auto; }
 .ex-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 14px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line);
   box-shadow: var(--shadow-s); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--ink-2); }
@@ -556,12 +558,14 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; app
 .btn-wipe svg { width: 18px; height: 18px; }
 .btn-wipe:active { background: var(--accent); color: var(--on-accent); }
 
-/* ---------- Glisser entre les onglets ---------- */
-.view.tab-in-l { animation: tabInL .24s cubic-bezier(.2, .8, .2, 1); }
-.view.tab-in-r { animation: tabInR .24s cubic-bezier(.2, .8, .2, 1); }
-@keyframes tabInL { from { transform: translateX(-38%); opacity: .3; } to { transform: none; opacity: 1; } }
-@keyframes tabInR { from { transform: translateX(38%); opacity: .3; } to { transform: none; opacity: 1; } }
-
+/* ---------- Barre du bas : pastille qui suit le pouce ---------- */
+.tabbar { touch-action: none; }
+.tab-ind { position: absolute; left: 0; top: 6px; width: calc(100% / 3); height: calc(var(--tabbar) - 12px); pointer-events: none; transition: transform .28s cubic-bezier(.2, .9, .25, 1.15), opacity .2s; }
+.tab-ind::before { content: ""; position: absolute; inset: 0 22%; border-radius: 16px; background: var(--accent-soft); opacity: .75; transition: inset .2s, opacity .2s; }
+.tabbar.sliding .tab-ind::before { inset: -2px 14%; opacity: 1; }
+.tab { z-index: 1; transition: transform .15s, color .15s; }
+.tab.hov { transform: translateY(-3px) scale(1.08); color: var(--accent); }
+.tabbar.sliding .tab.on:not(.hov) { color: var(--ink-2); }
 /* ---------- Matsuri : feux d'artifice dessinés en fond ---------- */
 #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; display: none; }
 [data-theme="matsuri"] #fx { display: block; }
@@ -572,6 +576,27 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; app
 [data-theme="matsuri"] .tab.on { color: var(--gold); text-shadow: 0 0 10px rgba(255, 201, 60, .6); }
 [data-theme="matsuri"] .b-card { background: linear-gradient(170deg, rgba(60, 24, 96, .92), rgba(43, 18, 72, .92)); border-color: #5c3486; }
 [data-theme="matsuri"] .btn.primary { background: linear-gradient(150deg, #ff3d6e, #ff6a2b); border-color: transparent; }
-@media (prefers-reduced-motion: reduce) { #fx { display: none !important; } .view.tab-in-l, .view.tab-in-r { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #fx { display: none !important; } }
 [data-theme="matsuri"] body { background: transparent; }
 html[data-theme="matsuri"] { background-color: var(--bg); background-image: var(--paper); background-attachment: fixed; }
+
+/* ---------- Matsuri : animations ---------- */
+html[data-theme="matsuri"] { background-size: 140% 140%; animation: mt-sky 18s ease-in-out infinite alternate; }
+@keyframes mt-sky { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
+[data-theme="matsuri"] .ex-list { background: transparent; }
+[data-theme="matsuri"] .page-title { background-size: 220% 100%; animation: mt-shine 5s linear infinite; }
+@keyframes mt-shine { from { background-position: 0% 0; } to { background-position: 220% 0; } }
+[data-theme="matsuri"] .page-title { background-image: linear-gradient(90deg, #ffc93c, #ff6a2b 25%, #ff3d6e 50%, #ff6a2b 75%, #ffc93c); }
+[data-theme="matsuri"] .page-title .seal { transform-origin: 50% -6px; animation: mt-swing 2.6s ease-in-out infinite; }
+@keyframes mt-swing { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+[data-theme="matsuri"] .fab { animation: mt-pulse 2.2s ease-in-out infinite; }
+@keyframes mt-pulse { 0%, 100% { box-shadow: 0 0 0 3px var(--gold), 0 8px 24px rgba(255, 61, 110, .45); } 50% { box-shadow: 0 0 0 3px var(--gold), 0 0 34px 6px rgba(255, 106, 43, .75); } }
+[data-theme="matsuri"] .b-money { background: linear-gradient(120deg, #ff3d6e, #ff6a2b, #ffc93c, #ff3d6e); background-size: 300% 300%; animation: mt-flow 7s ease infinite; }
+@keyframes mt-flow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+[data-theme="matsuri"] .tab-ind::before { background: linear-gradient(135deg, rgba(255, 61, 110, .55), rgba(255, 106, 43, .45)); box-shadow: 0 0 16px rgba(255, 106, 43, .55); opacity: 1; }
+[data-theme="matsuri"] .tab.on svg { animation: mt-bob 1.8s ease-in-out infinite; filter: drop-shadow(0 0 6px rgba(255, 201, 60, .8)); }
+@keyframes mt-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+[data-theme="matsuri"] .b-card, [data-theme="matsuri"] .card { animation: mt-glow 4s ease-in-out infinite; }
+@keyframes mt-glow { 0%, 100% { box-shadow: 0 2px 12px rgba(0, 0, 0, .4); } 50% { box-shadow: 0 2px 22px rgba(255, 61, 110, .28); } }
+[data-theme="matsuri"] #type-chips button.on { background: linear-gradient(135deg, #ff3d6e, #ff6a2b); color: #fff; border-color: transparent; }
+@media (prefers-reduced-motion: reduce) { [data-theme="matsuri"] *, html[data-theme="matsuri"] { animation: none !important; } }

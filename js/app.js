@@ -37,6 +37,7 @@ function applyTheme(t) {
   setFireworks(t === 'matsuri');
 }
 document.documentElement.dataset.theme = theme;
+document.querySelector('meta[name=theme-color]')?.setAttribute('content', { washi: '#f3ecdf', nuit: '#0f1522', matsuri: '#1a0b2e' }[theme]);
 setTimeout(() => setFireworks(theme === 'matsuri'), 600);
 /* ---------- Icônes ---------- */
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -2044,6 +2045,7 @@ function route() {
   $$('.view').forEach(v => { v.hidden = v.dataset.view !== S.view; });
   const tab = { t: 'explore', book: 'books' }[S.view] || S.view;
   $$('.tab[data-tab]').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
+  placeTabInd();
   document.body.dataset.view = S.view;
   if (S.view !== 'explore') { hidePeek(); if (S.sel) { S.sel = null; paintSelBar(); } }
   render();
@@ -2072,58 +2074,59 @@ function blockPageZoom() {
   document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !own(e.target)) e.preventDefault(); }, { passive: false });
 }
 
-// Glisser à gauche / à droite pour passer d'un onglet à l'autre (Explorer ⇄ Carnets ⇄ Profil)
-const TAB_ORDER = ['explore', 'books', 'bilan'];
-function swipeTabs() {
-  let st = null;
-  const reset = v => { v.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1), opacity .22s'; v.style.transform = ''; v.style.opacity = ''; };
-  document.addEventListener('touchstart', e => {
-    st = null;
-    if (!TAB_ORDER.includes(S.view) || e.touches.length > 1 || sheets.length || S.sel || $('.viewer, .editor, .dialog, .lifted')) return;
-    if (e.target.closest('#map, .maplibregl-map, input, textarea, select, .ex-chips, .book-pick, .pref-map, .grip, .tabbar, .sel-bar, #peek')) return;
-    const v = $(`.view[data-view="${S.view}"]`);
-    if (!v) return;
-    st = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), v, dx: 0, drag: false };
-  }, { passive: true });
-  document.addEventListener('touchmove', e => {
-    if (!st) return;
-    if ($('.lifted') || S.sel) { if (st.drag) reset(st.v); st = null; return; }
-    const dx = e.touches[0].clientX - st.x, dy = e.touches[0].clientY - st.y;
-    if (!st.drag) {
-      if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) st.drag = true;
-      else if (Math.abs(dy) > 10) { st = null; return; }
-      else return;
-    }
-    const i = TAB_ORDER.indexOf(S.view), next = TAB_ORDER[i + (dx < 0 ? 1 : -1)];
-    st.dx = next ? dx : dx * 0.25;
-    st.v.style.transition = 'none';
-    st.v.style.transform = `translateX(${st.dx}px)`;
-    st.v.style.opacity = String(1 - Math.min(0.5, Math.abs(st.dx) / innerWidth * 0.8));
-  }, { passive: true });
-  const end = () => {
-    if (!st) return;
-    const { v, dx, drag, t } = st; st = null;
-    if (!drag) return;
-    const i = TAB_ORDER.indexOf(S.view), next = TAB_ORDER[i + (dx < 0 ? 1 : -1)];
-    const fast = Math.abs(dx) / Math.max(1, Date.now() - t) > 0.45 && Math.abs(dx) > 40;
-    if (!next || (Math.abs(dx) < innerWidth * 0.25 && !fast)) { reset(v); return; }
-    v.style.transition = 'transform .16s ease-in, opacity .16s';
-    v.style.transform = `translateX(${dx < 0 ? -55 : 55}%)`;
-    v.style.opacity = '0';
-    setTimeout(() => {
-      v.style.transition = 'none'; v.style.transform = ''; v.style.opacity = '';
-      location.replace('#/' + next);
-      const nv = $(`.view[data-view="${next}"]`);
-      if (nv) { nv.classList.remove('tab-in-l', 'tab-in-r'); void nv.offsetWidth; nv.classList.add(dx < 0 ? 'tab-in-r' : 'tab-in-l'); setTimeout(() => nv.classList.remove('tab-in-l', 'tab-in-r'), 300); }
-    }, 150);
+// Barre du bas : glisser le pouce sur les onglets pour passer de l'un à l'autre
+function slideTabs() {
+  const bar = $('.tabbar'), ind = $('.tab-ind', bar), tabs = $$('.tab', bar);
+  let st = null, blockClick = 0;
+  const under = x => tabs.find(t => { const r = t.getBoundingClientRect(); return x >= r.left && x < r.right; }) || (x < tabs[0].getBoundingClientRect().left ? tabs[0] : tabs[tabs.length - 1]);
+  const moveInd = (x, anim) => {
+    const r = bar.getBoundingClientRect(), wTab = r.width / tabs.length;
+    const left = Math.max(0, Math.min(r.width - wTab, x - r.left - wTab / 2));
+    ind.style.transition = anim ? '' : 'none';
+    ind.style.transform = `translateX(${left}px)`;
   };
-  document.addEventListener('touchend', end);
-  document.addEventListener('touchcancel', () => { if (st?.drag) reset(st.v); st = null; });
+  const hover = t => tabs.forEach(x => x.classList.toggle('hov', x === t));
+  bar.addEventListener('touchstart', e => {
+    st = { x: e.touches[0].clientX, slide: false };
+  }, { passive: true });
+  bar.addEventListener('touchmove', e => {
+    if (!st) return;
+    const x = e.touches[0].clientX;
+    if (!st.slide && Math.abs(x - st.x) > 8) { st.slide = true; bar.classList.add('sliding'); }
+    if (!st.slide) return;
+    e.preventDefault();
+    moveInd(x, false);
+    hover(under(x));
+  }, { passive: false });
+  const end = e => {
+    if (!st) return;
+    const was = st.slide; st = null;
+    bar.classList.remove('sliding');
+    hover(null);
+    if (!was) return;
+    blockClick = Date.now();
+    const x = e.changedTouches?.[0]?.clientX;
+    const t = x == null ? null : under(x);
+    if (t && location.hash !== t.dataset.go) location.replace(t.dataset.go);
+    else placeTabInd(true);
+  };
+  bar.addEventListener('touchend', end);
+  bar.addEventListener('touchcancel', end);
+  bar.addEventListener('click', e => { if (Date.now() - blockClick < 500) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  addEventListener('resize', () => placeTabInd(false));
+}
+function placeTabInd(anim = true) {
+  const bar = $('.tabbar'), ind = $('.tab-ind', bar), on = $('.tab.on', bar);
+  if (!ind) return;
+  if (!on) { ind.style.opacity = '0'; return; }
+  ind.style.opacity = '';
+  ind.style.transition = anim ? '' : 'none';
+  ind.style.transform = `translateX(${on.offsetLeft}px)`;
 }
 
 function bind() {
   blockPageZoom();
-  swipeTabs();
+  slideTabs();
   // Les 3 onglets ne s'empilent pas dans l'historique : « retour » ne fait jamais passer d'un onglet à l'autre
   $('.tabbar').addEventListener('click', e => {
     const tab = e.target.closest('.tab');

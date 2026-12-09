@@ -4,7 +4,11 @@ const COLORS = ['#ff3d6e', '#ffc93c', '#3cc8ff', '#ff6a2b', '#b77cff', '#7dffb0'
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
-let cv, g, W = 0, H = 0, dpr = 1, bursts = [], raf = 0, on = false, lastSpawn = 0, idle = 0;
+let cv, g, W = 0, H = 0, dpr = 1, bursts = [], raf = 0, on = false, lastSpawn = 0, idle = 0, embers = [], lastT = 0;
+const EMBER_COLORS = ['#ffc93c', '#ff6a2b', '#ff3d6e', '#fff1c9', '#3cc8ff'];
+function newEmber(anywhere) {
+  return { x: rand(0, W), y: anywhere ? rand(0, H) : H + rand(5, 40), r: rand(1.2, 3.2), vy: rand(14, 38), sw: rand(0.6, 1.8), ph: rand(0, 6.3), c: pick(EMBER_COLORS), tw: rand(2, 5) };
+}
 
 function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -34,10 +38,10 @@ function star(x, y, r) {
 }
 
 function spawn(x, y) {
-  if (!on || bursts.length > 6) return;
+  if (!on || bursts.length > 7) return;
   const kind = pick(['chrysantheme', 'chrysantheme', 'pivoine', 'saule', 'anneau']);
   const c1 = pick(COLORS), c2 = pick(COLORS);
-  const R = rand(Math.min(W, H) * 0.14, Math.min(W, H) * 0.26);
+  const R = rand(Math.min(W, H) * 0.18, Math.min(W, H) * 0.34);
   const tx = x ?? rand(W * 0.12, W * 0.88), ty = y ?? rand(H * 0.12, H * 0.55);
   const n = kind === 'anneau' ? 28 : Math.round(rand(14, 22));
   const rays = Array.from({ length: n }, (_, i) => ({
@@ -50,11 +54,29 @@ function spawn(x, y) {
   if (!raf) raf = requestAnimationFrame(frame);
 }
 
+// Braises qui montent doucement, en continu
+function drawEmbers(now, dt) {
+  if (embers.length < 34) embers.push(newEmber(embers.length < 20));
+  for (const e of embers) {
+    e.y -= e.vy * dt;
+    e.x += Math.sin(now / 1000 * e.sw + e.ph) * 12 * dt;
+    if (e.y < -10) Object.assign(e, newEmber(false));
+    const a = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(now / 1000 * e.tw + e.ph));
+    g.globalAlpha = a * Math.min(1, e.y / (H * 0.25));
+    g.fillStyle = e.c;
+    g.shadowColor = e.c; g.shadowBlur = 8;
+    g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill();
+  }
+  g.shadowBlur = 0; g.globalAlpha = 1;
+}
+
 const easeOut = t => 1 - Math.pow(1 - t, 3);
 
 function frame(now) {
   raf = 0;
+  const dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now;
   g.clearRect(0, 0, W, H);
+  drawEmbers(now, dt);
   g.lineCap = 'round'; g.lineJoin = 'round';
   bursts = bursts.filter(b => now - b.t0 < b.rise + b.life);
   for (const b of bursts) {
@@ -69,6 +91,12 @@ function frame(now) {
       continue;
     }
     const u = (t - b.rise) / b.life, grow = easeOut(Math.min(1, u / 0.45));
+    if (u < 0.25) {
+      const fl = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.R * 1.1);
+      fl.addColorStop(0, b.rays[0].c); fl.addColorStop(1, 'transparent');
+      g.globalAlpha = 0.28 * (1 - u / 0.25); g.fillStyle = fl;
+      g.fillRect(b.x - b.R * 1.1, b.y - b.R * 1.1, b.R * 2.2, b.R * 2.2);
+    }
     const fade = u < 0.55 ? 1 : 1 - (u - 0.55) / 0.45;
     g.globalAlpha = Math.max(0, fade);
     for (const r of b.rays) {
@@ -103,12 +131,12 @@ function frame(now) {
     if (u < 0.3) { g.globalAlpha = 1 - u / 0.3; g.strokeStyle = '#fff6dc'; g.lineWidth = 2; star(b.x, b.y, 8 * (1 - u / 0.3) + 3); }
   }
   g.globalAlpha = 1;
-  if (bursts.length) raf = requestAnimationFrame(frame);
+  if (on && !document.hidden) raf = requestAnimationFrame(frame);
 }
 
 function onScroll() {
   const now = performance.now();
-  if (now - lastSpawn < 420) return;
+  if (now - lastSpawn < 320) return;
   lastSpawn = now;
   spawn();
 }
@@ -125,13 +153,18 @@ export function setFireworks(enable) {
     resize();
     addEventListener('resize', resize);
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
-    idle = setInterval(() => { if (!document.hidden) spawn(); }, 6500);
+    idle = setInterval(() => { if (!document.hidden) { spawn(); if (Math.random() < 0.35) setTimeout(() => spawn(), 260); } }, 3200);
+    document.addEventListener('visibilitychange', wake);
+    embers = []; lastT = 0;
+    if (!raf) raf = requestAnimationFrame(frame);
     setTimeout(() => spawn(), 200);
     setTimeout(() => spawn(), 650);
   } else {
     removeEventListener('resize', resize);
     document.removeEventListener('scroll', onScroll, { capture: true });
     clearInterval(idle);
+    document.removeEventListener('visibilitychange', wake);
+    embers = [];
     bursts = [];
     cancelAnimationFrame(raf); raf = 0;
     g?.clearRect(0, 0, W, H);
@@ -139,3 +172,4 @@ export function setFireworks(enable) {
 }
 
 export const firework = () => spawn();
+function wake() { if (on && !document.hidden && !raf) { lastT = 0; raf = requestAnimationFrame(frame); } }
