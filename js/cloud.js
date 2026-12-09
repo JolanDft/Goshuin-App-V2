@@ -164,12 +164,15 @@ export function sync() {
       setStatus('syncing');
       try {
         const c = await client();
-        await push(c);
-        const changed = await pull(c);
+        // 1) les données (rapide) dans les deux sens, 2) puis les photos, une par une
+        await push(c, false);
+        const { changed, photos } = await pull(c);
+        if (changed) onPulled?.();
         await pushStats(c);
+        await push(c, true);
+        if (await fetchPhotos(c, photos)) onPulled?.();
         state.lastSync = Date.now(); localStorage.setItem('syncLast', state.lastSync);
         setStatus('ok');
-        if (changed) onPulled?.();
       } catch (e) {
         console.warn('sync', e);
         setStatus('error', e?.message || String(e));
@@ -180,39 +183,45 @@ export function sync() {
   return running;
 }
 
-async function push(c) {
+async function push(c, photos) {
   const uid = state.user.id;
   const q = readQ();
-  const keys = Object.keys(q);
+  const keys = Object.keys(q).filter(k => k.startsWith('photo:') === photos);
   if (!keys.length) return;
-  const rows = [], done = [];
+  const now = () => new Date().toISOString();
+  if (!photos) {
+    for (let i = 0; i < keys.length; i += 200) {
+      const part = keys.slice(i, i + 200), rows = [], done = [];
+      for (const key of part) {
+        const op = q[key], j = key.indexOf(':'), kind = key.slice(0, j), id = key.slice(j + 1);
+        done.push([key, op]);
+        if (!STORE[kind]) continue;
+        const rec = op === 'up' ? await db.get(STORE[kind], id) : null;
+        rows.push(rec ? { user_id: uid, kind, id, data: rec, deleted: false, updated_at: now() }
+                      : { user_id: uid, kind, id, data: {}, deleted: true, updated_at: now() });
+      }
+      if (rows.length) await upsert(c, rows);
+      clear(done);
+    }
+    return;
+  }
+  // Photos : chacune est envoyée puis notée tout de suite (une coupure ne fait rien perdre)
   for (const key of keys) {
-    const op = q[key], i = key.indexOf(':'), kind = key.slice(0, i), id = key.slice(i + 1);
-    if (!STORE[kind]) { done.push([key, op]); continue; }
-    if (kind === 'photo') {
-      const path = `${uid}/${id}.jpg`;
-      if (op === 'up') {
-        const rec = await db.get('photos', id);
-        if (rec?.blob) {
-          const { error } = await c.storage.from('photos').upload(path, await shrink(rec.blob), { upsert: true, contentType: 'image/jpeg' });
-          if (error) throw error;
-          rows.push({ user_id: uid, kind, id, data: { createdAt: rec.createdAt || Date.now() }, deleted: false, updated_at: new Date().toISOString() });
-        }
-      } else {
-        await c.storage.from('photos').remove([path]);
-        rows.push({ user_id: uid, kind, id, data: {}, deleted: true, updated_at: new Date().toISOString() });
+    const op = q[key], id = key.slice(6), path = `${uid}/${id}.jpg`;
+    if (op === 'up') {
+      const rec = await db.get('photos', id);
+      if (rec?.blob) {
+        const { error } = await c.storage.from('photos').upload(path, await shrink(rec.blob), { upsert: true, contentType: 'image/jpeg' });
+        if (error) throw error;
+        await upsert(c, [{ user_id: uid, kind: 'photo', id, data: { createdAt: rec.createdAt || Date.now() }, deleted: false, updated_at: now() }]);
       }
     } else {
-      const rec = op === 'up' ? await db.get(STORE[kind], id) : null;
-      rows.push(rec
-        ? { user_id: uid, kind, id, data: rec, deleted: false, updated_at: new Date().toISOString() }
-        : { user_id: uid, kind, id, data: {}, deleted: true, updated_at: new Date().toISOString() });
+      await c.storage.from('photos').remove([path]);
+      await upsert(c, [{ user_id: uid, kind: 'photo', id, data: {}, deleted: true, updated_at: now() }]);
     }
-    done.push([key, op]);
-    if (rows.length >= 200) { await upsert(c, rows.splice(0)); clear(done.splice(0)); }
+    clear([[key, op]]);
+    setStatus('syncing');
   }
-  if (rows.length) await upsert(c, rows);
-  clear(done);
 }
 async function upsert(c, rows) {
   const { error } = await c.from('items').upsert(rows, { onConflict: 'user_id,kind,id' });
@@ -231,7 +240,7 @@ async function pull(c) {
   // marge de 10 min pour les horloges de téléphones un peu décalées
   const from = new Date(Math.max(0, since - 600e3)).toISOString();
   let page = 0, max = since, changed = false;
-  const q = readQ();
+  const q = readQ(), photos = [];
   for (;;) {
     const { data, error } = await c.from('items').select('kind,id,data,deleted,updated_at')
       .eq('user_id', uid).gt('updated_at', from).order('updated_at').range(page * 1000, page * 1000 + 999);
@@ -246,10 +255,7 @@ async function pull(c) {
         if (r.deleted) {
           if (await db.get(st, r.id)) { await db.del(st, r.id); changed = true; }
         } else if (r.kind === 'photo') {
-          if (!(await db.get('photos', r.id))) {
-            const { data: blob, error: e2 } = await c.storage.from('photos').download(`${uid}/${r.id}.jpg`);
-            if (!e2 && blob) { await db.put('photos', { id: r.id, blob, createdAt: r.data?.createdAt || Date.now() }); changed = true; }
-          }
+          photos.push(r);
         } else {
           const cur = await db.get(st, r.id);
           if (JSON.stringify(cur) !== JSON.stringify(r.data)) { await db.put(st, r.data); changed = true; }
@@ -260,6 +266,27 @@ async function pull(c) {
     page++;
   }
   localStorage.setItem(PULLKEY, String(max));
+  return { changed, photos };
+}
+
+// Photos manquantes sur ce téléphone : téléchargées une par une
+const tried = new Set();
+async function fetchPhotos(c, rows) {
+  const uid = state.user.id;
+  let changed = false;
+  // + les photos utilisées ici mais absentes (téléchargement raté la fois d'avant)
+  const have = new Set(await db.allKeys('photos'));
+  const used = [...(await db.getAll('purchases')).flatMap(p => p.photoIds || []), ...(await db.getAll('temples')).map(t => t.photoId).filter(Boolean)];
+  const ids = new Set(rows.map(r => r.id));
+  for (const id of used) if (!have.has(id) && !ids.has(id) && !tried.has(id)) { tried.add(id); rows.push({ id, data: {} }); }
+  for (const r of rows) {
+    if (await db.get('photos', r.id)) continue;
+    const { data: blob, error } = await c.storage.from('photos').download(`${uid}/${r.id}.jpg`);
+    if (error || !blob) continue;
+    db.mute(true);
+    try { await db.put('photos', { id: r.id, blob, createdAt: r.data?.createdAt || Date.now() }); } finally { db.mute(false); }
+    changed = true;
+  }
   return changed;
 }
 
