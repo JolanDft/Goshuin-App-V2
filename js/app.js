@@ -28,7 +28,6 @@ const THEMES = {
   natsu: { name: 'Été', sub: 'Plaine verdoyante' },
   aki: { name: 'Automne', sub: 'Érables rouges' },
   fuyu: { name: 'Hiver', sub: 'Neige & tsubaki' },
-  inari: { name: 'Inari', sub: 'Torii vermillon' },
   okinawa: { name: 'Okinawa', sub: 'Mer turquoise' },
   fujisan: { name: 'Fujisan', sub: 'Fuji au matin' },
   sumie: { name: 'Sumi-e', sub: 'Encre & bambou' },
@@ -39,7 +38,7 @@ const THEMES = {
   tanabata: { name: 'Tanabata', sub: 'Voie lactée', dark: 1 },
   matsuri: { name: 'Matsuri', sub: 'Fête & feux d\'artifice', dark: 1 },
 };
-const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', inari: '#fbf4ec', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', matsuri: '#1a0b2e' };
+const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', matsuri: '#1a0b2e' };
 const FX_THEMES = Object.keys(THEMES);
 const APP_VERSION = '2.2';
 // Fond animé du thème (feux, pétales, feuilles, neige…)

@@ -407,37 +407,6 @@ function fujiShape(x, cx, base, wd, ht, col, snow) {
 const inkLeaf = (x, px, py, l, a, col) => { x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = col; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(l * 0.45, -l * 0.17, l, 0); x.quadraticCurveTo(l * 0.45, l * 0.12, 0, 0); x.fill(); x.restore(); };
 
 const SCENES2 = {
-  /* ---------- Fushimi Inari : allée de torii, lumière filtrée, feuilles ---------- */
-  inari: {
-    max: 14,
-    spawn: (p, first) => Object.assign(p, { x: rand(0, W), y: first ? rand(-20, H) : rand(-40, -10), s: rand(8, 13), vy: rand(26, 50), vx: rand(-8, 10), rot: rand(0, 6.3), vr: rand(-2, 2), flip: rand(0, 6.3), vf: rand(1, 2.4), ph: rand(0, 6.3), c: pick(['#7fae55', '#9cc265', '#c9b84a', '#e0a73a', '#6f9f4a']) }),
-    update: (p, dt, t) => { p.y += p.vy * dt; p.x += (p.vx + Math.sin(t + p.ph) * 22 + gust * 120) * dt; p.rot += p.vr * dt; p.flip += p.vf * dt; return p.y < H + 20; },
-    draw: p => { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(Math.cos(p.flip), 1); g.globalAlpha = 0.85; inkLeaf(g, -p.s / 2, 0, p.s, 0, p.c); g.restore(); },
-    back: t => {
-      // rayons de soleil qui passent entre les feuilles
-      g.save(); g.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 4; i++) {
-        const x0 = W * (0.15 + i * 0.25) + Math.sin(t * 0.2 + i) * 30, a = 0.07 + 0.04 * Math.sin(t * 0.7 + i * 2);
-        const gr = g.createLinearGradient(x0, 0, x0 - 120, H * 0.8); gr.addColorStop(0, `rgba(255,230,170,${a})`); gr.addColorStop(1, 'rgba(255,230,170,0)');
-        g.fillStyle = gr; g.beginPath(); g.moveTo(x0 - 18, 0); g.lineTo(x0 + 18, 0); g.lineTo(x0 - 90, H * 0.85); g.lineTo(x0 - 170, H * 0.85); g.fill();
-      }
-      g.restore();
-      // allée de torii (fixe) + taches de lumière qui bougent sur le chemin
-      blit(cached('inari' + W + 'x' + H, x => {
-        const base0 = H - 40;
-        x.fillStyle = 'rgba(214,190,160,.55)'; x.beginPath(); x.moveTo(W / 2 - W * 0.32, H); x.lineTo(W / 2 - 10, H * 0.5); x.lineTo(W / 2 + 10, H * 0.5); x.lineTo(W / 2 + W * 0.32, H); x.fill();
-        for (let i = 9; i >= 0; i--) { const s = Math.pow(0.8, i), base = base0 - (1 - s) * H * 0.42, sh = 229 - i * 13; toriiShape(x, W / 2, base, W * 0.62 * s, H * 0.42 * s, `rgb(${sh},${72 - i * 5},${31 - i * 2})`); }
-        // feuillage en haut
-        for (let i = 0; i < 90; i++) inkLeaf(x, Math.random() * W, Math.random() * H * 0.16, 14 + Math.random() * 14, Math.random() * 6.3, `rgba(${80 + Math.random() * 40},${140 + Math.random() * 40},${70 + Math.random() * 20},.55)`);
-        // renards de pierre
-        const fox = (fx, fy, f) => { x.save(); x.translate(fx, fy); x.scale(f, 1); x.fillStyle = '#d9d2c6'; x.fillRect(-14, 6, 28, 26); x.beginPath(); x.ellipse(0, -2, 10, 13, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(-8, -12); x.lineTo(-5, -26); x.lineTo(-1, -13); x.fill(); x.beginPath(); x.moveTo(8, -12); x.lineTo(5, -26); x.lineTo(1, -13); x.fill(); x.fillStyle = '#e5481f'; x.beginPath(); x.moveTo(-10, 6); x.lineTo(10, 6); x.lineTo(0, 16); x.fill(); x.restore(); };
-        fox(W * 0.12, H - 96, 1); fox(W * 0.88, H - 96, -1);
-      }));
-      g.globalAlpha = 0.18; g.fillStyle = '#fff6d6';
-      for (let i = 0; i < 7; i++) { const x0 = W / 2 + Math.sin(t * 0.3 + i * 1.7) * W * 0.22, y0 = H * 0.62 + i * H * 0.045; g.beginPath(); g.ellipse(x0, y0, 16 + i * 3, 4 + i, 0, 0, 7); g.fill(); }
-      g.globalAlpha = 1;
-    },
-  },
   /* ---------- Okinawa : mer turquoise, reflets, vagues sur le sable ---------- */
   okinawa: {
     max: 26,
@@ -511,14 +480,16 @@ const SCENES2 = {
         g.fillStyle = `rgba(246,241,230,${a * 0.6})`; for (let y = H - 50; y > 30 + i * 50; y -= 58) g.fillRect(bx - bw / 2 + sway * (1 - y / H), y, bw, 2.5);
         for (let k = 0; k < 6; k++) { const ly = 60 + i * 50 + k * 70, lx = bx + sway * (1 - ly / H); inkLeaf(g, lx, ly, 34 + (k % 3) * 6, Math.PI * (0.85 + (k % 2) * 0.25) + Math.sin(t * 1.1 + k + i) * 0.12, `rgba(27,25,22,${a * 0.9})`); }
       });
-      // ensō : le cercle se trace au pinceau puis s'efface, en boucle
-      const cyc = (t % 14) / 14, cx = W * 0.2, cy = H * 0.78, r = Math.min(70, W * 0.18);
-      const draw = Math.min(1, cyc / 0.35), fade = cyc > 0.75 ? 1 - (cyc - 0.75) / 0.25 : 1;
-      g.globalAlpha = 0.7 * fade; g.strokeStyle = '#1b1916'; g.lineCap = 'round';
-      for (let k = 0; k < 3; k++) { g.lineWidth = 9 - k * 2.5; g.beginPath(); g.arc(cx + k, cy - k, r - k * 2, -1.2, -1.2 + draw * 5.6); g.stroke(); }
-      g.globalAlpha = 1;
-      // tampon rouge
-      g.fillStyle = '#c3301e'; g.fillRect(cx + r + 10, cy + r - 20, 20, 20); g.fillStyle = '#f6f1e6'; g.font = '700 13px serif'; g.fillText('印', cx + r + 13.5, cy + r - 5);
+      // deux ensō : chaque cercle se trace au pinceau puis s'efface, en décalé
+      const enso = (cx, cy, r, period, off, start) => {
+        const cyc = ((t + off) % period) / period;
+        const draw = Math.min(1, cyc / 0.35), fade = cyc > 0.75 ? 1 - (cyc - 0.75) / 0.25 : 1;
+        g.globalAlpha = 0.7 * fade; g.strokeStyle = '#1b1916'; g.lineCap = 'round';
+        for (let k = 0; k < 3; k++) { g.lineWidth = (9 - k * 2.5) * r / 70; g.beginPath(); g.arc(cx + k, cy - k, r - k * 2, start, start + draw * 5.6); g.stroke(); }
+        g.globalAlpha = 1;
+      };
+      enso(W * 0.2, H * 0.78, Math.min(70, W * 0.18), 14, 0, -1.2);
+      enso(W * 0.16, H * 0.36, Math.min(46, W * 0.12), 17, 8, 2.2);
     },
   },
   /* ---------- Ajisai : pluie de juin, hortensias ---------- */
@@ -580,15 +551,40 @@ const SCENES2 = {
     back(t) {
       if (!this.signs || this.sw !== W) {
         this.sw = W;
-        this.signs = [['カラオケ', '#ff3da8', 22, H * 0.16], ['ラーメン', '#25e0ff', W - 26, H * 0.24], ['バー', '#ffe84a', 30, H * 0.58], ['ホテル', '#a55bff', W - 30, H * 0.62], ['居酒屋', '#ff7a3d', W * 0.5, H * 0.07]].map(s => [...s, rand(0, 6.3)]);
+        this.signs = [['カラオケ', '#ff3da8', 22, H * 0.16], ['ラーメン', '#25e0ff', W - 26, H * 0.24], ['バー', '#ffe84a', 30, H * 0.58], ['ホテル', '#a55bff', W - 30, H * 0.62], ['居酒屋', '#ff7a3d', W * 0.5, H * 0.07]].map(s => [...s, t + rand(3, 12)]);
+      }
+      // lampadaires : halo et cône de lumière sur la chaussée
+      [[W * 0.2, H - 60], [W * 0.78, H - 60]].forEach(([lx, ly], i) => {
+        const top = ly - H * 0.3;
+        g.save(); g.globalCompositeOperation = 'lighter';
+        const cone = g.createLinearGradient(lx, top, lx, ly); cone.addColorStop(0, 'rgba(255,225,160,.28)'); cone.addColorStop(1, 'rgba(255,225,160,0)');
+        g.fillStyle = cone; g.beginPath(); g.moveTo(lx + (i ? -16 : 16) - 6, top + 6); g.lineTo(lx + (i ? -16 : 16) + 6, top + 6); g.lineTo(lx + (i ? -16 : 16) + 60, ly); g.lineTo(lx + (i ? -16 : 16) - 60, ly); g.fill();
+        g.restore();
+        g.strokeStyle = '#1a1830'; g.lineWidth = 4; g.beginPath(); g.moveTo(lx, ly + 60); g.lineTo(lx, top); g.quadraticCurveTo(lx, top - 10, lx + (i ? -16 : 16), top - 6); g.stroke();
+        glowAt(lx + (i ? -16 : 16), top + 2, 34, 'rgba(255,225,160,.9)', 0.75 + 0.05 * Math.sin(t * 3 + i));
+        g.fillStyle = '#fff3d0'; g.beginPath(); g.ellipse(lx + (i ? -16 : 16), top + 2, 7, 3, 0, 0, 7); g.fill();
+      });
+      // guirlande de lanternes rouges qui se balancent
+      const ly0 = H * 0.42;
+      g.strokeStyle = 'rgba(40,30,50,.9)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(W * 0.12, ly0 - 14); g.quadraticCurveTo(W * 0.5, ly0 + 16, W * 0.88, ly0 - 14); g.stroke();
+      for (let i = 0; i < 5; i++) {
+        const f = (i + 1) / 6, lx = W * (0.12 + 0.76 * f), ly = ly0 - 14 + 4 * f * (1 - f) * 30, sw = Math.sin(t * 1.3 + i) * 0.08;
+        g.save(); g.translate(lx, ly); g.rotate(sw);
+        glowAt(0, 14, 26, 'rgba(255,90,60,.7)', 0.55);
+        g.fillStyle = '#e8322a'; g.beginPath(); g.ellipse(0, 14, 8, 11, 0, 0, 7); g.fill();
+        g.fillStyle = '#1a1018'; g.fillRect(-5, 2, 10, 2.5); g.fillRect(-5, 25, 10, 2.5);
+        g.strokeStyle = 'rgba(255,200,150,.45)'; g.lineWidth = 0.8; for (let k = -1; k <= 1; k++) { g.beginPath(); g.ellipse(0, 14 + k * 4.5, 8 - Math.abs(k) * 1.5, 1, 0, 0, 7); g.stroke(); }
+        g.restore();
       }
       // reflets colorés sur le sol mouillé
       for (let i = 0; i < 26; i++) { const col = ['#ff3da8', '#25e0ff', '#a55bff', '#ffe84a'][i % 4]; g.globalAlpha = 0.12 + 0.1 * Math.sin(t * 2 + i); g.fillStyle = col; const x = (i * 47) % W; g.fillRect(x, H - 140 + Math.sin(t * 3 + i) * 3, 3 + (i % 3) * 2, 60 + (i * 13) % 70); }
       g.globalAlpha = 1;
       g.font = 'bold 18px "Hiragino Sans", "Noto Sans JP", sans-serif'; g.textAlign = 'center';
-      for (const [txt, col, x, y, ph] of this.signs) {
-        // grésillement : parfois la lumière vacille
-        const fl = Math.sin(t * 13 + ph) > 0.93 ? 0.25 : 1;
+      for (const sg of this.signs) {
+        const [txt, col, x, y] = sg;
+        // grésillement rare : une enseigne vacille un court instant de temps en temps
+        if (t > sg[4] + 0.35) sg[4] = t + rand(5, 14);
+        const fl = t > sg[4] && Math.sin((t - sg[4]) * 40) > 0 ? 0.3 : 1;
         glowAt(x, y + txt.length * 11, 80, col, 0.3 * fl);
         g.save(); g.globalAlpha = fl; g.shadowColor = col; g.shadowBlur = 14; g.strokeStyle = col; g.lineWidth = 2;
         g.strokeRect(x - 15, y, 30, txt.length * 22 + 12);
@@ -611,14 +607,6 @@ const SCENES2 = {
       glowAt(mx, my, R * 2.6, 'rgba(255,236,180,.55)', 0.75);
       g.fillStyle = '#f7e7b8'; g.beginPath(); g.arc(mx, my, R, 0, 7); g.fill();
       g.fillStyle = 'rgba(200,170,110,.3)'; [[-0.33, -0.22, 0.22], [0.26, 0.2, 0.28], [-0.1, 0.45, 0.13]].forEach(([a, b, r]) => { g.beginPath(); g.arc(mx + a * R, my + b * R, r * R, 0, 7); g.fill(); });
-      // le lapin qui pile le mochi (le maillet monte et descend)
-      const pound = Math.abs(Math.sin(t * 2.2));
-      g.fillStyle = 'rgba(120,100,70,.55)';
-      g.beginPath(); g.ellipse(mx - R * 0.08, my + R * 0.32, R * 0.2, R * 0.16, 0, 0, 7); g.fill();
-      g.beginPath(); g.ellipse(mx + R * 0.02, my + R * 0.08, R * 0.07, R * 0.17, -0.3, 0, 7); g.fill();
-      g.beginPath(); g.ellipse(mx + R * 0.1, my + R * 0.06, R * 0.06, R * 0.16, 0.2, 0, 7); g.fill();
-      g.beginPath(); g.ellipse(mx + R * 0.38, my + R * 0.5, R * 0.14, R * 0.08, 0, 0, 7); g.fill();
-      g.save(); g.translate(mx + R * 0.12, my + R * 0.3); g.rotate(-0.4 - pound * 0.9); g.fillRect(0, -2, R * 0.32, 3); g.fillRect(R * 0.28, -7, R * 0.1, 13); g.restore();
       // herbes susuki argentées qui ondulent
       for (let i = 0; i < 26; i++) {
         const x0 = (i * 41.3) % (W + 30) - 10, h0 = H * 0.2 + (i * 37) % (H * 0.15), sw = Math.sin(t * 0.9 + i * 0.7) * 10 + gust * 24;
@@ -639,6 +627,17 @@ const SCENES2 = {
       // Orihime (Véga) et Hikoboshi (Altaïr) qui pulsent l'un vers l'autre
       const pulse = 0.7 + 0.3 * Math.sin(t * 1.6);
       [[W * 0.22, H * 0.2, 'rgba(255,170,220,1)'], [W * 0.8, H * 0.62, 'rgba(160,190,255,1)']].forEach(([x, y, c], i) => { glowAt(x, y, 34 * (i ? 2 - pulse : pulse), c, 0.9); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill(); });
+      // étoiles filantes fréquentes (en plus des visiteurs)
+      if (!clouds.length || clouds[0].next === undefined) clouds = [{ next: t + rand(1, 3), stars: [] }];
+      const sky = clouds[0];
+      if (t > sky.next) { sky.stars.push({ x: rand(W * 0.2, W * 1.1), y: rand(-10, H * 0.45), t0: t, d: rand(0.7, 1.3), len: rand(60, 120) }); sky.next = t + rand(1.2, 3.5); }
+      sky.stars = sky.stars.filter(st => t - st.t0 < st.d);
+      for (const st of sky.stars) {
+        const k = (t - st.t0) / st.d, x = st.x - k * W * 0.5, y = st.y + k * H * 0.22, a = Math.sin(k * Math.PI);
+        const gr = g.createLinearGradient(x, y, x + st.len, y - st.len * 0.42); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.strokeStyle = gr; g.lineWidth = 1.8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + st.len, y - st.len * 0.42); g.stroke();
+        glowAt(x, y, 6, 'rgba(255,255,255,1)', a);
+      }
       // bambou avec ses tanzaku qui flottent
       const sway = Math.sin(t * 0.7) * 0.05 + gust * 0.08;
       g.save(); g.translate(0, H - 40); g.rotate(sway);
@@ -733,7 +732,6 @@ const SCENE_VISITORS = {
   natsu: [['dragonfly', {}], ['butterfly', { col: '#ffe066' }], ['bird', { col: '#3b4a3a' }], ['swallow', {}], ['swallow', {}], ['whirl', {}]],
   aki: [['dragonfly', { body: '#d8401f', head: '#a8301a' }], ['dragonfly', { body: '#e85a24', head: '#b8301a' }], ['moon', {}], ['drop', {}], ['whirl', {}], ['drop', {}]],
   fuyu: [['crane', {}], ['bird', { col: '#4b5a6b' }], ['drop', {}], ['crane', {}], ['bird', { col: '#4b5a6b' }]],
-  inari: [['fox', {}], ['omikuji', {}], ['fox', {}], ['whirl', {}], ['bird', { col: '#6b4a3a' }], ['butterfly', { col: '#fff3c4' }]],
   okinawa: [['turtle', {}], ['fishes', {}], ['crab', {}], ['turtle', {}], ['fishes', {}]],
   fujisan: [['shinkansen', {}], ['crane', {}], ['boat', {}], ['bird', { col: '#3b4a5a' }], ['shinkansen', {}]],
   sumie: [['inkcrane', {}], ['inkdrop', {}], ['inkcrane', {}], ['whirl', {}], ['inkdrop', {}]],

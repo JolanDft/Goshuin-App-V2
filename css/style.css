@@ -927,8 +927,8 @@ html[data-fx="1"] .d-hero.is-empty { background: linear-gradient(color-mix(in sr
 [data-theme="tanabata"] .btn.primary, [data-theme="tanabata"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
 [data-theme="tanabata"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
 /* Touches propres */
-[data-theme="neo"] .page-title { text-shadow: none; filter: drop-shadow(0 0 6px rgba(255,61,168,.7)); animation: mt-shine 4s linear infinite, neo-flick 6s steps(1) infinite; }
-@keyframes neo-flick { 0%, 91%, 93%, 100% { opacity: 1; } 92% { opacity: .35; } }
+[data-theme="neo"] .page-title { text-shadow: none; filter: drop-shadow(0 0 6px rgba(255,61,168,.7)); animation: mt-shine 6s linear infinite, neo-flick 14s steps(1) infinite; }
+@keyframes neo-flick { 0%, 96%, 97%, 100% { opacity: 1; } 96.5% { opacity: .4; } }
 [data-theme="neo"] .tab.on { color: #25e0ff; text-shadow: 0 0 10px rgba(37,224,255,.8); }
 [data-theme="neo"] .b-card, [data-theme="neo"] .card { box-shadow: 0 0 0 1px rgba(255,61,168,.25), 0 0 18px rgba(37,224,255,.12); }
 [data-theme="hotaru"] .page-title .seal { animation: ho-glow 3.5s ease-in-out infinite; }
