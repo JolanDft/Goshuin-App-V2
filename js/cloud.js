@@ -256,7 +256,7 @@ async function pull(c) {
     const dels = [];
     for (const r of data) if (r.deleted && STORE[r.kind] && r.kind !== 'photo' && !q[`${r.kind}:${r.id}`] && await db.get(STORE[r.kind], r.id)) dels.push(r);
     const localCount = (await db.allKeys('temples')).length + (await db.allKeys('purchases')).length;
-    const blockDel = dels.length > 5 && dels.length > localCount * 0.2;
+    const blockDel = dels.length > 20 && dels.length > localCount * 0.8;   // ressemble à un effacement complet
     if (blockDel) {
       const q2 = readQ();
       dels.forEach(r => { q2[`${r.kind}:${r.id}`] = 'up'; });
