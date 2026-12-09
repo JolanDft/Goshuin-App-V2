@@ -1,7 +1,7 @@
 // Service worker : l'app fonctionne hors connexion après la première ouverture.
-const VERSION = 'gv2-44';
+const VERSION = 'gv2-45';
 const SHELL = [
-  './', 'index.html', 'css/style.css', 'js/app.js', 'js/db.js', 'js/data.js', 'js/japan-map.js', 'js/editor.js', 'js/book3d.js', 'js/fx.js', 'js/cloud.js', 'manifest.webmanifest',
+  './', 'index.html', 'css/style.css', 'js/app.js', 'js/db.js', 'js/data.js', 'js/japan-map.js', 'js/editor.js', 'js/book3d.js', 'js/fx.js', 'js/cloud.js', 'js/seasons.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 const LEAFLET = [

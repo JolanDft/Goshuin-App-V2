@@ -1,5 +1,5 @@
 /* =========================================================
-   Goshuin V2 — trois ambiances : washi (défaut), nuit, épuré
+   Goshuin V2 — ambiances : washi (défaut), nuit, matsuri + 4 saisons
    ========================================================= */
 :root, [data-theme="washi"] {
   --bg: #f3ecdf;
@@ -569,7 +569,7 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; app
 .tabbar.sliding .tab.on:not(.hov) { color: var(--ink-2); }
 /* ---------- Matsuri : feux d'artifice dessinés en fond ---------- */
 #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; display: none; }
-[data-theme="matsuri"] #fx { display: block; }
+html[data-fx="1"] #fx { display: block; }
 [data-theme="matsuri"] .page-title { background: linear-gradient(90deg, #ffc93c, #ff6a2b 45%, #ff3d6e); -webkit-background-clip: text; background-clip: text; color: transparent; }
 [data-theme="matsuri"] .page-title .seal, [data-theme="matsuri"] .page-title .icon-btn { -webkit-text-fill-color: initial; }
 [data-theme="matsuri"] .page-title .seal { color: var(--gold); }
@@ -578,13 +578,13 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; app
 [data-theme="matsuri"] .b-card { background: linear-gradient(170deg, rgba(60, 24, 96, .92), rgba(43, 18, 72, .92)); border-color: #5c3486; }
 [data-theme="matsuri"] .btn.primary { background: linear-gradient(150deg, #ff3d6e, #ff6a2b); border-color: transparent; }
 @media (prefers-reduced-motion: reduce) { #fx { display: none !important; } }
-[data-theme="matsuri"] body { background: transparent; }
-html[data-theme="matsuri"] { background-color: var(--bg); background-image: var(--paper); background-attachment: fixed; }
+html[data-fx="1"] body { background: transparent; }
+html[data-fx="1"] { background-color: var(--bg); background-image: var(--paper); background-attachment: fixed; }
 
 /* ---------- Matsuri : animations ---------- */
 html[data-theme="matsuri"] { background-size: 140% 140%; animation: mt-sky 18s ease-in-out infinite alternate; }
 @keyframes mt-sky { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
-[data-theme="matsuri"] .ex-list { background: transparent; }
+html[data-fx="1"] .ex-list { background: transparent; }
 [data-theme="matsuri"] .page-title { background-size: 220% 100%; animation: mt-shine 5s linear infinite; }
 @keyframes mt-shine { from { background-position: 0% 0; } to { background-position: 220% 0; } }
 [data-theme="matsuri"] .page-title { background-image: linear-gradient(90deg, #ffc93c, #ff6a2b 25%, #ff3d6e 50%, #ff6a2b 75%, #ffc93c); }
@@ -607,7 +607,7 @@ body[data-mode="list"] #map, body[data-mode="list"] .map-fit, body[data-mode="li
 /* Haut de l'écran : toujours la couleur exacte de la barre d'état, puis fondu vers la page */
 body::before { content: ""; position: fixed; z-index: -2; left: 0; right: 0; top: 0; height: 140px; pointer-events: none;
   background: linear-gradient(to bottom, var(--bg) 0, var(--bg) 18px, color-mix(in srgb, var(--bg) 60%, transparent) 70px, transparent 100%); }
-[data-theme="matsuri"] body::before { z-index: -1; }
+html[data-fx="1"] body::before { z-index: -1; }
 
 /* ---------- 2.0 : compte & amis ---------- */
 .avatar { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--av, var(--accent)); color: #fff; font-family: var(--title); font-size: 1.35rem; font-weight: 700; line-height: 1; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .18); }
@@ -730,9 +730,80 @@ button.acc-card { cursor: pointer; }
 .sw.on::after { transform: translateX(20px); }
 /* Animations coupées */
 html[data-anim="off"] #fx { display: none !important; }
-html[data-anim="off"] [data-theme="matsuri"] *, html[data-anim="off"][data-theme="matsuri"] *, html[data-anim="off"][data-theme="matsuri"] { animation: none !important; }
+html[data-anim="off"][data-fx="1"] *, html[data-anim="off"][data-fx="1"] { animation: none !important; }
 /* Matsuri : le fond n'est pas uni, donc la photo s'efface elle-même vers la transparence */
-[data-theme="matsuri"] .d-hero { background: transparent; }
-[data-theme="matsuri"] .d-hero::after { display: none; }
-[data-theme="matsuri"] .d-hero-img img { -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
-[data-theme="matsuri"] .d-hero.is-empty { background: linear-gradient(rgba(60, 24, 96, .6), transparent); }
+html[data-fx="1"] .d-hero { background: transparent; }
+html[data-fx="1"] .d-hero::after { display: none; }
+html[data-fx="1"] .d-hero-img img { -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+html[data-fx="1"] .d-hero.is-empty { background: linear-gradient(color-mix(in srgb, var(--card) 70%, transparent), transparent); }
+
+/* ================= 2.1 : les quatre saisons ================= */
+[data-theme="sakura"] {
+  --bg: #fcf0f3; --bg-2: #f7e3ea; --card: rgba(255, 251, 252, .92); --ink: #3d2431; --ink-2: #8d6878; --line: #f1d4df;
+  --accent: #e2557f; --accent-2: #c23a66; --accent-soft: #fbdde7; --gold: #c4974a; --gold-soft: #f6e9cf; --on-accent: #fff;
+  --shadow: 0 8px 24px rgba(226, 85, 127, .14); --shadow-s: 0 2px 10px rgba(194, 58, 102, .1); --glass: rgba(255, 248, 250, .9);
+  --paper: radial-gradient(ellipse at 100% 35%, rgba(255, 183, 206, .45), transparent 55%), radial-gradient(ellipse at 0% 85%, rgba(198, 232, 196, .35), transparent 50%), radial-gradient(ellipse at 30% 55%, rgba(255, 255, 255, .7), transparent 60%);
+  color-scheme: light;
+}
+[data-theme="natsu"] {
+  --bg: #e9f7fc; --bg-2: #d8f0f8; --card: rgba(255, 255, 255, .93); --ink: #0e2e3c; --ink-2: #4c7584; --line: #c8e6ef;
+  --accent: #f0503a; --accent-2: #d4361f; --accent-soft: #ffe0d8; --gold: #f2b300; --gold-soft: #fff1c4; --on-accent: #fff;
+  --shadow: 0 8px 24px rgba(14, 90, 120, .14); --shadow-s: 0 2px 10px rgba(14, 90, 120, .1); --glass: rgba(246, 252, 255, .9);
+  --paper: radial-gradient(circle at 92% 8%, rgba(255, 226, 120, .55), transparent 32%), radial-gradient(ellipse at 50% 120%, rgba(64, 190, 230, .45), transparent 60%), radial-gradient(ellipse at 0% 50%, rgba(255, 255, 255, .8), transparent 55%);
+  color-scheme: light;
+}
+[data-theme="aki"] {
+  --bg: #2a170f; --bg-2: #352016; --card: rgba(58, 34, 22, .9); --ink: #fcebd6; --ink-2: #d3ad8b; --line: #5c3a27;
+  --accent: #ea5f2a; --accent-2: #ff8b3d; --accent-soft: #4f2614; --gold: #eab33e; --gold-soft: #4b3517; --on-accent: #fff;
+  --shadow: 0 8px 26px rgba(0, 0, 0, .45), 0 0 0 1px rgba(234, 95, 42, .06); --shadow-s: 0 2px 10px rgba(0, 0, 0, .35); --glass: rgba(48, 28, 18, .9);
+  --paper: radial-gradient(ellipse at 100% 20%, rgba(234, 95, 42, .28), transparent 50%), radial-gradient(ellipse at 0% 75%, rgba(234, 179, 62, .18), transparent 50%), radial-gradient(ellipse at 60% 110%, rgba(160, 40, 20, .35), transparent 55%);
+  color-scheme: dark;
+}
+[data-theme="fuyu"] {
+  --bg: #edf3f9; --bg-2: #e0e9f2; --card: rgba(251, 253, 255, .93); --ink: #18293b; --ink-2: #5b7085; --line: #d2dde9;
+  --accent: #c8304a; --accent-2: #a3213a; --accent-soft: #f6dbe1; --gold: #8aa7c8; --gold-soft: #dfe9f5; --on-accent: #fff;
+  --shadow: 0 8px 24px rgba(40, 70, 110, .13); --shadow-s: 0 2px 10px rgba(40, 70, 110, .09); --glass: rgba(246, 250, 254, .9);
+  --paper: radial-gradient(ellipse at 100% 0%, rgba(190, 214, 240, .6), transparent 50%), radial-gradient(ellipse at 0% 100%, rgba(255, 255, 255, .95), transparent 55%), radial-gradient(ellipse at 50% 60%, rgba(214, 228, 244, .5), transparent 60%);
+  color-scheme: light;
+}
+/* Pastilles de choix */
+.theme-swatch.t-sakura i { background: radial-gradient(circle at 72% 32%, #fff 0 7%, #f7a8c0 8% 16%, transparent 17%), radial-gradient(circle at 35% 70%, #f7a8c0 0 9%, transparent 10%), linear-gradient(135deg, #fcf0f3 50%, #f3b7c9 50% 70%, #6b4a3a 70%); }
+.theme-swatch.t-natsu i { background: radial-gradient(circle at 78% 26%, #ffd33a 0 14%, transparent 15%), radial-gradient(ellipse at 50% 120%, #2bb4e0 0 45%, transparent 46%), linear-gradient(160deg, #e9f7fc 55%, #9fdcf0 55%); }
+.theme-swatch.t-aki i { background: radial-gradient(circle at 70% 35%, #ea5f2a 0 12%, transparent 13%), radial-gradient(circle at 35% 62%, #eab33e 0 9%, transparent 10%), linear-gradient(135deg, #2a170f 50%, #a8321b 50% 66%, #ea5f2a 66% 82%, #eab33e 82%); }
+.theme-swatch.t-fuyu i { background: radial-gradient(circle at 25% 30%, #fff 0 5%, transparent 6%), radial-gradient(circle at 70% 55%, #fff 0 6%, transparent 7%), radial-gradient(circle at 50% 80%, #c8304a 0 8%, transparent 9%), linear-gradient(170deg, #cfdeee 30%, #edf3f9 30% 70%, #ffffff 70%); }
+.set-seasons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 4px; }
+.set-seasons .theme-swatch { padding: 6px 4px; font-size: .78rem; }
+.set-seasons .theme-swatch i { height: 46px; }
+.app-version { text-align: center; color: var(--ink-2); font-size: .75rem; margin: 22px 0 4px; letter-spacing: .05em; }
+
+/* Touches propres à chaque saison */
+[data-theme="sakura"] .page-title { background: linear-gradient(90deg, #c23a66, #f07ca0 45%, #c23a66); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 7s linear infinite; }
+[data-theme="natsu"] .page-title { background: linear-gradient(90deg, #0a6e92, #18a6d4 40%, #f0503a 60%, #0a6e92); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 6s linear infinite; }
+[data-theme="aki"] .page-title { background: linear-gradient(90deg, #eab33e, #ea5f2a 40%, #c43a1c 60%, #eab33e); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 8s linear infinite; }
+[data-theme="fuyu"] .page-title { background: linear-gradient(90deg, #18293b, #6f93bd 45%, #18293b); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 9s linear infinite; }
+:is([data-theme="sakura"], [data-theme="natsu"], [data-theme="aki"], [data-theme="fuyu"]) .page-title .seal,
+:is([data-theme="sakura"], [data-theme="natsu"], [data-theme="aki"], [data-theme="fuyu"]) .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
+:is([data-theme="sakura"], [data-theme="natsu"], [data-theme="aki"], [data-theme="fuyu"]) .page-title .seal { color: var(--accent); }
+/* le tampon : pétale qui se balance, bouée qui flotte, feuille qui tremble, flocon qui scintille */
+[data-theme="sakura"] .page-title .seal { transform-origin: 50% 0; animation: ss-sway 4s ease-in-out infinite; }
+[data-theme="aki"] .page-title .seal { transform-origin: 50% 0; animation: ss-sway 3.2s ease-in-out infinite; }
+[data-theme="natsu"] .page-title .seal, [data-theme="natsu"] .fab { animation: ss-float 3s ease-in-out infinite; }
+[data-theme="fuyu"] .page-title .seal { animation: ss-frost 4s ease-in-out infinite; }
+@keyframes ss-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes ss-float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(2deg); } }
+@keyframes ss-frost { 0%, 100% { box-shadow: 0 0 0 rgba(140, 180, 230, 0); } 50% { box-shadow: 0 0 16px rgba(140, 180, 230, .9); } }
+/* bouton + et carte des dépenses */
+[data-theme="sakura"] .fab { background: linear-gradient(150deg, #f07ca0, #c23a66); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(226, 85, 127, .45); }
+[data-theme="natsu"] .fab { background: linear-gradient(150deg, #ff7b4a, #f0503a); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(240, 80, 58, .4); }
+[data-theme="aki"] .fab { background: linear-gradient(150deg, #ff8b3d, #c43a1c); box-shadow: 0 0 0 3px var(--gold), 0 8px 24px rgba(234, 95, 42, .5); }
+[data-theme="fuyu"] .fab { background: linear-gradient(150deg, #e0566c, #a3213a); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(200, 48, 74, .35); }
+[data-theme="sakura"] .b-money { background: linear-gradient(120deg, #f07ca0, #e2557f, #f7b2c7, #f07ca0); background-size: 300% 300%; animation: mt-flow 9s ease infinite; }
+[data-theme="natsu"] .b-money { background: linear-gradient(120deg, #18a6d4, #0a6e92, #2bc4e8, #18a6d4); background-size: 300% 300%; animation: mt-flow 8s ease infinite; }
+[data-theme="aki"] .b-money { background: linear-gradient(120deg, #c43a1c, #ea5f2a, #eab33e, #c43a1c); background-size: 300% 300%; animation: mt-flow 9s ease infinite; }
+[data-theme="fuyu"] .b-money { background: linear-gradient(120deg, #3a5f8c, #6f93bd, #a9c3e0, #3a5f8c); background-size: 300% 300%; animation: mt-flow 10s ease infinite; }
+:is([data-theme="sakura"], [data-theme="natsu"], [data-theme="aki"], [data-theme="fuyu"]) .btn.primary,
+:is([data-theme="sakura"], [data-theme="natsu"], [data-theme="aki"], [data-theme="fuyu"]) #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: #fff; }
+:is([data-theme="sakura"], [data-theme="natsu"], [data-theme="aki"], [data-theme="fuyu"]) .tab-ind::before { background: var(--accent-soft); opacity: 1; }
+[data-theme="aki"] .tab.on { color: var(--gold); }
+[data-theme="natsu"] .tab.on svg { animation: ss-float 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { html[data-fx="1"] *, html[data-fx="1"] { animation: none !important; } }

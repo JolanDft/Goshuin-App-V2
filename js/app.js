@@ -4,6 +4,7 @@ import { JAPAN_VIEWBOX, INSET, PREF_PATHS, PREF_BOUNDS } from './japan-map.js';
 import { editPhoto } from './editor.js';
 import { mountAccordion } from './book3d.js';
 import { setFireworks } from './fx.js';
+import { setSeason } from './seasons.js';
 import * as cloud from './cloud.js';
 
 /* ---------- État ---------- */
@@ -26,14 +27,28 @@ const THEMES = {
   washi: { name: 'Washi', sub: 'Encre & papier' },
   nuit: { name: 'Nuit', sub: 'Sanctuaire de nuit' },
   matsuri: { name: 'Matsuri', sub: 'Fête & feux d\'artifice' },
+  sakura: { name: 'Printemps', sub: 'Cerisiers en fleurs', season: 1 },
+  natsu: { name: 'Été', sub: 'Soleil & poissons rouges', season: 1 },
+  aki: { name: 'Automne', sub: 'Érables rouges', season: 1 },
+  fuyu: { name: 'Hiver', sub: 'Neige & tsubaki', season: 1 },
 };
+const THEME_BG = { washi: '#f3ecdf', nuit: '#0f1522', matsuri: '#1a0b2e', sakura: '#fcf0f3', natsu: '#e9f7fc', aki: '#2a170f', fuyu: '#edf3f9' };
+const FX_THEMES = ['matsuri', 'sakura', 'natsu', 'aki', 'fuyu'];
+const APP_VERSION = '2.1';
+// Fond animé du thème (feux, pétales, feuilles, neige…)
+function updateFx() {
+  document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
+  const on = animOn();
+  setFireworks(theme === 'matsuri' && on);
+  setSeason(on ? theme : null);
+}
 let theme = THEMES[localStorage.getItem('theme')] ? localStorage.getItem('theme') : 'washi';
 // Animations (feux d'artifice, effets du thème) : on peut les couper si le téléphone rame
 const animOn = () => localStorage.getItem('anim') !== 'off';
 function setAnim(on) {
   localStorage.setItem('anim', on ? 'on' : 'off');
   document.documentElement.dataset.anim = on ? 'on' : 'off';
-  setFireworks(theme === 'matsuri' && on);
+  updateFx();
 }
 document.documentElement.dataset.anim = animOn() ? 'on' : 'off';
 
@@ -44,9 +59,10 @@ function applyTheme(t) {
   const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   statusColor();
   restyleMaps();
-  setFireworks(t === 'matsuri' && animOn());
+  updateFx();
 }
 document.documentElement.dataset.theme = theme;
+document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
 // Barre d'état assombrie comme la page quand une fenêtre est ouverte
 function statusColor() {
   const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#f3ecdf';
@@ -62,8 +78,8 @@ function setThemeColor(c) {
   m.name = 'theme-color'; m.content = c;
   document.head.appendChild(m);
 }
-setThemeColor({ washi: '#f3ecdf', nuit: '#0f1522', matsuri: '#1a0b2e' }[theme]);
-setTimeout(() => setFireworks(theme === 'matsuri' && animOn()), 600);
+setThemeColor(THEME_BG[theme]);
+setTimeout(updateFx, 600);
 /* ---------- Icônes ---------- */
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICONS = {
@@ -643,6 +659,14 @@ const MAP_PAL = {
     label: '#d9cdb8', halo: 'rgba(10,15,25,.9)', shadow: '#000000', light: '#3d4a66', accent: '#202838', relief: [0.5, 0.42, 0.15] },
   matsuri: { bg: '#1d0d33', water: '#120a3a', wood: '#24183e', grass: '#261a40', res: '#2a1546', mw: '#ff6a2b', mwc: '#9a3a1a', road: '#3e2160', roadc: '#2a1548',
     label: '#ffe6c2', halo: 'rgba(26,11,46,.9)', shadow: '#000000', light: '#5a2f80', accent: '#2c1648', relief: [0.5, 0.42, 0.15] },
+  sakura: { bg: '#fbf0f2', water: '#c9e1ef', wood: '#e4ecd8', grass: '#ecf1e2', res: '#f6e8ec', mw: '#f4b8ca', mwc: '#e597ae', road: '#fffafb', roadc: '#efd8df',
+    label: '#5a3546', halo: 'rgba(255,250,252,.92)', shadow: '#8a6a78', light: '#ffffff', accent: '#c9a6b4', relief: [0.32, 0.28, 0.1] },
+  natsu: { bg: '#eef8f2', water: '#8fd4ec', wood: '#bfe3b0', grass: '#d2edc4', res: '#eef4ec', mw: '#ffd76a', mwc: '#f2b300', road: '#ffffff', roadc: '#cfe5ec',
+    label: '#14394a', halo: 'rgba(255,255,255,.92)', shadow: '#4c7584', light: '#ffffff', accent: '#9fc6d2', relief: [0.38, 0.32, 0.12] },
+  aki: { bg: '#2e1b12', water: '#1d1a22', wood: '#4a2414', grass: '#4d2e16', res: '#362117', mw: '#ea5f2a', mwc: '#8a3417', road: '#5a3826', roadc: '#3a2318',
+    label: '#fbe2c6', halo: 'rgba(42,23,15,.9)', shadow: '#000000', light: '#6b4430', accent: '#3d2519', relief: [0.5, 0.42, 0.15] },
+  fuyu: { bg: '#f1f5fa', water: '#b9cfe4', wood: '#e8eef4', grass: '#f0f4f8', res: '#eaeff5', mw: '#d6dfea', mwc: '#b8c6d6', road: '#ffffff', roadc: '#d6e0ea',
+    label: '#2c3e52', halo: 'rgba(255,255,255,.95)', shadow: '#6b7f94', light: '#ffffff', accent: '#b4c2d2', relief: [0.4, 0.34, 0.12] },
 };
 
 function softenStyle(st, P) {
@@ -1626,7 +1650,10 @@ async function settingsSheet() {
       <section class="set-sec">
         <h3>Style</h3>
         <div class="b-themes set-themes">
-          ${Object.entries(THEMES).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
+          ${Object.entries(THEMES).filter(([, v]) => !v.season).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
+        </div>
+        <div class="set-seasons">
+          ${Object.entries(THEMES).filter(([, v]) => v.season).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
         </div>
         <button type="button" class="set-toggle" data-set="anim" role="switch" aria-checked="${animOn()}"><span>Animations</span><i class="sw${animOn() ? ' on' : ''}"></i></button>
       </section>
@@ -1642,6 +1669,7 @@ async function settingsSheet() {
         <h3>Données</h3>
         <button class="btn-wipe" data-set="wipe">${ICONS.trash} Tout effacer</button>
       </section>
+      <p class="app-version">GoshuinDex ${APP_VERSION}</p>
     </div>`, 'settings');
   sh.addEventListener('click', async e => {
     const tp = e.target.closest('[data-theme-pick]');
