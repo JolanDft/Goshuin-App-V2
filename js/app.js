@@ -588,6 +588,50 @@ async function searchPlace(q, { worship = false } = {}) {
   return list.map(parsePlace);
 }
 
+// Wikidata : connaît les temples et sanctuaires par leur nom (toutes écritures) et par leur ville
+const WD = 'https://www.wikidata.org/w/api.php';
+const WD_SHRINE = ['Q845945'], WD_TEMPLE = ['Q5393308', 'Q44539', 'Q160742'];
+async function searchWikidata(q) {
+  const one = async extra => {
+    const r = await fetch(`${WD}?action=query&list=search&srlimit=25&format=json&origin=*&srsearch=${encodeURIComponent(`${q} haswbstatement:P17=Q17 ${extra}`)}`);
+    if (!r.ok) throw new Error('wd');
+    return ((await r.json()).query?.search || []).map(x => x.title);
+  };
+  const types = [...WD_SHRINE, ...WD_TEMPLE].map(x => `P31=${x}`).join('|');
+  const [a, b] = await Promise.all([one(`haswbstatement:${types}`), one('').catch(() => [])]);
+  const ids = [...new Set([...a, ...b])].filter(x => /^Q\d+$/.test(x)).slice(0, 50);
+  if (!ids.length) return [];
+  const r = await fetch(`${WD}?action=wbgetentities&props=labels|descriptions|claims&languages=fr|en|ja&format=json&origin=*&ids=${ids.join('|')}`);
+  if (!r.ok) throw new Error('wd');
+  const ents = (await r.json()).entities || {};
+  const out = [];
+  for (const id of ids) {
+    const e = ents[id]; if (!e) continue;
+    const c = e.claims || {}, co = c.P625?.[0]?.mainsnak?.datavalue?.value;
+    if (!co) continue;
+    const p31 = (c.P31 || []).map(x => x.mainsnak?.datavalue?.value?.id);
+    const L = k => e.labels?.[k]?.value || '', D = e.descriptions?.fr?.value || e.descriptions?.en?.value || '';
+    const name = deMacron(L('fr') || L('en')), nameJp = L('ja');
+    let kind = p31.some(x => WD_SHRINE.includes(x)) ? 'jinja' : p31.some(x => WD_TEMPLE.includes(x)) ? 'tera' : guessKind({ name: [name, nameJp, D].join(' ') });
+    if (!kind) continue;
+    const img = c.P18?.[0]?.mainsnak?.datavalue?.value;
+    out.push({ lat: co.latitude, lng: co.longitude, name: name || nameJp, nameJp, prefecture: matchPrefecture(D), city: '', kind, label: name || nameJp,
+      address: deMacron(D), wikidata: id, commons: img ? 'File:' + img : '', isWorship: true, fromWd: true });
+  }
+  return out;
+}
+// Les deux sources ensemble, sans doublons
+async function searchTemples(q) {
+  const [osm, wd] = await Promise.allSettled([searchPlace(q, { worship: true }), searchWikidata(q)]);
+  if (osm.status === 'rejected' && wd.status === 'rejected') throw new Error('search');
+  const list = osm.value || [];
+  for (const w of wd.value || []) {
+    if (list.some(o => (o.wikidata && o.wikidata === w.wikidata) || (Math.abs(o.lat - w.lat) < 0.002 && Math.abs(o.lng - w.lng) < 0.002))) continue;
+    list.push(w);
+  }
+  return list.slice(0, 20);
+}
+
 async function reversePlace(lat, lng) {
   const url = `${NOMI}/reverse?format=jsonv2&addressdetails=1&namedetails=1&extratags=1&zoom=18&accept-language=fr&lat=${lat}&lon=${lng}`;
   const r = await fetch(url, { headers: { Accept: 'application/json' } });
@@ -2166,7 +2210,7 @@ function addFlow() {
     const tok = ++token;
     osm.innerHTML = `<span class="flabel">Au Japon</span><p class="muted small pad-s">Recherche…</p>`;
     try {
-      rs = await searchPlace(q, { worship: true });
+      rs = await searchTemples(q);
       if (tok !== token) return;
       osm.innerHTML = rs.length ? `<span class="flabel">Au Japon</span>${rs.map((r, n) => `
         <button type="button" class="add-row" data-osm="${n}">
@@ -2180,7 +2224,13 @@ function addFlow() {
   sh.addEventListener('click', async e => {
     const m = e.target.closest('[data-mine]'), o = e.target.closest('[data-osm]');
     if (m) { await closeSheet(); location.hash = `#/t/${m.dataset.mine}`; setTimeout(() => purchaseForm(m.dataset.mine), 200); }
-    else if (o) { const p = rs[+o.dataset.osm]; await closeSheet(); templeForm(null, p); }
+    else if (o) {
+      let p = rs[+o.dataset.osm];
+      if (p.fromWd) {
+        try { const rv = await Promise.race([reversePlace(p.lat, p.lng), new Promise(r => setTimeout(r, 4000))]); if (rv) p = { ...p, prefecture: rv.prefecture || p.prefecture, city: rv.city, address: rv.address }; } catch {}
+      }
+      await closeSheet(); templeForm(null, p);
+    }
     else if (e.target.closest('.add-manual')) { await closeSheet(); templeForm(null, input.value.trim() ? { name: input.value.trim() } : null); }
   });
   setTimeout(() => input.focus(), 250);
