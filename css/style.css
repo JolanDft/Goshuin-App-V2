@@ -1052,3 +1052,6 @@ html.picking #app, html.picking .tabbar, html.picking .fab, html.picking-dial .t
 .pick-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 10px; }
 .pick-modes button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 700; }
 .pick-modes i { font-style: normal; font-family: "Shippori Mincho", serif; color: var(--accent); font-size: 1.15rem; }
+
+.book-price { font-family: inherit; font-weight: 700; font-size: .78em; color: var(--accent); margin-left: 6px; white-space: nowrap; }
+.pf-themes { margin: 2px 0 14px; }

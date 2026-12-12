@@ -62,9 +62,9 @@ function setAnim(on) {
 }
 document.documentElement.dataset.anim = animOn() ? 'on' : 'off';
 
-function applyTheme(t) {
+function applyTheme(t, save = true) {
   theme = t;
-  localStorage.setItem('theme', t);
+  if (save) localStorage.setItem('theme', t);
   document.documentElement.dataset.theme = t;
   const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   statusColor();
@@ -283,6 +283,9 @@ function photoDims(id) {
   return dimCache.get(id);
 }
 const isWide = d => d && d.w > d.h * 1.15;
+// Une double page (photo en largeur) compte pour 2 pages
+const pageCount = dims => dims.reduce((n, d) => n + (isWide(d) ? 2 : 1), 0);
+const pagesTxt = n => `${n} page${n > 1 ? 's' : ''}`;
 
 function hydratePhotos(root) {
   $$('img[data-photo]', root).forEach(async img => {
@@ -1348,6 +1351,9 @@ const avatarHTML = (p, cls = '') => /^(https?:|blob:)/.test(p?.avatar || '')
   : `<span class="avatar ${cls}" style="--av:${avColor(p?.id)}">${esc((p?.username || '?').slice(0, 1).toUpperCase())}</span>`;
 const SYNC_LABEL = { ok: 'Synchronisé', syncing: 'Synchronisation…', offline: 'Hors ligne', error: 'Erreur de synchronisation', off: '' };
 
+// Thème que voient les amis sur mon profil (par défaut : mon style actuel)
+const profileTheme = () => THEMES[localStorage.getItem('profileTheme')] ? localStorage.getItem('profileTheme') : theme;
+
 function computeStats(temples = S.temples, purchases = S.purchases) {
   return {
     places: temples.length,
@@ -1590,6 +1596,8 @@ function profileSheet(first = false) {
         <input name="n" maxlength="30" placeholder="Prénom" value="${esc(name0)}" autocomplete="given-name">
         <label class="pf-lab">Pseudo</label>
         <label class="at-in"><span>@</span><input name="u" required minlength="3" maxlength="20" placeholder="pseudo" value="${esc(suggest)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><em class="u-state"></em></label>
+        <label class="pf-lab">Thème du profil</label>
+        <div class="set-seasons pf-themes">${Object.entries(THEMES).map(([k, v]) => `<button type="button" class="theme-swatch t-${k}${profileTheme() === k ? ' on' : ''}" data-ptheme="${k}"><i></i><b>${v.name}</b></button>`).join('')}</div>
         <button class="btn primary wide">Enregistrer</button>
       </form>
       ${first ? '' : `<div class="pf-more">
@@ -1614,6 +1622,8 @@ function profileSheet(first = false) {
     crop(f);
   });
   sh.addEventListener('click', e => { if (e.target.closest('[data-pic-crop]')) crop(original || preview); });
+  let ptheme = profileTheme();
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-ptheme]'); if (!b) return; ptheme = b.dataset.ptheme; $$('[data-ptheme]', sh).forEach(x => x.classList.toggle('on', x === b)); });
   // Pseudo libre ou pris, vérifié pendant la saisie
   const uIn = $('input[name=u]', sh), uSt = $('.u-state', sh);
   let ut = 0, okName = true;
@@ -1654,6 +1664,7 @@ function profileSheet(first = false) {
       if (file) avatar = await cloud.uploadAvatar(file);
       else if (!removed && !avatar && /^https?:/.test(preview)) avatar = preview;   // photo du compte Google
       await cloud.saveProfile({ username, avatar, display_name: e.target.n.value.trim() || null });
+      localStorage.setItem('profileTheme', ptheme);
       await closeSheet();
       if (cloud.state.noDisplayName && e.target.n.value.trim()) toast('Prénom non enregistré : il manque la ligne SQL dans Supabase');
       cloud.sync();
@@ -1743,6 +1754,9 @@ async function renderFriend(id) {
   try { d = await cloud.friendData(id); } catch { $('.fr-loading', el).textContent = 'Hors ligne'; return; }
   if (S.view !== 'ami' || S.detailId !== id) return;
   const p = d.profile || { id };
+  // la page de l'ami s'affiche dans le thème qu'il a choisi (sans changer le mien)
+  const ft = p.stats?.theme;
+  if (THEMES[ft] && ft !== theme) applyTheme(ft, false);
   const st = computeStats(d.temples, d.purchases);
   const mine = new Set(S.temples.map(t => t.prefecture).filter(Boolean));
   const commonPrefs = st.prefs.filter(x => mine.has(x)).length;
@@ -1927,11 +1941,16 @@ function renderBooks() {
       return `<div class="bk" data-id="${b.id}">
         <div class="bk-3d"><div class="bk-cover${b.photoIds?.[0] ? ' has-img' : ''}" ${b.photoIds?.[0] ? `data-bg="${b.photoIds[0]}"` : ''}>${b.photoIds?.[0] ? '' : '<span>御朱印帳</span>'}</div><div class="bk-pages"></div></div>
         <b>${esc(bookTemple(b)?.name || 'Carnet')}</b>
-        <span class="muted small">${n} goshuin${n > 1 ? 's' : ''}</span>
+        <span class="muted small" data-pc="${b.id}">${pagesTxt(n)}</span>
       </div>`;
     }).join('')}</div>`
     : `<div class="empty"><div class="empty-seal">御朱印帳</div><p>Aucun carnet.</p></div>`}
     <div class="spacer"></div>`;
+  $$('[data-pc]', el).forEach(async s => {
+    const gs = bookPages(s.dataset.pc);
+    const n = pageCount(await Promise.all(gs.map(g => g.photoIds?.[0] ? photoDims(g.photoIds[0]) : null)));
+    s.textContent = pagesTxt(n);
+  });
   $$('[data-bg]', el).forEach(d => thumbURL(d.dataset.bg, 500).then(u => { if (u) d.style.backgroundImage = `url("${u}")`; }));
   setupShelf($('.shelf', el));
 }
@@ -2005,10 +2024,11 @@ async function renderBook() {
     else pages.push({ photoId: ph, cls: ph ? '' : 'is-blank', g });
   });
   pages.push({ photoId: b.photoIds?.[1], cls: 'is-cover is-back' });
+  const total = pages.length - 2;
   el.innerHTML = `
     <div class="book-top">
       <button class="round-btn" data-action="books-back" aria-label="Retour">${ICONS.back}</button>
-      <div class="book-title"><b>${esc(bookName(b))}</b><span class="muted small book-count"></span></div>
+      <div class="book-title"><b>${esc(bookName(b))}${b.price !== '' && b.price != null ? ` <small class="book-price">${yen(b.price)}</small>` : ''}</b><span class="muted small book-count"></span></div>
       <button class="btn small" data-action="book-organize">Organiser</button>
     </div>
     <div class="book-stage"></div>`;
@@ -2020,7 +2040,8 @@ async function renderBook() {
     photoURL: id => thumbURL(id, 900),
     onChange: i => {
       const g = pages[i]?.g;
-      count.textContent = g ? `${gs.indexOf(g) + 1} / ${gs.length} · ${deMacron(bookTemple(g)?.name || '')}` : (i === 0 ? `${gs.length} goshuin${gs.length > 1 ? 's' : ''}` : 'Dos');
+      const pg = pages[i], no = pg?.half === 'R' ? `${i - 1}-${i}` : pg?.half === 'L' ? `${i}-${i + 1}` : i;
+      count.textContent = g ? `${no} / ${total} · ${deMacron(bookTemple(g)?.name || '')}` : (i === 0 ? pagesTxt(total) : 'Dos');
     },
     onTap: i => {
       const ids = [...new Set(pages.filter(p => p.photoId).map(p => p.photoId))];
@@ -2663,6 +2684,8 @@ function route() {
   S.view = VIEWS.includes(view) ? view : 'explore';
   if (S.view !== 'book' && bookView) { bookView.destroy(); bookView = null; }
   S.detailId = id || null;
+  const mine = localStorage.getItem('theme');
+  if (S.view !== 'ami' && THEMES[mine] && theme !== mine) applyTheme(mine, false);
   $$('.view').forEach(v => { v.hidden = v.dataset.view !== S.view; });
   const tab = { t: 'explore', book: 'books', ami: 'bilan', add: 'bilan' }[S.view] || S.view;
   $$('.tab[data-tab]').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
@@ -2914,7 +2937,7 @@ async function start() {
   await load();
   if (!window.maplibregl && document.readyState !== 'complete') await new Promise(res => { window.addEventListener('load', res, { once: true }); setTimeout(res, 5000); });
   route();
-  cloud.setStatsSource(() => computeStats());
+  cloud.setStatsSource(() => ({ ...computeStats(), theme: profileTheme() }));
   cloud.onRemoteChange(async () => { await load(); render(); });
   cloud.onState(() => refreshAccount());
   let lastUser = null;
