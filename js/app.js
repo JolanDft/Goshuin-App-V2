@@ -283,6 +283,8 @@ function photoDims(id) {
   return dimCache.get(id);
 }
 const isWide = d => d && d.w > d.h * 1.15;
+// Valeur d'un carnet rempli : son prix + celui des goshuins rangés dedans
+const bookValue = b => (Number(b.price) || 0) + bookPages(b.id).reduce((n, g) => n + (Number(g.price) || 0), 0);
 // Une double page (photo en largeur) compte pour 2 pages
 const pageCount = dims => dims.reduce((n, d) => n + (isWide(d) ? 2 : 1), 0);
 const pagesTxt = n => `${n} page${n > 1 ? 's' : ''}`;
@@ -1942,6 +1944,7 @@ function renderBooks() {
         <div class="bk-3d"><div class="bk-cover${b.photoIds?.[0] ? ' has-img' : ''}" ${b.photoIds?.[0] ? `data-bg="${b.photoIds[0]}"` : ''}>${b.photoIds?.[0] ? '' : '<span>御朱印帳</span>'}</div><div class="bk-pages"></div></div>
         <b>${esc(bookTemple(b)?.name || 'Carnet')}</b>
         <span class="muted small" data-pc="${b.id}">${pagesTxt(n)}</span>
+        ${bookValue(b) ? `<span class="bk-value">${yen(bookValue(b))}</span>` : ''}
       </div>`;
     }).join('')}</div>`
     : `<div class="empty"><div class="empty-seal">御朱印帳</div><p>Aucun carnet.</p></div>`}
@@ -2028,7 +2031,7 @@ async function renderBook() {
   el.innerHTML = `
     <div class="book-top">
       <button class="round-btn" data-action="books-back" aria-label="Retour">${ICONS.back}</button>
-      <div class="book-title"><b>${esc(bookName(b))}${b.price !== '' && b.price != null ? ` <small class="book-price">${yen(b.price)}</small>` : ''}</b><span class="muted small book-count"></span></div>
+      <div class="book-title"><b>${esc(bookName(b))}${bookValue(b) ? ` <small class="book-price">${yen(bookValue(b))}</small>` : ''}</b><span class="muted small book-count"></span></div>
       <button class="btn small" data-action="book-organize">Organiser</button>
     </div>
     <div class="book-stage"></div>`;
