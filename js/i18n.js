@@ -14,6 +14,7 @@ const D = {
   'Date décroissante': 'Newest first', 'Date croissante': 'Oldest first', 'Note décroissante': 'Highest rated', 'Note croissante': 'Lowest rated',
   'Prix décroissant': 'Most expensive', 'Prix croissant': 'Cheapest', 'Nom (A → Z)': 'Name (A → Z)', 'Préfecture (nord → sud)': 'Prefecture (north → south)',
   // lieux, achats
+  'Temple bouddhiste': 'Buddhist temple', 'Sanctuaire shinto': 'Shinto shrine', 'Autre lieu château…': 'Other place, castle…',
   'Temple': 'Temple', 'Sanctuaire': 'Shrine', 'Autre lieu': 'Other place', 'bouddhiste': 'Buddhist', 'shinto': 'Shinto', 'château…': 'castle…', 'Autre': 'Other',
   'Goshuin écrit': 'Written goshuin', 'Goshuin imprimé': 'Printed goshuin', 'Goshuincho (carnet)': 'Goshuincho (notebook)', 'Écrit': 'Written', 'Imprimé': 'Printed', 'Carnet': 'Notebook',
   'Nouveau lieu': 'New place', 'Modifier': 'Edit', 'Nom': 'Name', 'Nom japonais': 'Japanese name', 'Note': 'Rating', 'Lieu': 'Place', 'Ville': 'City', 'Préfecture': 'Prefecture',
