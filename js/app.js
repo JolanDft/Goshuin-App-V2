@@ -1846,7 +1846,7 @@ async function settingsSheet() {
       $('.sw', b).classList.toggle('on', animOn());
       return;
     }
-    if (b.dataset.lang) { if (b.dataset.lang !== LANG) { localStorage.setItem('lang', b.dataset.lang); location.reload(); } return; }
+    if (b.dataset.lang) { if (b.dataset.lang !== LANG) { localStorage.setItem('lang', b.dataset.lang); sessionStorage.setItem('reopenSettings', '1'); location.reload(); } return; }
     if (b.dataset.set === 'train' || b.dataset.set === 'dial') {
       await closeSheet();
       const ctx = { themes: THEMES, get: () => theme, apply: t => { applyTheme(t); if (S.view === 'bilan') renderBilan(); }, statusBar: setThemeColor, onClose: () => statusColor() };
@@ -2947,6 +2947,8 @@ async function start() {
   await load();
   if (!window.maplibregl && document.readyState !== 'complete') await new Promise(res => { window.addEventListener('load', res, { once: true }); setTimeout(res, 5000); });
   route();
+  // après un changement de langue, on revient directement dans les Paramètres
+  if (sessionStorage.getItem('reopenSettings')) { sessionStorage.removeItem('reopenSettings'); settingsSheet(); }
   cloud.setStatsSource(() => ({ ...computeStats(), theme: profileTheme() }));
   cloud.onRemoteChange(async () => { await load(); render(); });
   cloud.onState(() => refreshAccount());
