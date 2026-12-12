@@ -1056,3 +1056,8 @@ html.picking #app, html.picking .tabbar, html.picking .fab, html.picking-dial .t
 .book-price { font-family: inherit; font-weight: 700; font-size: .78em; color: var(--accent); margin-left: 6px; white-space: nowrap; }
 .pf-themes { margin: 2px 0 14px; }
 .bk-value { display: block; font-weight: 700; font-size: .85rem; color: var(--accent); margin-top: 2px; }
+
+.set-lang { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-weight: 700; }
+.lang-seg { display: flex; background: var(--bg-2); border-radius: 12px; padding: 3px; }
+.lang-seg button { border: 0; background: none; font: inherit; font-weight: 700; font-size: .9rem; color: var(--ink-2); padding: 7px 12px; border-radius: 9px; }
+.lang-seg button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow-s); }

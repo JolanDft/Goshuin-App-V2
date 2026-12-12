@@ -7,6 +7,8 @@ import { setFireworks } from './fx.js';
 import { setSeason } from './seasons.js';
 import * as cloud from './cloud.js';
 import { openTrain, openDial } from './pickers.js';
+import { startI18n, LOC, LANG } from './i18n.js';
+startI18n();
 
 /* ---------- État ---------- */
 const S = {
@@ -116,8 +118,8 @@ const deMacron = s => { s = String(s ?? ''); return MACR.test(s) ? s.normalize('
 const esc = s => deMacron(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const yen = n => (n === '' || n == null || isNaN(n)) ? '' : '¥' + Number(n).toLocaleString('ja-JP');
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-const fmtDate = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-const fmtShort = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const fmtDate = d => d ? new Date(d + 'T12:00:00').toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+const fmtShort = d => d ? new Date(d + 'T12:00:00').toLocaleDateString(LOC, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const prefIndex = fr => { const i = PREFECTURES.findIndex(p => p.fr === fr); return i < 0 ? 99 : i; };
 const prefJa = fr => PREFECTURES.find(p => p.fr === fr)?.ja || '';
 const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -165,7 +167,7 @@ async function refreshRate() {
   } catch {}
 }
 const money = n => localStorage.getItem('currency') === 'eur'
-  ? (n * eurRate).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })
+  ? (n * eurRate).toLocaleString(LOC, { style: 'currency', currency: 'EUR' })
   : (n ? yen(n) : '¥0');
 
 /* ---------- Données ---------- */
@@ -1809,6 +1811,7 @@ async function settingsSheet() {
           ${Object.entries(THEMES).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
         </div>
         <button type="button" class="set-toggle" data-set="anim" role="switch" aria-checked="${animOn()}"><span>Animations</span><i class="sw${animOn() ? ' on' : ''}"></i></button>
+        <div class="set-lang"><span>Langue</span><div class="lang-seg">${[['fr', 'Français'], ['en', 'English']].map(([k, v]) => `<button type="button" data-set="lang" data-lang="${k}" class="${LANG === k ? 'on' : ''}">${v}</button>`).join('')}</div></div>
       </section>
       <section class="set-sec b-backup">
         <h3>Sauvegarde</h3>
@@ -1840,6 +1843,7 @@ async function settingsSheet() {
       $('.sw', b).classList.toggle('on', animOn());
       return;
     }
+    if (b.dataset.lang) { if (b.dataset.lang !== LANG) { localStorage.setItem('lang', b.dataset.lang); location.reload(); } return; }
     if (b.dataset.set === 'train' || b.dataset.set === 'dial') {
       await closeSheet();
       const ctx = { themes: THEMES, get: () => theme, apply: t => { applyTheme(t); if (S.view === 'bilan') renderBilan(); }, statusBar: setThemeColor, onClose: () => statusColor() };
@@ -1944,7 +1948,7 @@ function renderBooks() {
         <div class="bk-3d"><div class="bk-cover${b.photoIds?.[0] ? ' has-img' : ''}" ${b.photoIds?.[0] ? `data-bg="${b.photoIds[0]}"` : ''}>${b.photoIds?.[0] ? '' : '<span>御朱印帳</span>'}</div><div class="bk-pages"></div></div>
         <b>${esc(bookTemple(b)?.name || 'Carnet')}</b>
         <span class="muted small" data-pc="${b.id}">${pagesTxt(n)}</span>
-        ${bookValue(b) ? `<span class="bk-value">${yen(bookValue(b))}</span>` : ''}
+        ${bookValue(b) ? `<span class="bk-value">${money(bookValue(b))}</span>` : ''}
       </div>`;
     }).join('')}</div>`
     : `<div class="empty"><div class="empty-seal">御朱印帳</div><p>Aucun carnet.</p></div>`}
@@ -2031,7 +2035,7 @@ async function renderBook() {
   el.innerHTML = `
     <div class="book-top">
       <button class="round-btn" data-action="books-back" aria-label="Retour">${ICONS.back}</button>
-      <div class="book-title"><b>${esc(bookName(b))}${bookValue(b) ? ` <small class="book-price">${yen(bookValue(b))}</small>` : ''}</b><span class="muted small book-count"></span></div>
+      <div class="book-title"><b>${esc(bookName(b))}${bookValue(b) ? ` <small class="book-price">${money(bookValue(b))}</small>` : ''}</b><span class="muted small book-count"></span></div>
       <button class="btn small" data-action="book-organize">Organiser</button>
     </div>
     <div class="book-stage"></div>`;
