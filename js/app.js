@@ -191,6 +191,9 @@ function info(t) {
     total: ps.reduce((s, p) => s + (Number(p.price) || 0), 0),
     lastDate: ps[0]?.date || '',
     firstDate: ps.length ? ps[ps.length - 1].date : '',
+    // même jour : l'ordre d'ajout départage
+    lastAt: ps[0]?.createdAt || t.createdAt || 0,
+    firstAt: ps.length ? ps[ps.length - 1].createdAt || 0 : t.createdAt || 0,
     items: [...new Set(ps.map(p => p.item))],
     photoIds: ps.flatMap(p => p.photoIds || []),
     cover: t.photoId || ps.flatMap(p => p.photoIds || [])[0] || '',
@@ -998,8 +1001,8 @@ function filteredTemples() {
   });
   const dateOf = t => t.lastDate || new Date(t.createdAt || 0).toISOString().slice(0, 10);
   const cmp = {
-    recent: (a, b) => dateOf(b).localeCompare(dateOf(a)),
-    old: (a, b) => (a.firstDate || dateOf(a)).localeCompare(b.firstDate || dateOf(b)),
+    recent: (a, b) => dateOf(b).localeCompare(dateOf(a)) || b.lastAt - a.lastAt,
+    old: (a, b) => (a.firstDate || dateOf(a)).localeCompare(b.firstDate || dateOf(b)) || a.firstAt - b.firstAt,
     rating: (a, b) => (b.toat - a.toat) || ((b.rating || 0) - (a.rating || 0)) || dateOf(b).localeCompare(dateOf(a)),
     rating_asc: (a, b) => (a.toat - b.toat) || ((a.rating || 0) - (b.rating || 0)) || dateOf(b).localeCompare(dateOf(a)),
     spent: (a, b) => b.total - a.total,
@@ -1103,8 +1106,8 @@ function renderList() {
   const ps = S.purchases.filter(p => p.item === S.type && byId[p.templeId] && (!S.f.year || (p.date || '').startsWith(S.f.year)));
   const key = p => p.date || '';
   const cmp = {
-    recent: (a, b) => key(b).localeCompare(key(a)),
-    old: (a, b) => (key(a) || '9999').localeCompare(key(b) || '9999'),
+    recent: (a, b) => key(b).localeCompare(key(a)) || (b.createdAt || 0) - (a.createdAt || 0),
+    old: (a, b) => (key(a) || '9999').localeCompare(key(b) || '9999') || (a.createdAt || 0) - (b.createdAt || 0),
     rating: (a, b) => (byId[b.templeId].toat - byId[a.templeId].toat) || ((byId[b.templeId].rating || 0) - (byId[a.templeId].rating || 0)),
     rating_asc: (a, b) => (byId[a.templeId].toat - byId[b.templeId].toat) || ((byId[a.templeId].rating || 0) - (byId[b.templeId].rating || 0)),
     spent: (a, b) => (Number(b.price) || 0) - (Number(a.price) || 0),
