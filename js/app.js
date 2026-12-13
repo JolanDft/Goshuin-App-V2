@@ -2943,6 +2943,27 @@ document.addEventListener('input', e => {
   try { el.setSelectionRange(pos, pos); } catch {}
 }, true);
 
+// Android : le sélecteur de photos récent n'offre pas l'appareil photo, on propose les deux
+if (/Android/i.test(navigator.userAgent)) document.addEventListener('click', e => {
+  const inp = e.target.closest('input[type=file]') || e.target.closest('label')?.querySelector('input[type=file]');
+  if (!inp || !/^image/.test(inp.accept) || inp.dataset.direct) return;
+  e.preventDefault(); e.stopPropagation();
+  const ov = document.createElement('div');
+  ov.className = 'src-pick';
+  ov.innerHTML = `<div class="src-box"><button type="button" data-src="cam">${ICONS.camera} Appareil photo</button><button type="button" data-src="gal">${ICONS.down} Galerie</button></div>`;
+  document.body.appendChild(ov);
+  ov.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-src]');
+    ov.remove();
+    if (b?.dataset.src === 'cam') {
+      const c = document.createElement('input');
+      c.type = 'file'; c.accept = 'image/*'; c.setAttribute('capture', 'environment');
+      c.onchange = () => { const dt = new DataTransfer(); [...c.files].forEach(f => dt.items.add(f)); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true })); };
+      c.click();
+    } else if (b) { inp.dataset.direct = '1'; inp.click(); setTimeout(() => delete inp.dataset.direct, 500); }
+  });
+}, true);
+
 /* ---------- Démarrage ---------- */
 async function start() {
   bind();

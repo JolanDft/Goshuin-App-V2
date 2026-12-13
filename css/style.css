@@ -1061,3 +1061,8 @@ html.picking #app, html.picking .tabbar, html.picking .fab, html.picking-dial .t
 .lang-seg { display: flex; background: var(--bg-2); border-radius: 12px; padding: 3px; }
 .lang-seg button { border: 0; background: none; font-size: 1.25rem; line-height: 1; padding: 6px 9px; border-radius: 9px; opacity: .45; filter: saturate(.6); }
 .lang-seg button.on { background: var(--card); box-shadow: var(--shadow-s); opacity: 1; filter: none; }
+
+.src-pick { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; padding: 12px 12px calc(env(safe-area-inset-bottom) + 12px); }
+.src-box { width: 100%; background: var(--card); backdrop-filter: blur(14px); border-radius: 22px; padding: 8px; display: grid; gap: 6px; box-shadow: var(--shadow); }
+.src-box button { display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--bg-2); color: var(--ink); font: inherit; font-weight: 700; font-size: 1rem; }
+.src-box svg { width: 22px; height: 22px; color: var(--accent); }

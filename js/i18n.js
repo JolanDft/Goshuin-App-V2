@@ -5,6 +5,10 @@ export const LANG = ['en', 'sl'].includes(localStorage.getItem('lang')) ? localS
 export const LOC = { en: 'en-GB', sl: 'sl-SI' }[LANG] || 'fr-FR';
 
 const D = {
+  'Appareil photo': 'Camera', 'Galerie': 'Gallery',
+  'Temples': 'Temples', 'Sanctuaires': 'Shrines', 'Tous': 'All', 'Toutes': 'All', 'Synchroniser': 'Sync', 'Utiliser': 'Use', 'Ranger': 'File', 'Erreur': 'Error',
+  'Accepter': 'Accept', 'Refuser': 'Decline', 'Ajouter un achat': 'Add a purchase', 'C\'est toi !': 'That\'s you!', 'Déplacer': 'Move', 'Précédente': 'Previous', 'Suivante': 'Next',
+  'Retirer du carnet': 'Remove from notebook', 'Zoom': 'Zoom', 'Pivoter': 'Rotate', 'Édition limitée, saisonnier…': 'Limited edition, seasonal…',
   // navigation, titres
   'Explorer': 'Explore', 'Carnets': 'Notebooks', 'Profil': 'Profile', 'Paramètres': 'Settings', 'Carte': 'Map', 'Ajouter': 'Add',
   'Afficher la liste': 'Show list', 'Afficher la carte': 'Show map', 'Filtres': 'Filters', 'Fermer': 'Close', 'Rechercher': 'Search',
@@ -91,6 +95,10 @@ const SUBS = [['Prochain arrêt :', 'Next stop:'], ['Carnet ', 'Notebook ']];
 // pluriel slovène : 1, 2 (duel), 3-4, 5 et plus
 const SLN = (n, f) => { const m = n % 100; return `${n} ${m === 1 ? f[0] : m === 2 ? f[1] : m === 3 || m === 4 ? f[2] : f[3]}`; };
 const SL = {
+  'Appareil photo': 'Kamera', 'Galerie': 'Galerija',
+  'Temples': 'Templji', 'Sanctuaires': 'Svetišča', 'Tous': 'Vsi', 'Toutes': 'Vse', 'Synchroniser': 'Sinhroniziraj', 'Utiliser': 'Uporabi', 'Ranger': 'Shrani', 'Erreur': 'Napaka',
+  'Accepter': 'Sprejmi', 'Refuser': 'Zavrni', 'Ajouter un achat': 'Dodaj nakup', 'C\'est toi !': 'To si ti!', 'Déplacer': 'Premakni', 'Précédente': 'Prejšnja', 'Suivante': 'Naslednja',
+  'Retirer du carnet': 'Odstrani iz zvezka', 'Zoom': 'Povečava', 'Pivoter': 'Zavrti', 'Édition limitée, saisonnier…': 'Omejena izdaja, sezonsko…',
   'Explorer': 'Razišči', 'Carnets': 'Zvezki', 'Profil': 'Profil', 'Paramètres': 'Nastavitve', 'Carte': 'Zemljevid', 'Ajouter': 'Dodaj',
   'Afficher la liste': 'Prikaži seznam', 'Afficher la carte': 'Prikaži zemljevid', 'Filtres': 'Filtri', 'Fermer': 'Zapri', 'Rechercher': 'Išči',
   'Retour': 'Nazaj', 'Tout': 'Vse', 'Écrits': 'Pisani', 'Imprimés': 'Tiskani', 'Voir tout': 'Prikaži vse', 'Tout afficher': 'Prikaži vse', 'Voir': 'Poglej',
@@ -182,8 +190,9 @@ export function tr(s) {
 const ATTRS = ['placeholder', 'aria-label', 'title'];
 function walk(root) {
   if (root.nodeType === 3) { const v = tr(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; return; }
-  if (root.nodeType !== 1 || root.closest?.('script, style, svg, [data-notr]')) return;
+  if (root.nodeType !== 1 || root.closest?.('script, style, [data-notr]')) return;
   for (const a of ATTRS) if (root.hasAttribute(a)) { const v = root.getAttribute(a), w = tr(v); if (w !== v) root.setAttribute(a, w); }
+  if (root.closest('svg')) return;
   for (const c of root.childNodes) walk(c);
 }
 export function startI18n() {
