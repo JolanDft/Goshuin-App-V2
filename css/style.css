@@ -1059,5 +1059,5 @@ html.picking #app, html.picking .tabbar, html.picking .fab, html.picking-dial .t
 
 .set-lang { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-weight: 700; }
 .lang-seg { display: flex; background: var(--bg-2); border-radius: 12px; padding: 3px; }
-.lang-seg button { border: 0; background: none; font: inherit; font-weight: 700; font-size: .9rem; color: var(--ink-2); padding: 7px 12px; border-radius: 9px; }
-.lang-seg button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow-s); }
+.lang-seg button { border: 0; background: none; font-size: 1.25rem; line-height: 1; padding: 6px 9px; border-radius: 9px; opacity: .45; filter: saturate(.6); }
+.lang-seg button.on { background: var(--card); box-shadow: var(--shadow-s); opacity: 1; filter: none; }

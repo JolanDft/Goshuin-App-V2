@@ -1814,7 +1814,7 @@ async function settingsSheet() {
           ${Object.entries(THEMES).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
         </div>
         <button type="button" class="set-toggle" data-set="anim" role="switch" aria-checked="${animOn()}"><span>Animations</span><i class="sw${animOn() ? ' on' : ''}"></i></button>
-        <div class="set-lang"><span>Langue</span><div class="lang-seg">${[['fr', 'Français'], ['en', 'English']].map(([k, v]) => `<button type="button" data-set="lang" data-lang="${k}" class="${LANG === k ? 'on' : ''}">${v}</button>`).join('')}</div></div>
+        <div class="set-lang"><span>Langue</span><div class="lang-seg">${[['fr', '🇫🇷', 'Français'], ['en', '🇬🇧', 'English'], ['sl', '🇸🇮', 'Slovenščina']].map(([k, f, v]) => `<button type="button" data-set="lang" data-lang="${k}" class="${LANG === k ? 'on' : ''}" aria-label="${v}" data-notr>${f}</button>`).join('')}</div></div>
       </section>
       <section class="set-sec b-backup">
         <h3>Sauvegarde</h3>
@@ -2918,16 +2918,18 @@ function bind() {
   window.addEventListener('hashchange', () => sessionStorage.setItem('nav', '1'));
 }
 
+// on n'écrit que si le texte change : sinon č, š, ž (slovène) feraient tourner l'observateur en boucle
+const fixText = n => { if (MACR.test(n.data)) { const v = deMacron(n.data); if (v !== n.data) n.data = v; } };
 function stripMacrons(root) {
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let n = w.nextNode(); n; n = w.nextNode()) if (MACR.test(n.data)) n.data = deMacron(n.data);
+  for (let n = w.nextNode(); n; n = w.nextNode()) fixText(n);
   if (root.querySelectorAll) root.querySelectorAll('[title], [aria-label], [placeholder]').forEach(e => {
-    ['title', 'aria-label', 'placeholder'].forEach(a => { const v = e.getAttribute(a); if (v && MACR.test(v)) e.setAttribute(a, deMacron(v)); });
+    ['title', 'aria-label', 'placeholder'].forEach(a => { const v = e.getAttribute(a); if (v && MACR.test(v) && deMacron(v) !== v) e.setAttribute(a, deMacron(v)); });
   });
 }
 new MutationObserver(ms => ms.forEach(m => {
-  if (m.type === 'characterData') { if (MACR.test(m.target.data)) m.target.data = deMacron(m.target.data); }
-  else m.addedNodes.forEach(nd => nd.nodeType === 3 ? (MACR.test(nd.data) && (nd.data = deMacron(nd.data))) : nd.nodeType === 1 && stripMacrons(nd));
+  if (m.type === 'characterData') fixText(m.target);
+  else m.addedNodes.forEach(nd => nd.nodeType === 3 ? fixText(nd) : nd.nodeType === 1 && stripMacrons(nd));
 })).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 stripMacrons(document.body);
 // Saisie : une lettre à macron tapée ou collée devient la lettre simple

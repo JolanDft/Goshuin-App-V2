@@ -1,8 +1,8 @@
-/* Langue de l'app. L'app est écrite en français ; en anglais, chaque texte affiché
+/* Langue de l'app. L'app est écrite en français ; en anglais ou en slovène, chaque texte affiché
    est traduit au moment où il apparaît à l'écran (textes, placeholder, aria-label, title).
    shortcut: traduction par dictionnaire des textes affichés ; un texte nouveau non listé reste en français, l'ajouter ici. */
-export const LANG = localStorage.getItem('lang') === 'en' ? 'en' : 'fr';
-export const LOC = LANG === 'en' ? 'en-GB' : 'fr-FR';
+export const LANG = ['en', 'sl'].includes(localStorage.getItem('lang')) ? localStorage.getItem('lang') : 'fr';
+export const LOC = { en: 'en-GB', sl: 'sl-SI' }[LANG] || 'fr-FR';
 
 const D = {
   // navigation, titres
@@ -63,6 +63,7 @@ const R = [
   [/^(\d+) pages?$/, (_, n) => NUM(n, 'page', 'pages')],
   [/^(\d+) lieux?$/, (_, n) => NUM(n, 'place', 'places')],
   [/^(\d+) achats?$/, (_, n) => NUM(n, 'purchase', 'purchases')],
+  [/^(\d+) photos?$/, (_, n) => NUM(n, 'photo', 'photos')],
   [/^(\d+) carnets?$/, (_, n) => NUM(n, 'notebook', 'notebooks')],
   [/^(\d+) étoiles?$/, (_, n) => NUM(n, 'star', 'stars')],
   [/^(\d+) sur 4$/, (_, n) => `${n} of 4`],
@@ -85,16 +86,96 @@ const R = [
   [/^Erreur : (.+)$/, (_, w) => `Error: ${w}`],
 ];
 const SUBS = [['Prochain arrêt :', 'Next stop:'], ['Carnet ', 'Notebook ']];
+
+/* ---- slovène ---- */
+// pluriel slovène : 1, 2 (duel), 3-4, 5 et plus
+const SLN = (n, f) => { const m = n % 100; return `${n} ${m === 1 ? f[0] : m === 2 ? f[1] : m === 3 || m === 4 ? f[2] : f[3]}`; };
+const SL = {
+  'Explorer': 'Razišči', 'Carnets': 'Zvezki', 'Profil': 'Profil', 'Paramètres': 'Nastavitve', 'Carte': 'Zemljevid', 'Ajouter': 'Dodaj',
+  'Afficher la liste': 'Prikaži seznam', 'Afficher la carte': 'Prikaži zemljevid', 'Filtres': 'Filtri', 'Fermer': 'Zapri', 'Rechercher': 'Išči',
+  'Retour': 'Nazaj', 'Tout': 'Vse', 'Écrits': 'Pisani', 'Imprimés': 'Tiskani', 'Voir tout': 'Prikaži vse', 'Tout afficher': 'Prikaži vse', 'Voir': 'Poglej',
+  'Rechercher un lieu': 'Poišči kraj', 'Temple, ville, préfecture': 'Tempelj, mesto, prefektura', 'Temple ou sanctuaire': 'Tempelj ali svetišče',
+  'Date décroissante': 'Najnovejše najprej', 'Date croissante': 'Najstarejše najprej', 'Note décroissante': 'Najvišja ocena', 'Note croissante': 'Najnižja ocena',
+  'Prix décroissant': 'Najdražje', 'Prix croissant': 'Najcenejše', 'Nom (A → Z)': 'Ime (A → Ž)', 'Préfecture (nord → sud)': 'Prefektura (sever → jug)',
+  'Temple bouddhiste': 'Budistični tempelj', 'Sanctuaire shinto': 'Šintoistično svetišče', 'Autre lieu château…': 'Drug kraj, grad…',
+  'Temple': 'Tempelj', 'Sanctuaire': 'Svetišče', 'Autre lieu': 'Drug kraj', 'bouddhiste': 'budistični', 'shinto': 'šintoistično', 'château…': 'grad…', 'Autre': 'Drugo',
+  'Goshuin écrit': 'Pisani goshuin', 'Goshuin imprimé': 'Tiskani goshuin', 'Goshuincho (carnet)': 'Goshuincho (zvezek)', 'Écrit': 'Pisani', 'Imprimé': 'Tiskani', 'Carnet': 'Zvezek',
+  'Nouveau lieu': 'Nov kraj', 'Modifier': 'Uredi', 'Nom': 'Ime', 'Nom japonais': 'Japonsko ime', 'Note': 'Ocena', 'Lieu': 'Kraj', 'Ville': 'Mesto', 'Préfecture': 'Prefektura',
+  'Date': 'Datum', 'Prix': 'Cena', 'Type': 'Vrsta', 'Commentaire': 'Komentar', 'Année': 'Leto', 'Précision': 'Natančnost', 'Non placé': 'Ni na zemljevidu', 'Placé sur la carte': 'Na zemljevidu',
+  'Placer le lieu': 'Postavi na zemljevid', 'Supprimer ce lieu': 'Izbriši ta kraj', 'Supprimer': 'Izbriši', 'Enregistrer': 'Shrani', 'Annuler': 'Prekliči', 'Valider': 'Potrdi',
+  'Retirer': 'Odstrani', 'Changer': 'Spremeni', 'Recadrer': 'Obreži', 'Effacer': 'Počisti', 'Réessayer': 'Poskusi znova', 'Suivant': 'Naprej', 'Aperçu': 'Predogled', 'Photo entière': 'Cela fotografija',
+  '↻ Pivoter': '↻ Zavrti', '‹ Recadrer': '‹ Obreži', 'Photo…': 'Fotografija…', '＋ Photo': '＋ Fotografija', '＋ Encore un': '＋ Še enega', 'Choisir…': 'Izberi…', 'Date inconnue': 'Neznan datum',
+  'Couleur, motif du carnet…': 'Barva, vzorec zvezka…', 'Omamori, ema…': 'Omamori, ema…', 'Ranger dans': 'Shrani v', 'Ouvrir le carnet': 'Odpri zvezek', 'Organiser': 'Razvrsti',
+  'Déjà visités': 'Že obiskani', 'Au Japon': 'Na Japonskem', 'Créer sans recherche': 'Ustvari brez iskanja', 'Aucun résultat.': 'Ni rezultatov.', 'Recherche…': 'Iščem…',
+  'La recherche ne répond pas, réessaie.': 'Iskanje se ne odziva, poskusi znova.', 'Rien ne correspond.': 'Nič ne ustreza.', 'Hors connexion.': 'Brez povezave.', 'Recherche impossible hors connexion.': 'Brez povezave iskanje ni mogoče.',
+  'Choisis le temple que ce TOAT remplace': 'Izberi tempelj, ki ga ta TOAT nadomesti', 'À la place de': 'Namesto', 'Il manque le nom': 'Manjka ime',
+  'Ce lieu n\'existe plus.': 'Ta kraj ne obstaja več.', 'Ce carnet n\'existe plus.': 'Ta zvezek ne obstaja več.', 'Dos': 'Zadnja platnica',
+  'Aucun carnet.': 'Ni zvezkov.', 'Aucun carnet': 'Brez zvezka', 'Aucun goshuin.': 'Ni goshuinov.', 'Aucun goshuin pour l\'instant.': 'Še ni goshuinov.', 'Ta carte est vide.': 'Tvoj zemljevid je prazen.',
+  'La carte a besoin d\'internet pour se charger la première fois.': 'Zemljevid za prvo nalaganje potrebuje internet.', 'La carte n\'est pas disponible hors connexion.': 'Zemljevid brez povezave ni na voljo.',
+  'Enregistré': 'Shranjeno', 'Lieu supprimé': 'Kraj izbrisan', 'Achat supprimé': 'Nakup izbrisan', 'Supprimer cet achat ?': 'Izbrišem ta nakup?', 'Ordre enregistré': 'Vrstni red shranjen',
+  'Impossible de lire une photo': 'Fotografije ni mogoče prebrati', 'Recadrage impossible pour cette photo': 'Te fotografije ni mogoče obrezati', 'Retiré du carnet': 'Odstranjeno iz zvezka',
+  'Préfectures visitées': 'Obiskane prefekture', 'Temple of all time': 'Temple of all time', 'auteur inconnu': 'neznan avtor',
+  'dépensés': 'porabljeno', 'lieux': 'krajev', 'lieu': 'kraj', 'goshuins': 'goshuinov', 'carnets': 'zvezkov', 'goshuins écrits': 'pisanih goshuinov', 'goshuins imprimés': 'tiskanih goshuinov',
+  'préf. en commun': 'skupnih prefektur', 'lieux en commun': 'skupnih krajev', 'Retirer des amis': 'Odstrani iz prijateljev', 'Retirer cet ami ?': 'Odstranim tega prijatelja?',
+  'Amis': 'Prijatelji', 'Ajouter un ami': 'Dodaj prijatelja', 'Ami ajouté': 'Prijatelj dodan', 'Demande envoyée': 'Prošnja poslana', 'Lien copié': 'Povezava kopirana', 'Pseudo copié': 'Uporabniško ime kopirano',
+  '· en attente': '· na čakanju', 'à l\'instant': 'pravkar', 'Envoi impossible': 'Pošiljanje ni uspelo', 'Ajouter à ma collection': 'Dodaj v mojo zbirko',
+  'Connexion': 'Prijava', 'Se connecter': 'Prijava', 'Se déconnecter': 'Odjava', 'Se déconnecter ?': 'Se odjavim?', 'Ta collection reste sur ce téléphone.': 'Tvoja zbirka ostane na tem telefonu.',
+  'Continuer avec Google': 'Nadaljuj z Googlom', 'ou': 'ali', 'Recevoir un code': 'Pošlji kodo', 'Changer d\'e-mail': 'Spremeni e-pošto', 'E-mail': 'E-pošta', 'Code': 'Koda',
+  'Code incorrect ou expiré': 'Napačna ali potekla koda', 'Connexion Google impossible': 'Prijava z Googlom ni uspela', 'Trop d\'essais, réessaie dans un moment': 'Preveč poskusov, poskusi čez nekaj časa',
+  'Modifier mon profil': 'Uredi moj profil', 'Modifier le profil': 'Uredi profil', 'Bienvenue': 'Dobrodošli', 'Prénom affiché': 'Prikazano ime', 'Prénom': 'Ime', 'Pseudo': 'Uporabniško ime', 'pseudo': 'uporabniško ime',
+  'Thème du profil': 'Tema profila', 'Ce pseudo est déjà pris': 'To uporabniško ime je zasedeno', '3 à 20 caractères : lettres, chiffres, _ ou .': '3 do 20 znakov: črke, številke, _ ali .',
+  '3 car. min.': 'najmanj 3 znaki', '✓ libre': '✓ prosto', '✕ pris': '✕ zasedeno', 'Changer de compte': 'Zamenjaj račun', 'Compte': 'Račun',
+  'Prénom non enregistré : il manque la ligne SQL dans Supabase': 'Ime ni shranjeno: v Supabase manjka vrstica SQL', 'est toi !': 'si ti!',
+  'Synchronisé': 'Sinhronizirano', 'Synchronisation…': 'Sinhronizacija…', 'Hors ligne': 'Brez povezave', 'Erreur de synchronisation': 'Napaka pri sinhronizaciji', 'Collection sauvegardée en ligne ✓': 'Zbirka shranjena na spletu ✓',
+  'Style': 'Slog', 'Animations': 'Animacije', 'Langue': 'Jezik', 'Train': 'Vlak', 'Molette': 'Kolo', 'Sauvegarde': 'Varnostna kopija', 'Données': 'Podatki', 'Exporter': 'Izvozi', 'Importer': 'Uvozi',
+  'Tout effacer': 'Izbriši vse', 'Tout effacer ?': 'Izbrišem vse?', 'Tous les lieux, goshuins et photos seront supprimés de ce téléphone.': 'Vsi kraji, goshuini in fotografije bodo izbrisani s tega telefona.',
+  'Collection effacée': 'Zbirka izbrisana', 'Jamais sauvegardé': 'Še nikoli shranjeno', 'Sauvegardé aujourd\'hui': 'Shranjeno danes', 'Préparation de la sauvegarde…': 'Pripravljam varnostno kopijo…',
+  'Sauvegarde exportée': 'Varnostna kopija izvožena', 'Importer la sauvegarde': 'Uvozi varnostno kopijo', 'Import en cours…': 'Uvažam…', 'Import terminé': 'Uvoz končan', 'Erreur de sauvegarde': 'Napaka varnostne kopije',
+  'Remplacer toute ma collection': 'Zamenjaj celotno zbirko', 'Ce fichier n\'est pas une sauvegarde Goshuin': 'Ta datoteka ni varnostna kopija Goshuin', 'Ce fichier n\'est pas une sauvegarde valide': 'Ta datoteka ni veljavna varnostna kopija',
+  'Printemps': 'Pomlad', 'Été': 'Poletje', 'Automne': 'Jesen', 'Hiver': 'Zima', 'Cerisiers en fleurs': 'Cvetoče češnje', 'Plaine verdoyante': 'Zelena ravnica', 'Érables rouges': 'Rdeči javorji',
+  'Neige & tsubaki': 'Sneg in kamelije', 'Mer turquoise': 'Turkizno morje', 'Fuji au matin': 'Fuji ob zori', 'Encre & bambou': 'Črnilo in bambus', 'Pluie de juin': 'Junijski dež', 'Lucioles': 'Kresnice',
+  'Néons sous la pluie': 'Neoni v dežju', 'Lune & lapin': 'Luna in zajec', 'Voie lactée': 'Rimska cesta', 'Coucher de soleil': 'Sončni zahod', 'Bassin de carpes': 'Ribnik s krapi', 'Billes & néons': 'Kroglice in neoni',
+  'Fête & feux d\'artifice': 'Praznik in ognjemet', 'Descendre ici': 'Izstopi tukaj',
+};
+const SLR = [
+  [/^(\d+) pages?$/, (_, n) => SLN(+n, ['stran', 'strani', 'strani', 'strani'])],
+  [/^(\d+) lieux?$/, (_, n) => SLN(+n, ['kraj', 'kraja', 'kraji', 'krajev'])],
+  [/^(\d+) achats?$/, (_, n) => SLN(+n, ['nakup', 'nakupa', 'nakupi', 'nakupov'])],
+  [/^(\d+) photos?$/, (_, n) => SLN(+n, ['fotografija', 'fotografiji', 'fotografije', 'fotografij'])],
+  [/^(\d+) carnets?$/, (_, n) => SLN(+n, ['zvezek', 'zvezka', 'zvezki', 'zvezkov'])],
+  [/^(\d+) étoiles?$/, (_, n) => SLN(+n, ['zvezdica', 'zvezdici', 'zvezdice', 'zvezdic'])],
+  [/^(\d+) sur 4$/, (_, n) => `${n} od 4`],
+  [/^Voir (\d+) lieux?$/, (_, n) => `Prikaži ${SLN(+n, ['kraj', 'kraja', 'kraje', 'krajev'])}`],
+  [/^(\d+) sélectionnés?$/, (_, n) => `Izbrano: ${n}`],
+  [/^(\d+) goshuins? rangés?$/, (_, n) => `V zvezku: ${n}`],
+  [/^(\d+) (lieux?|achats?|goshuins?|carnets?) supprimés?$/, (_, n) => `Izbrisano: ${n}`],
+  [/^Supprimer (\d+) (.+) \?$/, (_, n, w) => `Izbrišem ${n} ${tr(w)}?`],
+  [/^Supprimer (.+) \?$/, (_, w) => `Izbrišem ${w}?`],
+  [/^Avec ses (\d+) achats? et leurs photos\.$/, (_, n) => `Skupaj z nakupi (${n}) in njihovimi fotografijami.`],
+  [/^(.+) veut être ton ami$/, (_, w) => `${w} želi biti tvoj prijatelj`],
+  [/^il y a (\d+) (min|h)$/, (_, n, u) => `pred ${n} ${u}`],
+  [/^il y a (\d+) j$/, (_, n) => `pred ${n} d`],
+  [/^Sauvegardé il y a (\d+) jours?$/, (_, n) => `Shranjeno pred ${n} d`],
+  [/^([\d.]+) Mo$/, (_, n) => `${n} MB`],
+  [/^Le fichier contient (\d+) temple\(s\), (\d+) achat\(s\) et (\d+) photo\(s\)(.*)$/, (_, a, b, c, rest) => `Datoteka vsebuje templjev: ${a}, nakupov: ${b}, fotografij: ${c}${rest}`],
+  [/^Import terminé\. Attention : (\d+) TOAT, le maximum est (\d+)\.$/, (_, a, b) => `Uvoz končan. Pozor: ${a} TOAT, največ je ${b}.`],
+  [/^@(.+) n'existe pas$/, (_, u) => `@${u} ne obstaja`],
+  [/^Déjà visité : (.+)$/, (_, w) => `Že obiskano: ${w}`],
+  [/^Erreur : (.+)$/, (_, w) => `Napaka: ${w}`],
+];
+const SLSUBS = [['Prochain arrêt :', 'Naslednja postaja:'], ['Carnet ', 'Zvezek ']];
+const PACK = { en: [D, R, SUBS], sl: [SL, SLR, SLSUBS] }[LANG];
 export function tr(s) {
-  if (LANG !== 'en' || !s) return s;
+  if (!PACK || !s) return s;
+  const [Dx, Rx, Sx] = PACK;
   const t = s.trim();
   if (!t) return s;
-  let out = D[t];
+  let out = Dx[t];
   if (out == null) {
     if (t.includes('·')) out = t.replace(/[^·]+/g, seg => tr(seg));
-    else for (const [re, f] of R) if (re.test(t)) { out = t.replace(re, f); break; }
+    else for (const [re, f] of Rx) if (re.test(t)) { out = t.replace(re, f); break; }
   }
-  if (out == null) { out = t; for (const [a, b] of SUBS) if (out.includes(a)) out = out.replace(a, b); }
+  if (out == null) { out = t; for (const [a, b] of Sx) if (out.includes(a)) out = out.replace(a, b); }
   return out === t ? s : s.replace(t, out);
 }
 
@@ -107,7 +188,7 @@ function walk(root) {
 }
 export function startI18n() {
   document.documentElement.lang = LANG;
-  if (LANG !== 'en') return;
+  if (!PACK) return;
   walk(document.body);
   new MutationObserver(ms => {
     for (const m of ms) {
