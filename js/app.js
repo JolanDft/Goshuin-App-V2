@@ -591,7 +591,7 @@ const isTempleHit = r => {
 
 async function searchPlace(q, { worship = false } = {}) {
   const url = `${NOMI}/search?format=jsonv2&addressdetails=1&namedetails=1&extratags=1&limit=${worship ? 40 : 8}&countrycodes=jp&accept-language=fr&q=${encodeURIComponent(q)}`;
-  const r = await fetch(url, { headers: { Accept: 'application/json' } });
+  const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error('search');
   let list = await r.json();
   if (worship) list = list.filter(isTempleHit).slice(0, 10);
@@ -603,15 +603,15 @@ const WD = 'https://www.wikidata.org/w/api.php';
 const WD_SHRINE = ['Q845945'], WD_TEMPLE = ['Q5393308', 'Q44539', 'Q160742'];
 async function searchWikidata(q) {
   const one = async extra => {
-    const r = await fetch(`${WD}?action=query&list=search&srlimit=25&format=json&origin=*&srsearch=${encodeURIComponent(`${q} haswbstatement:P17=Q17 ${extra}`)}`);
+    const r = await fetch(`${WD}?action=query&list=search&srlimit=25&format=json&origin=*&srsearch=${encodeURIComponent(`${q} haswbstatement:P17=Q17 ${extra}`)}`, { signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw new Error('wd');
     return ((await r.json()).query?.search || []).map(x => x.title);
   };
   const types = [...WD_SHRINE, ...WD_TEMPLE].map(x => `P31=${x}`).join('|');
   const [a, b] = await Promise.all([one(`haswbstatement:${types}`), one('').catch(() => [])]);
-  const ids = [...new Set([...a, ...b])].filter(x => /^Q\d+$/.test(x)).slice(0, 50);
+  const ids = [...new Set([...a, ...b])].filter(x => /^Q\d+$/.test(x)).slice(0, 25);
   if (!ids.length) return [];
-  const r = await fetch(`${WD}?action=wbgetentities&props=labels|descriptions|claims&languages=fr|en|ja&format=json&origin=*&ids=${ids.join('|')}`);
+  const r = await fetch(`${WD}?action=wbgetentities&props=labels|descriptions|claims&languages=fr|en|ja&format=json&origin=*&ids=${ids.join('|')}`, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error('wd');
   const ents = (await r.json()).entities || {};
   const out = [];
@@ -644,7 +644,7 @@ async function searchTemples(q) {
 
 async function reversePlace(lat, lng) {
   const url = `${NOMI}/reverse?format=jsonv2&addressdetails=1&namedetails=1&extratags=1&zoom=18&accept-language=fr&lat=${lat}&lon=${lng}`;
-  const r = await fetch(url, { headers: { Accept: 'application/json' } });
+  const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error('reverse');
   const j = await r.json();
   return j && !j.error ? parsePlace(j) : null;
@@ -2038,7 +2038,7 @@ async function renderBook() {
   el.innerHTML = `
     <div class="book-top">
       <button class="round-btn" data-action="books-back" aria-label="Retour">${ICONS.back}</button>
-      <div class="book-title"><b>${esc(bookName(b))}${bookValue(b) ? ` <small class="book-price">${money(bookValue(b))}</small>` : ''}</b><span class="muted small book-count"></span></div>
+      <div class="book-title"><b>${esc(bookName(b))}</b><span class="muted small book-count"></span></div>
       <button class="btn small" data-action="book-organize">Organiser</button>
     </div>
     <div class="book-stage"></div>`;
@@ -2051,7 +2051,7 @@ async function renderBook() {
     onChange: i => {
       const g = pages[i]?.g;
       const pg = pages[i], no = pg?.half === 'R' ? `${i - 1}-${i}` : pg?.half === 'L' ? `${i}-${i + 1}` : i;
-      count.textContent = g ? `${no} / ${total} · ${deMacron(bookTemple(g)?.name || '')}` : (i === 0 ? pagesTxt(total) : 'Dos');
+      count.textContent = g ? `${no} / ${total}` : (i === 0 ? pagesTxt(total) : 'Dos');
     },
     onTap: i => {
       const ids = [...new Set(pages.filter(p => p.photoId).map(p => p.photoId))];
@@ -2248,7 +2248,7 @@ function addFlow() {
           <span class="add-thumb seal">${kindMark(r.kind || 'tera')}</span>
           <span class="add-txt"><b>${esc(r.name || r.label)}</b><small>${esc([r.city, r.prefecture].filter(Boolean).join(', ') || r.address)}</small></span>
         </button>`).join('')}` : `<span class="flabel">Au Japon</span><p class="muted small pad-s">Aucun résultat.</p>`;
-    } catch { if (tok === token) osm.innerHTML = `<p class="muted small pad-s">Recherche impossible hors connexion.</p>`; }
+    } catch { if (tok === token) osm.innerHTML = `<p class="muted small pad-s">La recherche ne répond pas, réessaie.</p>`; }
   };
   input.addEventListener('input', () => { token++; mine.innerHTML = ''; osm.innerHTML = ''; });
   $('.add-search', sh).addEventListener('submit', e => { e.preventDefault(); input.blur(); paintMine(); searchOSM(); });

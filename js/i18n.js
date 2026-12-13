@@ -24,7 +24,7 @@ const D = {
   '↻ Pivoter': '↻ Rotate', '‹ Recadrer': '‹ Crop', 'Photo…': 'Photo…', '＋ Photo': '＋ Photo', '＋ Encore un': '＋ One more', 'Choisir…': 'Choose…', 'Date inconnue': 'Unknown date',
   'Couleur, motif du carnet…': 'Notebook colour, pattern…', 'Omamori, ema…': 'Omamori, ema…', 'Ranger dans': 'Put in', 'Ouvrir le carnet': 'Open notebook', 'Organiser': 'Arrange',
   'Déjà visités': 'Already visited', 'Au Japon': 'In Japan', 'Créer sans recherche': 'Create without searching', 'Aucun résultat.': 'No results.', 'Recherche…': 'Searching…',
-  'Rien ne correspond.': 'Nothing matches.', 'Hors connexion.': 'Offline.', 'Recherche impossible hors connexion.': 'Search unavailable offline.',
+  'La recherche ne répond pas, réessaie.': 'Search is not responding, try again.', 'Rien ne correspond.': 'Nothing matches.', 'Hors connexion.': 'Offline.', 'Recherche impossible hors connexion.': 'Search unavailable offline.',
   'Choisis le temple que ce TOAT remplace': 'Pick the temple this TOAT replaces', 'À la place de': 'Instead of', 'Il manque le nom': 'Name is missing',
   'Ce lieu n\'existe plus.': 'This place no longer exists.', 'Ce carnet n\'existe plus.': 'This notebook no longer exists.', 'Dos': 'Back cover',
   'Aucun carnet.': 'No notebooks.', 'Aucun carnet': 'No notebook', 'Aucun goshuin.': 'No goshuin.', 'Aucun goshuin pour l\'instant.': 'No goshuin yet.', 'Ta carte est vide.': 'Your map is empty.',
