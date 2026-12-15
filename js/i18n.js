@@ -5,6 +5,7 @@ export const LANG = ['en', 'sl'].includes(localStorage.getItem('lang')) ? localS
 export const LOC = { en: 'en-GB', sl: 'sl-SI' }[LANG] || 'fr-FR';
 
 const D = {
+  'Social': 'Social', 'Préfectures': 'Prefectures', 'Goshuins': 'Goshuins',
   'Appareil photo': 'Camera', 'Galerie': 'Gallery',
   'Temples': 'Temples', 'Sanctuaires': 'Shrines', 'Tous': 'All', 'Toutes': 'All', 'Synchroniser': 'Sync', 'Utiliser': 'Use', 'Ranger': 'File', 'Erreur': 'Error',
   'Accepter': 'Accept', 'Refuser': 'Decline', 'Ajouter un achat': 'Add a purchase', 'C\'est toi !': 'That\'s you!', 'Déplacer': 'Move', 'Précédente': 'Previous', 'Suivante': 'Next',
@@ -79,6 +80,7 @@ const R = [
   [/^Supprimer (.+) \?$/, (_, w) => `Delete ${w}?`],
   [/^Avec ses (\d+) achats? et leurs photos\.$/, (_, n) => `With its ${NUM(n, 'purchase', 'purchases')} and their photos.`],
   [/^(.+) veut être ton ami$/, (_, w) => `${w} wants to be your friend`],
+  [/^(.+) a accepté ta demande$/, (_, w) => `${w} accepted your request`],
   [/^il y a (\d+) (min|h)$/, (_, n, u) => `${n} ${u} ago`],
   [/^il y a (\d+) j$/, (_, n) => `${n} d ago`],
   [/^Sauvegardé il y a (\d+) jours?$/, (_, n) => `Backed up ${NUM(n, 'day', 'days')} ago`],
@@ -95,6 +97,7 @@ const SUBS = [['Prochain arrêt :', 'Next stop:'], ['Carnet ', 'Notebook ']];
 // pluriel slovène : 1, 2 (duel), 3-4, 5 et plus
 const SLN = (n, f) => { const m = n % 100; return `${n} ${m === 1 ? f[0] : m === 2 ? f[1] : m === 3 || m === 4 ? f[2] : f[3]}`; };
 const SL = {
+  'Social': 'Skupnost', 'Préfectures': 'Prefekture', 'Goshuins': 'Goshuini',
   'Appareil photo': 'Kamera', 'Galerie': 'Galerija',
   'Temples': 'Templji', 'Sanctuaires': 'Svetišča', 'Tous': 'Vsi', 'Toutes': 'Vse', 'Synchroniser': 'Sinhroniziraj', 'Utiliser': 'Uporabi', 'Ranger': 'Shrani', 'Erreur': 'Napaka',
   'Accepter': 'Sprejmi', 'Refuser': 'Zavrni', 'Ajouter un achat': 'Dodaj nakup', 'C\'est toi !': 'To si ti!', 'Déplacer': 'Premakni', 'Précédente': 'Prejšnja', 'Suivante': 'Naslednja',
@@ -161,6 +164,7 @@ const SLR = [
   [/^Supprimer (.+) \?$/, (_, w) => `Izbrišem ${w}?`],
   [/^Avec ses (\d+) achats? et leurs photos\.$/, (_, n) => `Skupaj z nakupi (${n}) in njihovimi fotografijami.`],
   [/^(.+) veut être ton ami$/, (_, w) => `${w} želi biti tvoj prijatelj`],
+  [/^(.+) a accepté ta demande$/, (_, w) => `${w} je sprejel(a) tvojo prošnjo`],
   [/^il y a (\d+) (min|h)$/, (_, n, u) => `pred ${n} ${u}`],
   [/^il y a (\d+) j$/, (_, n) => `pred ${n} d`],
   [/^Sauvegardé il y a (\d+) jours?$/, (_, n) => `Shranjeno pred ${n} d`],

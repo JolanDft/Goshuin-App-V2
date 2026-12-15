@@ -364,6 +364,13 @@ export async function friends() {
     return { id: other, profile: P[other] || { id: other }, status: f.status, incoming: f.addressee === me, requester: f.requester, addressee: f.addressee };
   });
 }
+// Classement général : tous les profils ayant un pseudo (lisibles par les connectés)
+export async function leaderboard() {
+  const c = await client();
+  const { data, error } = await c.from('profiles').select('id,username,display_name,avatar,stats').not('username', 'is', null).limit(1000);
+  if (error) throw error;
+  return data;
+}
 export async function acceptFriend(id) {
   const c = await client();
   const { error } = await c.from('friendships').update({ status: 'accepted' }).eq('requester', id).eq('addressee', state.user.id);

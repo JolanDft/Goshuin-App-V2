@@ -290,8 +290,10 @@ function photoDims(id) {
 const isWide = d => d && d.w > d.h * 1.15;
 // Valeur d'un carnet rempli : son prix + celui des goshuins rangés dedans
 const bookValue = b => (Number(b.price) || 0) + bookPages(b.id).reduce((n, g) => n + (Number(g.price) || 0), 0);
-// Une double page (photo en largeur) compte pour 2 pages
-const pageCount = dims => dims.reduce((n, d) => n + (isWide(d) ? 2 : 1), 0);
+// Une double page (photo en largeur) compte pour 2 pages ; une triple page (très large) est une page
+// qui se replie : elle compte pour 1. Simple ≈ 0,7 de large pour 1 de haut, double ≈ 1,4, triple ≈ 2,1.
+const isTriple = d => d && d.w > d.h * 1.8;
+const pageCount = dims => dims.reduce((n, d) => n + (isWide(d) && !isTriple(d) ? 2 : 1), 0);
 const pagesTxt = n => `${n} page${n > 1 ? 's' : ''}`;
 
 function hydratePhotos(root) {
@@ -1344,10 +1346,8 @@ async function renderBilan() {
       <div class="pref-tip" hidden></div>
     </section>
 
-    <section class="friends-slot"></section>
     <div class="spacer"></div>`;
   setupPrefMap($('.pref-map', el));
-  renderFriendsList();
 }
 
 /* ---------- 2.0 : compte, amis ---------- */
@@ -1404,7 +1404,7 @@ function refreshAccount() {
 }
 
 async function renderFriendsList() {
-  const slot = $('.view-bilan .friends-slot');
+  const slot = $('.view-social .friends-slot');
   if (!slot) return;
   if (!cloud.state.user) { slot.innerHTML = ''; return; }
   slot.innerHTML = `<div class="fr-head"><h2>Amis</h2><button type="button" class="icon-btn" data-action="add-friend" aria-label="Ajouter un ami">＋</button></div><div class="fr-list"><div class="fr-empty muted">…</div></div>`;
@@ -1420,8 +1420,44 @@ async function renderFriendsList() {
     ...ok.map(f => `<button type="button" class="fr-card" data-go="#/ami/${f.id}">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>${line(f.profile)}</span></div><span class="acc-go">›</span></button>`),
     ...outgoing.map(f => `<div class="fr-card is-wait">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>@${esc(f.profile.username || '?')} · en attente</span></div><button type="button" class="icon-btn" data-fr-remove="${f.id}" aria-label="Annuler">✕</button></div>`),
   ].join('') || `<button type="button" class="fr-card fr-add" data-action="add-friend"><span class="avatar">＋</span><b>Ajouter un ami</b></button>`;
-  const badge = $('.tab[data-tab=bilan]');
-  badge?.classList.toggle('has-req', incoming.length > 0);
+  $('.tab[data-tab=social]')?.classList.toggle('has-req', incoming.length > 0);
+  return list;
+}
+
+/* ---------- Social : amis et classements ---------- */
+const METRICS = { goshuins: ['Goshuins', s => s.goshuins || 0], books: ['Carnets', s => s.books || 0], prefs: ['Préfectures', s => (s.prefs || []).length] };
+let lbScope = localStorage.getItem('lbScope') || 'friends', lbMetric = localStorage.getItem('lbMetric') || 'goshuins', lbAll = null;
+async function renderSocial() {
+  const el = $('.view-social');
+  if (!cloud.state.user) {
+    el.innerHTML = `<h1 class="page-title"><span class="seal">友</span>Social</h1>
+      <button type="button" class="acc-card acc-login" data-action="login"><span class="avatar">?</span><b>Se connecter</b><span class="acc-go">›</span></button><div class="spacer"></div>`;
+    return;
+  }
+  el.innerHTML = `<h1 class="page-title"><span class="seal">友</span>Social</h1>
+    <section class="b-card lb">
+      <div class="lb-tabs">${[['friends', 'Amis'], ['all', 'Tous']].map(([k, v]) => `<button type="button" class="${lbScope === k ? 'on' : ''}" data-lb-scope="${k}">${v}</button>`).join('')}</div>
+      <div class="lb-metrics">${Object.entries(METRICS).map(([k, [v]]) => `<button type="button" class="fchip${lbMetric === k ? ' on' : ''}" data-lb-metric="${k}">${v}</button>`).join('')}</div>
+      <ol class="lb-list"><li class="muted">…</li></ol>
+    </section>
+    <section class="friends-slot"></section>
+    <div class="spacer"></div>`;
+  const list = await renderFriendsList();
+  const me = { id: cloud.state.user.id, ...(cloud.state.profile || {}), stats: computeStats() };
+  let rows;
+  if (lbScope === 'friends') rows = [me, ...(list || []).filter(f => f.status === 'accepted').map(f => f.profile)];
+  else {
+    try { lbAll = await cloud.leaderboard(); } catch { if (!lbAll) { $('.lb-list', el).innerHTML = `<li class="muted">Hors ligne</li>`; return; } }
+    rows = [me, ...lbAll.filter(p => p.id !== me.id)];
+  }
+  const val = METRICS[lbMetric][1];
+  rows.sort((a, b) => val(b.stats || {}) - val(a.stats || {}) || dispName(a).localeCompare(dispName(b)));
+  const myRank = rows.findIndex(r => r.id === me.id);
+  const row = (p, i) => `<li class="lb-row${p.id === me.id ? ' me' : ''}${i < 3 ? ' top' + (i + 1) : ''}" ${p.id !== me.id ? `data-go="#/ami/${p.id}"` : ''}>
+      <span class="lb-rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>${avatarHTML(p)}<b>${esc(dispName(p))}</b><span class="lb-val">${val(p.stats || {})}</span></li>`;
+  const top = rows.slice(0, 50).map(row);
+  if (myRank >= 50) top.push(`<li class="lb-gap">⋯</li>`, row(me, myRank));
+  $('.lb-list', el).innerHTML = top.join('') || `<li class="muted">—</li>`;
 }
 
 async function friendAction(e) {
@@ -1431,9 +1467,41 @@ async function friendAction(e) {
     if (a.dataset.frAccept) { await cloud.acceptFriend(a.dataset.frAccept); toast('Ami ajouté'); }
     else await cloud.removeFriend(a.dataset.frRemove);
   } catch (err) { toast(err.message || 'Erreur'); }
-  renderFriendsList();
+  $('.fr-notif')?.remove();
+  if (S.view === 'social') renderSocial(); else checkFriends();
   return true;
 }
+
+// Demandes d'ami : vérifiées toutes les 30 s et au retour dans l'app, sans relancer
+let frKnown = null;
+async function checkFriends() {
+  if (!cloud.state.user || document.hidden) return;
+  let list;
+  try { list = await cloud.friends(); } catch { return; }
+  $('.tab[data-tab=social]')?.classList.toggle('has-req', list.some(f => f.status === 'pending' && f.incoming));
+  const prev = frKnown;
+  frKnown = new Map(list.map(f => [f.id, f.status]));
+  if (prev) list.filter(f => !f.incoming && f.status === 'accepted' && prev.get(f.id) === 'pending').forEach(f => toast(`${dispName(f.profile)} a accepté ta demande`));
+  const seen = new Set(JSON.parse(localStorage.getItem('frSeen') || '[]'));
+  const fresh = list.filter(f => f.status === 'pending' && f.incoming && !seen.has(f.id));
+  if (!fresh.length) return;
+  fresh.forEach(f => seen.add(f.id));
+  localStorage.setItem('frSeen', JSON.stringify([...seen]));
+  const f = fresh[0];
+  $('.fr-notif')?.remove();
+  const n = document.createElement('div');
+  n.className = 'fr-notif';
+  n.innerHTML = `${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>@${esc(f.profile.username || '?')} veut être ton ami</span></div>
+    <button type="button" class="icon-btn fr-yes" data-fr-accept="${f.id}" aria-label="Accepter">✓</button><button type="button" class="icon-btn" data-notif-close aria-label="Fermer">✕</button>`;
+  n.addEventListener('click', e => { if (e.target.closest('[data-notif-close]')) n.remove(); });
+  document.body.appendChild(n);
+  requestAnimationFrame(() => n.classList.add('show'));
+  setTimeout(() => n.remove(), 15000);
+  if (S.view === 'social') renderSocial();
+}
+setInterval(checkFriends, 30000);
+document.addEventListener('visibilitychange', checkFriends);
+setTimeout(checkFriends, 3000);
 
 // Connexion : Google ou code reçu par e-mail
 async function sha256hex(s) {
@@ -1727,7 +1795,7 @@ async function addFriendSheet(prefill = '') {
       await cloud.addFriend(e.target.c.value);
       await closeSheet();
       toast('Demande envoyée');
-      renderFriendsList();
+      if (S.view === 'social') renderSocial();
     } catch (err) { toast(err.message || 'Erreur'); }
     btn.disabled = false;
   });
@@ -2028,13 +2096,16 @@ async function renderBook() {
   const dims = await Promise.all(gs.map(g => g.photoIds?.[0] ? photoDims(g.photoIds[0]) : null));
   if (S.view !== 'book' || S.detailId !== b.id) return;
   const pages = [{ photoId: b.photoIds?.[0], cls: 'is-cover' }];
+  let no = 0;   // numéro de page réel : triple page = 1, double page = 2
   gs.forEach((g, n) => {
     const ph = g.photoIds?.[0];
-    if (ph && isWide(dims[n])) pages.push({ photoId: ph, half: 'L', g }, { photoId: ph, half: 'R', g });
-    else pages.push({ photoId: ph, cls: ph ? '' : 'is-blank', g });
+    if (ph && isWide(dims[n])) {
+      const lab = isTriple(dims[n]) ? `${++no}` : `${no + 1}-${no += 2}`;
+      pages.push({ photoId: ph, half: 'L', g, lab }, { photoId: ph, half: 'R', g, lab });
+    } else pages.push({ photoId: ph, cls: ph ? '' : 'is-blank', g, lab: `${++no}` });
   });
   pages.push({ photoId: b.photoIds?.[1], cls: 'is-cover is-back' });
-  const total = pages.length - 2;
+  const total = no;
   el.innerHTML = `
     <div class="book-top">
       <button class="round-btn" data-action="books-back" aria-label="Retour">${ICONS.back}</button>
@@ -2050,7 +2121,7 @@ async function renderBook() {
     photoURL: id => thumbURL(id, 900),
     onChange: i => {
       const g = pages[i]?.g;
-      const pg = pages[i], no = pg?.half === 'R' ? `${i - 1}-${i}` : pg?.half === 'L' ? `${i}-${i + 1}` : i;
+      const no = pages[i]?.lab;
       count.textContent = g ? `${no} / ${total}` : (i === 0 ? pagesTxt(total) : 'Dos');
     },
     onTap: i => {
@@ -2687,7 +2758,7 @@ async function importData(file) {
 function updateBackupDot() {}
 
 /* ---------- Navigation ---------- */
-const VIEWS = ['explore', 't', 'books', 'book', 'bilan', 'ami', 'add'];
+const VIEWS = ['explore', 't', 'books', 'book', 'social', 'bilan', 'ami', 'add'];
 function route() {
   const [view, id, sub] = (location.hash.replace(/^#\/?/, '') || 'explore').split('/');
   S.bookFocus = view === 'book' ? sub || null : null;
@@ -2697,7 +2768,7 @@ function route() {
   const mine = localStorage.getItem('theme');
   if (S.view !== 'ami' && THEMES[mine] && theme !== mine) applyTheme(mine, false);
   $$('.view').forEach(v => { v.hidden = v.dataset.view !== S.view; });
-  const tab = { t: 'explore', book: 'books', ami: 'bilan', add: 'bilan' }[S.view] || S.view;
+  const tab = { t: 'explore', book: 'books', ami: 'social', add: 'social' }[S.view] || S.view;
   $$('.tab[data-tab]').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   placeTabInd();
   document.body.dataset.view = S.view;
@@ -2711,10 +2782,11 @@ function render() {
   if (S.view === 'explore') renderExplore();
   else if (S.view === 't') renderDetail();
   else if (S.view === 'bilan') renderBilan();
+  else if (S.view === 'social') renderSocial();
   else if (S.view === 'books') renderBooks();
   else if (S.view === 'book') renderBook();
   else if (S.view === 'ami') renderFriend(S.detailId);
-  else if (S.view === 'add') { const code = S.detailId; location.replace('#/bilan'); if (code) addFriendFlow(code); }
+  else if (S.view === 'add') { const code = S.detailId; location.replace('#/social'); if (code) addFriendFlow(code); }
 }
 
 function setMode(m) {
@@ -2788,7 +2860,7 @@ function blockEdgeBack() {
     if (x < 16) e.preventDefault();
   }, { passive: false });
 }
-const TAB_ROOTS = ['explore', 'books', 'bilan'];
+const TAB_ROOTS = ['explore', 'books', 'social', 'bilan'];
 
 function bind() {
   blockPageZoom();
@@ -2843,6 +2915,13 @@ function bind() {
     renderExplore();
   };
 
+  // Classements : portée et critère
+  $('.view-social').addEventListener('click', e => {
+    const sc = e.target.closest('[data-lb-scope]'), me = e.target.closest('[data-lb-metric]');
+    if (sc) { lbScope = sc.dataset.lbScope; localStorage.setItem('lbScope', lbScope); renderSocial(); }
+    else if (me) { lbMetric = me.dataset.lbMetric; localStorage.setItem('lbMetric', lbMetric); renderSocial(); }
+  });
+
   // Amis : accepter, refuser, retirer
   document.addEventListener('click', async e => {
     if (e.target.closest('.sheet')) return;
@@ -2850,7 +2929,7 @@ function bind() {
     if (u) {
       const ok = await ask('Retirer cet ami ?', '', [{ label: 'Retirer', value: true, cls: 'danger' }]);
       if (!ok) return;
-      try { await cloud.removeFriend(u.dataset.frUnfriend); location.hash = '#/bilan'; } catch (err) { toast(err.message || 'Erreur'); }
+      try { await cloud.removeFriend(u.dataset.frUnfriend); location.hash = '#/social'; } catch (err) { toast(err.message || 'Erreur'); }
       return;
     }
     friendAction(e);
@@ -2868,7 +2947,7 @@ function bind() {
     else if (a === 'account') profileSheet();
     else if (a === 'share-code') shareCode();
     else if (a === 'add-friend') addFriendSheet();
-    else if (a === 'friend-back') { if (history.length > 1 && sessionStorage.getItem('nav')) history.back(); else location.hash = '#/bilan'; }
+    else if (a === 'friend-back') { if (history.length > 1 && sessionStorage.getItem('nav')) history.back(); else location.hash = '#/social'; }
     else if (a === 'sync-now') { await cloud.sync(); const st = cloud.state; toast(st.status === 'error' ? `Erreur : ${st.error}` : SYNC_LABEL[st.status] || ''); }
     else if (a === 'reset') resetFilters();
     else if (a === 'back') { if (sessionStorage.getItem('nav')) history.back(); else location.hash = '#/explore'; }
