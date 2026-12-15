@@ -295,8 +295,8 @@ const isWide = d => d && d.w > d.h * 1.15;
 const bookValue = b => (Number(b.price) || 0) + bookPages(b.id).reduce((n, g) => n + (Number(g.price) || 0), 0);
 // Une double page (photo en largeur) compte pour 2 pages ; une triple page (très large) est une page
 // qui se replie : elle compte pour 1. Simple ≈ 0,7 de large pour 1 de haut, double ≈ 1,4, triple ≈ 2,1.
-const isTriple = d => d && d.w > d.h * 1.8;
-const pageCount = dims => dims.reduce((n, d) => n + (isWide(d) && !isTriple(d) ? 2 : 1), 0);
+const isTriple = (d, g) => !!g?.fold3 || (d && d.w > d.h * 1.8);
+const pageCount = (dims, gs = []) => dims.reduce((n, d, i) => n + (isWide(d) && !isTriple(d, gs[i]) ? 2 : 1), 0);
 const pagesTxt = n => `${n} page${n > 1 ? 's' : ''}`;
 
 function hydratePhotos(root) {
@@ -2099,7 +2099,7 @@ function renderBooks() {
     <div class="spacer"></div>`;
   $$('[data-pc]', el).forEach(async s => {
     const gs = bookPages(s.dataset.pc);
-    const n = pageCount(await Promise.all(gs.map(g => g.photoIds?.[0] ? photoDims(g.photoIds[0]) : null)));
+    const n = pageCount(await Promise.all(gs.map(g => g.photoIds?.[0] ? photoDims(g.photoIds[0]) : null)), gs);
     s.textContent = pagesTxt(n);
   });
   $$('[data-bg]', el).forEach(d => thumbURL(d.dataset.bg, 500).then(u => { if (u) d.style.backgroundImage = `url("${u}")`; }));
@@ -2173,7 +2173,7 @@ async function renderBook() {
   gs.forEach((g, n) => {
     const ph = g.photoIds?.[0];
     if (ph && isWide(dims[n])) {
-      const lab = isTriple(dims[n]) ? `${++no}` : `${no + 1}-${no += 2}`;
+      const lab = isTriple(dims[n], g) ? `${++no}` : `${no + 1}-${no += 2}`;
       pages.push({ photoId: ph, half: 'L', g, lab }, { photoId: ph, half: 'R', g, lab });
     } else pages.push({ photoId: ph, cls: ph ? '' : 'is-blank', g, lab: `${++no}` });
   });
@@ -2182,7 +2182,7 @@ async function renderBook() {
   el.innerHTML = `
     <div class="book-top">
       <button class="round-btn" data-action="books-back" aria-label="Retour">${ICONS.back}</button>
-      <div class="book-title"><b>${esc(bookName(b))}</b><span class="muted small book-count"></span></div>
+      <div class="book-title"><b>${esc(bookTemple(b)?.name || bookName(b))}</b><span class="muted small book-count"></span></div>
       <button class="btn small" data-action="book-organize">Organiser</button>
     </div>
     <div class="book-stage"></div>`;
@@ -2659,6 +2659,7 @@ function purchaseForm(templeId, existing, presetDate) {
         <button type="button" class="none" data-book="" aria-label="Aucun carnet">✕</button>
         ${booksList().filter(b => b.id !== p.id).map(b => `<button type="button" data-book="${b.id}" ${b.photoIds?.[0] ? `data-bg="${b.photoIds[0]}"` : ''} aria-label="${esc(bookName(b))}"></button>`).join('')}
       </div></div>
+ <button type="button" class="set-toggle fold-field" data-fold role="switch"><span>Triple page</span><i class="sw"></i></button>
       <label class="field"><span>Précision</span><input name="note" placeholder="Édition limitée, saisonnier…" autocomplete="off"></label>
       <div class="grid2">
         <label class="field"><span>Date</span><input type="date" name="date"></label>
@@ -2683,7 +2684,11 @@ function purchaseForm(templeId, existing, presetDate) {
     $$('[data-item]', sh).forEach(b => b.classList.toggle('on', b.dataset.item === p.item));
     F('note').placeholder = notePh[p.item] || '';
     $('.book-field', sh).hidden = !BOOKABLE.includes(p.item) || !booksList().filter(b => b.id !== p.id).length;
+    $('.fold-field', sh).hidden = !BOOKABLE.includes(p.item);
+    $('.fold-field', sh).setAttribute('aria-checked', !!p.fold3);
+    $('.fold-field .sw', sh).classList.toggle('on', !!p.fold3);
   };
+  $('.fold-field', sh).addEventListener('click', () => { p.fold3 = !p.fold3; paintItem(); });
   const paintPhotos = () => {
     const g = $('.photo-grid', sh);
     g.innerHTML = photos.map((ph, n) => `<div class="thumb">${ph.url ? `<img src="${ph.url}" alt="">` : `<img data-photo="${ph.id}" alt="">`}<button type="button" class="rm" data-rm="${n}" aria-label="Retirer">✕</button><button type="button" class="rot" data-rot="${n}" aria-label="Pivoter">↻</button><button type="button" class="crop" data-crop="${n}" aria-label="Recadrer">⛶</button></div>`).join('') +
@@ -2759,6 +2764,7 @@ function purchaseForm(templeId, existing, presetDate) {
         p.bookPage = nb ? Math.max(0, ...S.purchases.filter(x => x.bookId === nb && x.id !== p.id).map(x => x.bookPage || 0)) + 1 : undefined;
       }
     } else { delete p.bookId; delete p.bookPage; }
+    if (!p.fold3 || !BOOKABLE.includes(p.item)) delete p.fold3;
     for (const ph of photos) if (!ph.existing) await db.put('photos', { id: ph.id, blob: ph.blob, createdAt: Date.now() });
     for (const id of removed) { await db.del('photos', id); urlCache.delete(id); }
     p.photoIds = photos.map(ph => ph.id);
