@@ -43,3 +43,32 @@ export const KINDS = {
 
 export const TOAT_MAX = 5;
 
+
+/* Nom d'un lieu en romaji simple, le même pour tout le monde : « Kofuku-ji », « Fushimi Inari-taisha ».
+   On retire « Temple / Shrine / Sanctuaire / Château… », les accents et macrons ; le suffixe japonais
+   (-ji, -jinja, -taisha…) est déduit du nom japonais quand il manque. Un nom descriptif en français
+   (« Temple du Pavillon d'or ») est laissé tel quel : on ne peut pas le deviner. */
+const SUFFIX = [['天満宮', ' Tenmangu'], ['八幡宮', ' Hachimangu'], ['神社', '-jinja'], ['神宮', '-jingu'], ['大社', '-taisha'], ['寺', '-ji'], ['院', '-in'], ['城', '-jo'], ['宮', '-gu']];
+const HAS_SUFFIX = /[- ](ji|dera|tera|in|an|do|jinja|jingu|taisha|gu|jo|sha|tenmangu|hachimangu|inari)$/i;
+const FR_WORDS = /\b(du|de|des|la|le|les|d'|l'|aux?)\b|\b[dl]'/i;
+export function cleanName(name, nameJp = '') {
+  let s = String(name ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
+  if (!s) return s;
+  let m, base = s, tail = '';
+  const par = s.match(/^(.*?)(\s*\(.*\))$/);       // on garde la précision entre parenthèses
+  if (par) { base = par[1]; tail = par[2]; }
+  // « Temple Kinkaku-ji », « Sanctuaire Yasaka », « Château de Himeji »
+  if ((m = base.match(/^(?:temple|sanctuaire|chateau|château)\s+(?:de\s+|d')?(.+)$/i)) && !FR_WORDS.test(m[1])) base = m[1];
+  // « Kofuku-ji Temple », « Hokoku Shrine », « Meiji Grand Shrine », « Himeji Castle »
+  else if ((m = base.match(/^(.+?)\s+(?:grand\s+)?(?:temple|shrine|castle)$/i))) base = m[1];
+  else return deAccent(s);
+  // « Jochi Ji » → « Jochi-ji »
+  base = base.replace(/\s(Ji|Dera|Jinja|Jingu|Taisha)$/, (_, x) => '-' + x.toLowerCase());
+  if (!HAS_SUFFIX.test(base)) {
+    const jp = String(nameJp || '');
+    const hit = SUFFIX.find(([k]) => jp.endsWith(k));
+    if (hit) base += hit[1];
+  }
+  return base + tail;
+}
+const deAccent = s => s.replace(/\s(Ji|Dera|Jinja|Jingu|Taisha)$/, (_, x) => '-' + x.toLowerCase());

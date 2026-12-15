@@ -1,5 +1,5 @@
 import * as db from './db.js';
-import { PREFECTURES, matchPrefecture, ITEMS, KINDS, TOAT_MAX } from './data.js';
+import { PREFECTURES, matchPrefecture, ITEMS, KINDS, TOAT_MAX, cleanName } from './data.js';
 import { JAPAN_VIEWBOX, INSET, PREF_PATHS, PREF_BOUNDS } from './japan-map.js';
 import { editPhoto } from './editor.js';
 import { mountAccordion } from './book3d.js';
@@ -177,6 +177,9 @@ async function load() {
   for (const t of S.temples) {
     let ch = false;
     for (const k of ['name', 'city', 'address', 'prefecture', 'comment']) if (typeof t[k] === 'string' && MACR.test(t[k])) { const v = deMacron(t[k]); if (v !== t[k]) { t[k] = v; ch = true; } }
+    // nom en romaji simple (« Kofuku-ji » et non « Kofuku-ji Temple ») ; l'ancien est gardé dans nameBefore
+    const n = cleanName(t.name, t.nameJp);
+    if (n && n !== t.name) { t.nameBefore ??= t.name; t.name = n; ch = true; }
     if (ch) await db.put('temples', t);
   }
   if (await autoAssignBooks()) S.purchases = await db.getAll('purchases');
@@ -572,7 +575,7 @@ function parsePlace(r) {
   const nameJp = nd['name:ja'] || (cjk(nd.name) ? nd.name : '') || (cjk(r.name) ? r.name : '');
   return {
     lat: +r.lat, lng: +r.lon,
-    name, nameJp, prefecture,
+    name: cleanName(name, nameJp), nameJp, prefecture,
     city: a.city || a.town || a.village || a.municipality || a.county || '',
     kind: guessKind(r),
     label: r.name || r.display_name.split(',')[0],
@@ -623,7 +626,7 @@ async function searchWikidata(q) {
     if (!co) continue;
     const p31 = (c.P31 || []).map(x => x.mainsnak?.datavalue?.value?.id);
     const L = k => e.labels?.[k]?.value || '', D = e.descriptions?.fr?.value || e.descriptions?.en?.value || '';
-    const name = deMacron(L('fr') || L('en')), nameJp = L('ja');
+    const nameJp = L('ja'), name = cleanName(L('fr') || L('en'), nameJp);
     let kind = p31.some(x => WD_SHRINE.includes(x)) ? 'jinja' : p31.some(x => WD_TEMPLE.includes(x)) ? 'tera' : guessKind({ name: [name, nameJp, D].join(' ') });
     if (!kind) continue;
     const img = c.P18?.[0]?.mainsnak?.datavalue?.value;
@@ -1878,6 +1881,7 @@ async function renderFriend(id) {
     const p = soc.friends?.find(f => f.id === id)?.profile || soc.all?.find(x => x.id === id);
     return p && { profile: p, temples: null, purchases: null };
   })();
+  window.scrollTo(0, 0);
   if (known) paintFriend(el, id, known);
   else el.innerHTML = `${back}<div class="fr-loading muted">…</div>`;
   let d;
@@ -2795,6 +2799,8 @@ async function exportData() {
   }
   localStorage.setItem('lastExport', Date.now());
   toast('Sauvegarde exportée');
+  const line = $('.b-backup p');
+  if (line?.firstChild) { line.className = 'muted'; line.firstChild.textContent = 'Sauvegardé aujourd\'hui'; }
   updateBackupDot();
   if (S.view === 'bilan') renderBilan();
 }
@@ -2828,10 +2834,16 @@ function updateBackupDot() {}
 
 /* ---------- Navigation ---------- */
 const VIEWS = ['explore', 't', 'books', 'book', 'social', 'bilan', 'ami', 'add'];
+let popped = false, prevView = null;
+addEventListener('popstate', () => { popped = true; });
 function route() {
   const [view, id, sub] = (location.hash.replace(/^#\/?/, '') || 'explore').split('/');
+  // depuis un onglet, un « retour » ne ramène jamais sur une page intérieure (profil d'un ami…)
+  const wasPop = popped; popped = false;
+  if (wasPop && TAB_ROOTS.includes(prevView) && !TAB_ROOTS.includes(view) && VIEWS.includes(view)) { location.replace(`#/${prevView}`); return; }
   S.bookFocus = view === 'book' ? sub || null : null;
   S.view = VIEWS.includes(view) ? view : 'explore';
+  prevView = S.view;
   if (S.view !== 'book' && bookView) { bookView.destroy(); bookView = null; }
   S.detailId = id || null;
   const mine = localStorage.getItem('theme');
@@ -2926,7 +2938,7 @@ function blockEdgeBack() {
   document.addEventListener('touchstart', e => {
     if (!TAB_ROOTS.includes(S.view) || $('.viewer, .editor')) return;
     const x = e.touches[0].clientX;
-    if (x < 16) e.preventDefault();
+    if (x < 30 || x > innerWidth - 30) e.preventDefault();
   }, { passive: false });
 }
 const TAB_ROOTS = ['explore', 'books', 'social', 'bilan'];
