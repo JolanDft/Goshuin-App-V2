@@ -46,7 +46,7 @@ const THEMES = {
 };
 const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', pachinko: '#1a0e36', matsuri: '#1a0b2e' };
 const FX_THEMES = Object.keys(THEMES);
-const APP_VERSION = '2.3';
+const APP_VERSION = '2.4';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -1403,53 +1403,31 @@ function refreshAccount() {
   if (slot && S.view === 'bilan') slot.innerHTML = accountCard();
 }
 
-async function renderFriendsList() {
-  const slot = $('.view-social .friends-slot');
-  if (!slot) return;
-  if (!cloud.state.user) { slot.innerHTML = ''; return; }
-  slot.innerHTML = `<div class="fr-head"><h2>Amis</h2><button type="button" class="icon-btn" data-action="add-friend" aria-label="Ajouter un ami">＋</button></div><div class="fr-list"><div class="fr-empty muted">…</div></div>`;
-  let list;
-  try { list = await cloud.friends(); } catch (e) { $('.fr-list', slot).innerHTML = `<div class="fr-empty muted">Hors ligne</div>`; return; }
+/* ---------- Social : amis et classements ---------- */
+// Affiché tout de suite avec les dernières données connues, puis mis à jour en arrière-plan
+const METRICS = { goshuins: ['Goshuins', s => s.goshuins || 0], books: ['Carnets', s => s.books || 0], prefs: ['Préfectures', s => (s.prefs || []).length] };
+let lbScope = localStorage.getItem('lbScope') || 'friends', lbMetric = localStorage.getItem('lbMetric') || 'goshuins';
+const soc = (() => { try { return JSON.parse(localStorage.getItem('socialCache')) || {}; } catch { return {}; } })();
+const saveSoc = () => { try { localStorage.setItem('socialCache', JSON.stringify(soc)); } catch {} };
+
+function friendsHTML(list) {
+  if (!list) return `<div class="fr-empty muted">…</div>`;
   const incoming = list.filter(f => f.status === 'pending' && f.incoming);
   const outgoing = list.filter(f => f.status === 'pending' && !f.incoming);
   const ok = list.filter(f => f.status === 'accepted').sort((a, b) => (b.profile.stats?.goshuins || 0) - (a.profile.stats?.goshuins || 0));
   const line = p => { const s = p.stats || {}; return `${s.places || 0} lieux · ${s.goshuins || 0} goshuins · ${(s.prefs || []).length}/47`; };
-  $('.fr-list', slot).innerHTML = [
+  return [
     ...incoming.map(f => `<div class="fr-card is-req">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>@${esc(f.profile.username || '?')} veut être ton ami</span></div>
       <button type="button" class="icon-btn fr-yes" data-fr-accept="${f.id}" aria-label="Accepter">✓</button><button type="button" class="icon-btn" data-fr-remove="${f.id}" aria-label="Refuser">✕</button></div>`),
     ...ok.map(f => `<button type="button" class="fr-card" data-go="#/ami/${f.id}">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>${line(f.profile)}</span></div><span class="acc-go">›</span></button>`),
     ...outgoing.map(f => `<div class="fr-card is-wait">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>@${esc(f.profile.username || '?')} · en attente</span></div><button type="button" class="icon-btn" data-fr-remove="${f.id}" aria-label="Annuler">✕</button></div>`),
   ].join('') || `<button type="button" class="fr-card fr-add" data-action="add-friend"><span class="avatar">＋</span><b>Ajouter un ami</b></button>`;
-  $('.tab[data-tab=social]')?.classList.toggle('has-req', incoming.length > 0);
-  return list;
 }
-
-/* ---------- Social : amis et classements ---------- */
-const METRICS = { goshuins: ['Goshuins', s => s.goshuins || 0], books: ['Carnets', s => s.books || 0], prefs: ['Préfectures', s => (s.prefs || []).length] };
-let lbScope = localStorage.getItem('lbScope') || 'friends', lbMetric = localStorage.getItem('lbMetric') || 'goshuins', lbAll = null;
-async function renderSocial() {
-  const el = $('.view-social');
-  if (!cloud.state.user) {
-    el.innerHTML = `<h1 class="page-title"><span class="seal">友</span>Social</h1>
-      <button type="button" class="acc-card acc-login" data-action="login"><span class="avatar">?</span><b>Se connecter</b><span class="acc-go">›</span></button><div class="spacer"></div>`;
-    return;
-  }
-  el.innerHTML = `<h1 class="page-title"><span class="seal">友</span>Social</h1>
-    <section class="b-card lb">
-      <div class="lb-tabs">${[['friends', 'Amis'], ['all', 'Tous']].map(([k, v]) => `<button type="button" class="${lbScope === k ? 'on' : ''}" data-lb-scope="${k}">${v}</button>`).join('')}</div>
-      <div class="lb-metrics">${Object.entries(METRICS).map(([k, [v]]) => `<button type="button" class="fchip${lbMetric === k ? ' on' : ''}" data-lb-metric="${k}">${v}</button>`).join('')}</div>
-      <ol class="lb-list"><li class="muted">…</li></ol>
-    </section>
-    <section class="friends-slot"></section>
-    <div class="spacer"></div>`;
-  const list = await renderFriendsList();
+function boardHTML() {
   const me = { id: cloud.state.user.id, ...(cloud.state.profile || {}), stats: computeStats() };
-  let rows;
-  if (lbScope === 'friends') rows = [me, ...(list || []).filter(f => f.status === 'accepted').map(f => f.profile)];
-  else {
-    try { lbAll = await cloud.leaderboard(); } catch { if (!lbAll) { $('.lb-list', el).innerHTML = `<li class="muted">Hors ligne</li>`; return; } }
-    rows = [me, ...lbAll.filter(p => p.id !== me.id)];
-  }
+  const src = lbScope === 'friends' ? soc.friends?.filter(f => f.status === 'accepted').map(f => f.profile) : soc.all;
+  if (!src) return `<li class="muted">…</li>`;
+  const rows = [me, ...src.filter(p => p.id !== me.id)];
   const val = METRICS[lbMetric][1];
   rows.sort((a, b) => val(b.stats || {}) - val(a.stats || {}) || dispName(a).localeCompare(dispName(b)));
   const myRank = rows.findIndex(r => r.id === me.id);
@@ -1457,7 +1435,41 @@ async function renderSocial() {
       <span class="lb-rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>${avatarHTML(p)}<b>${esc(dispName(p))}</b><span class="lb-val">${val(p.stats || {})}</span></li>`;
   const top = rows.slice(0, 50).map(row);
   if (myRank >= 50) top.push(`<li class="lb-gap">⋯</li>`, row(me, myRank));
-  $('.lb-list', el).innerHTML = top.join('') || `<li class="muted">—</li>`;
+  return top.join('');
+}
+// Redessine seulement ce qui a changé (pas de clignotement)
+function paintSocial() {
+  const el = $('.view-social');
+  if (S.view !== 'social' || !el) return;
+  if (!cloud.state.user) {
+    el.innerHTML = `<h1 class="page-title"><span class="seal">友</span>Social</h1>
+      <button type="button" class="acc-card acc-login" data-action="login"><span class="avatar">?</span><b>Se connecter</b><span class="acc-go">›</span></button><div class="spacer"></div>`;
+    return;
+  }
+  if (!$('.lb', el)) el.innerHTML = `<h1 class="page-title"><span class="seal">友</span>Social</h1>
+    <div class="push-slot"></div>
+    <section class="b-card lb">
+      <div class="lb-tabs">${[['friends', 'Amis'], ['all', 'Tous']].map(([k, v]) => `<button type="button" data-lb-scope="${k}">${v}</button>`).join('')}</div>
+      <div class="lb-metrics">${Object.entries(METRICS).map(([k, [v]]) => `<button type="button" class="fchip" data-lb-metric="${k}">${v}</button>`).join('')}</div>
+      <ol class="lb-list"></ol>
+    </section>
+    <section class="friends-slot"><div class="fr-head"><h2>Amis</h2><button type="button" class="icon-btn" data-action="add-friend" aria-label="Ajouter un ami">＋</button></div><div class="fr-list"></div></section>
+    <div class="spacer"></div>`;
+  $$('[data-lb-scope]', el).forEach(b => b.classList.toggle('on', b.dataset.lbScope === lbScope));
+  $$('[data-lb-metric]', el).forEach(b => b.classList.toggle('on', b.dataset.lbMetric === lbMetric));
+  const set = (sel, html) => { const n = $(sel, el); if (n && n.dataset.h !== html) { n.innerHTML = html; n.dataset.h = html; } };
+  set('.lb-list', boardHTML());
+  set('.fr-list', friendsHTML(soc.friends));
+  set('.push-slot', pushCardHTML());
+}
+async function renderSocial() {
+  paintSocial();
+  if (!cloud.state.user) return;
+  const [fr, all] = await Promise.allSettled([cloud.friends(), lbScope === 'all' || !soc.all ? cloud.leaderboard() : Promise.resolve(soc.all)]);
+  if (fr.status === 'fulfilled') { soc.friends = fr.value; $('.tab[data-tab=social]')?.classList.toggle('has-req', fr.value.some(f => f.status === 'pending' && f.incoming)); }
+  if (all.status === 'fulfilled') soc.all = all.value;
+  saveSoc();
+  paintSocial();
 }
 
 async function friendAction(e) {
@@ -1472,12 +1484,48 @@ async function friendAction(e) {
   return true;
 }
 
+// Vraies notifications (iPhone : seulement une fois l'app ajoutée à l'écran d'accueil)
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const standalone = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+function pushCardHTML() {
+  if (localStorage.getItem('pushOn') && window.Notification?.permission === 'granted') return '';
+  if (!pushOK() && !(isIOS && !standalone())) return '';
+  return `<button type="button" class="push-card" data-push-on><span>🔔</span><b>Activer les notifications</b><span class="acc-go">›</span></button>`;
+}
+const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+async function subscribePush() {
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(await cloud.pushKey()) });
+  await cloud.savePush(sub.toJSON(), LANG);
+  localStorage.setItem('pushOn', '1');
+}
+async function enablePush() {
+  if (isIOS && !standalone()) { toast('Ajoute d\'abord l\'app à l\'écran d\'accueil'); return; }
+  if (!pushOK()) return;
+  try {
+    if (await Notification.requestPermission() !== 'granted') { toast('Notifications refusées'); return; }
+    await subscribePush();
+    toast('Notifications activées');
+  } catch (e) { toast('Notifications indisponibles pour l\'instant'); console.warn(e); }
+  paintSocial();
+}
+// déjà autorisé : on garde l'abonnement à jour (nouvelle langue, nouveau compte…)
+let pushChecked = false;
+function refreshPush() {
+  if (pushChecked || !cloud.state.user || !pushOK() || Notification.permission !== 'granted' || !localStorage.getItem('pushOn')) return;
+  pushChecked = true;
+  subscribePush().catch(() => { pushChecked = false; });
+}
+
 // Demandes d'ami : vérifiées toutes les 30 s et au retour dans l'app, sans relancer
 let frKnown = null;
 async function checkFriends() {
   if (!cloud.state.user || document.hidden) return;
+  refreshPush();
   let list;
   try { list = await cloud.friends(); } catch { return; }
+  soc.friends = list; saveSoc(); paintSocial();
   $('.tab[data-tab=social]')?.classList.toggle('has-req', list.some(f => f.status === 'pending' && f.incoming));
   const prev = frKnown;
   frKnown = new Map(list.map(f => [f.id, f.status]));
@@ -2919,7 +2967,8 @@ function bind() {
   $('.view-social').addEventListener('click', e => {
     const sc = e.target.closest('[data-lb-scope]'), me = e.target.closest('[data-lb-metric]');
     if (sc) { lbScope = sc.dataset.lbScope; localStorage.setItem('lbScope', lbScope); renderSocial(); }
-    else if (me) { lbMetric = me.dataset.lbMetric; localStorage.setItem('lbMetric', lbMetric); renderSocial(); }
+    else if (me) { lbMetric = me.dataset.lbMetric; localStorage.setItem('lbMetric', lbMetric); paintSocial(); }
+    else if (e.target.closest('[data-push-on]')) enablePush();
   });
 
   // Amis : accepter, refuser, retirer

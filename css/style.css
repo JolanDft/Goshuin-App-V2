@@ -1092,3 +1092,7 @@ html.picking #app, html.picking .tabbar, html.picking .fab, html.picking-dial .t
   transform: translateY(-140%); transition: transform .35s cubic-bezier(.2,.9,.25,1.1); color: var(--ink); }
 .fr-notif.show { transform: none; }
 .fr-notif .icon-btn { width: 38px; height: 38px; flex: none; }
+
+.push-card { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin: 0 0 12px; border-radius: var(--radius); border: 1px solid var(--accent); background: var(--accent-soft); color: var(--ink); font: inherit; text-align: left; }
+.push-card b { flex: 1; }
+.push-card span:first-child { font-size: 1.3rem; }

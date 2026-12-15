@@ -71,7 +71,7 @@ export async function signOut() {
   const c = await client();
   await c.auth.signOut();
   state.user = null; state.profile = null;
-  localStorage.removeItem(PULLKEY); localStorage.removeItem(USERKEY); localStorage.removeItem(QKEY);
+  localStorage.removeItem(PULLKEY); localStorage.removeItem(USERKEY); localStorage.removeItem(QKEY); localStorage.removeItem('socialCache'); localStorage.removeItem('pushOn');
   setStatus('off');
 }
 
@@ -345,6 +345,7 @@ export async function addFriend(name) {
   if (p.id === state.user.id) throw new Error('C\'est toi !');
   const { error } = await c.rpc('add_friend', { code: p.friend_code });
   if (error) throw error;
+  notify('request', p.id);
 }
 export async function friends() {
   const c = await client();
@@ -374,6 +375,24 @@ export async function leaderboard() {
 export async function acceptFriend(id) {
   const c = await client();
   const { error } = await c.from('friendships').update({ status: 'accepted' }).eq('requester', id).eq('addressee', state.user.id);
+  if (error) throw error;
+  notify('accept', id);
+}
+
+/* ---------- Notifications push ---------- */
+// La fonction Supabase « push » vérifie elle-même la demande avant d'envoyer (pas de notification inventée)
+async function notify(event, other) {
+  try { const c = await client(); await c.functions.invoke('push', { body: { event, other } }); } catch {}
+}
+export async function pushKey() {
+  const c = await client();
+  const { data, error } = await c.functions.invoke('push', { body: { event: 'key' } });
+  if (error || !data?.key) throw error || new Error('key');
+  return data.key;
+}
+export async function savePush(sub, lang) {
+  const c = await client();
+  const { error } = await c.from('push_subs').upsert({ endpoint: sub.endpoint, user_id: state.user.id, sub, lang });
   if (error) throw error;
 }
 export async function removeFriend(id) {
