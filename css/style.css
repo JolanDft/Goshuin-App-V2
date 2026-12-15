@@ -513,7 +513,10 @@ body.selecting .fab { display: none; }
    Seule la photo en plein écran reçoit les gestes (zoom, glisser). */
 img { pointer-events: none; -webkit-user-drag: none; user-drag: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .viewer img { pointer-events: auto; }
-.book-count { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; height: calc(2 * 1.35em + 2px); padding-bottom: 2px; max-width: 100%; }
+.book-count { display: flex; flex-direction: column; align-items: center; line-height: 1.35; height: calc(2 * 1.35em + 2px); max-width: 100%; }
+.book-count span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-temple { font-weight: 700; color: var(--ink); }
+.bc-page { font-size: .85em; }
 .add-search { padding: 0 6px 0 16px; }
 .add-search input { flex: 1; min-width: 0; }
 .add-search-go { flex: none; width: 42px; height: 42px; border-radius: 12px; border: 0; display: grid; place-items: center; background: var(--accent, var(--gold)); color: #fff; }

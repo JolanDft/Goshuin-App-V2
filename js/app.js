@@ -2205,7 +2205,9 @@ async function renderBook() {
     onChange: i => {
       const g = pages[i]?.g;
       const no = pages[i]?.lab;
-      count.textContent = g ? `${no} / ${total}` : (i === 0 ? pagesTxt(total) : 'Dos');
+      // ligne 1 : le temple du goshuin affiché ; ligne 2 : la page
+      const tn = g ? deMacron(bookTemple(g)?.name || '') : '';
+      count.innerHTML = g ? `<span class="bc-temple">${esc(tn)}</span><span class="bc-page">${no} / ${total}</span>` : `<span class="bc-page">${i === 0 ? pagesTxt(total) : 'Dos'}</span>`;
     },
     onTap: i => {
       const ids = [...new Set(pages.filter(p => p.photoId).map(p => p.photoId))];
