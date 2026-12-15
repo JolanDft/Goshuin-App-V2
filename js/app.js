@@ -496,6 +496,8 @@ function swipeBack(view) {
     x0 = null;
     if (e.touches.length > 1 || sheets.length || $('.viewer')) return;
     if (e.target.closest('input, textarea, select, .p-more')) return;
+    // depuis le bord gauche, c'est l'iPhone qui fait son propre retour animé : on ne s'en mêle pas
+    if (e.touches[0].clientX < 30) return;
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; dragging = false; from = location.hash;
   }, { passive: true });
   view.addEventListener('touchmove', e => {
