@@ -1447,7 +1447,6 @@ function paintSocial() {
     return;
   }
   if (!$('.lb', el)) el.innerHTML = `<h1 class="page-title"><span class="seal">友</span>Social</h1>
-    <div class="push-slot"></div>
     <section class="b-card lb">
       <div class="lb-tabs">${[['friends', 'Amis'], ['all', 'Tous']].map(([k, v]) => `<button type="button" data-lb-scope="${k}">${v}</button>`).join('')}</div>
       <div class="lb-metrics">${Object.entries(METRICS).map(([k, [v]]) => `<button type="button" class="fchip" data-lb-metric="${k}">${v}</button>`).join('')}</div>
@@ -1460,7 +1459,6 @@ function paintSocial() {
   const set = (sel, html) => { const n = $(sel, el); if (n && n.dataset.h !== html) { n.innerHTML = html; n.dataset.h = html; } };
   set('.lb-list', boardHTML());
   set('.fr-list', friendsHTML(soc.friends));
-  set('.push-slot', pushCardHTML());
 }
 async function renderSocial() {
   paintSocial();
@@ -1488,10 +1486,12 @@ async function friendAction(e) {
 const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 const standalone = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-function pushCardHTML() {
-  if (localStorage.getItem('pushOn') && window.Notification?.permission === 'granted') return '';
-  if (!pushOK() && !(isIOS && !standalone())) return '';
-  return `<button type="button" class="push-card" data-push-on><span>🔔</span><b>Activer les notifications</b><span class="acc-go">›</span></button>`;
+const pushIsOn = () => !!localStorage.getItem('pushOn') && window.Notification?.permission === 'granted';
+const pushToggleHTML = () => cloud.state.user && (pushOK() || isIOS)
+  ? `<button type="button" class="set-toggle" data-set="push" role="switch" aria-checked="${pushIsOn()}"><span>Notifications</span><i class="sw${pushIsOn() ? ' on' : ''}"></i></button>` : '';
+async function disablePush() {
+  localStorage.removeItem('pushOn');
+  try { await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe(); } catch {}
 }
 const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
 async function subscribePush() {
@@ -1508,7 +1508,6 @@ async function enablePush() {
     await subscribePush();
     toast('Notifications activées');
   } catch (e) { toast('Notifications indisponibles pour l\'instant'); console.warn(e); }
-  paintSocial();
 }
 // déjà autorisé : on garde l'abonnement à jour (nouvelle langue, nouveau compte…)
 let pushChecked = false;
@@ -1868,25 +1867,39 @@ async function shareCode() {
 
 // Page d'un ami
 const normName = s => deMacron(String(s || '')).toLowerCase().replace(/[^a-z0-9぀-ヿ一-鿿]/g, '');
+// Page d'un ami : affichée tout de suite avec ce qu'on connaît déjà (profil et chiffres), puis complétée
+const friendCache = new Map();
 async function renderFriend(id) {
   const el = $('.view-ami');
   if (!el) return;
-  el.innerHTML = `<header class="fr-top"><button type="button" class="icon-btn" data-action="friend-back" aria-label="Retour">${ICONS.back}</button></header><div class="fr-loading muted">…</div>`;
-  if (!cloud.state.user) { el.innerHTML += ''; return; }
+  const back = `<header class="fr-top"><button type="button" class="icon-btn" data-action="friend-back" aria-label="Retour">${ICONS.back}</button></header>`;
+  if (!cloud.state.user) { el.innerHTML = back; return; }
+  const known = friendCache.get(id) || (() => {
+    const p = soc.friends?.find(f => f.id === id)?.profile || soc.all?.find(x => x.id === id);
+    return p && { profile: p, temples: null, purchases: null };
+  })();
+  if (known) paintFriend(el, id, known);
+  else el.innerHTML = `${back}<div class="fr-loading muted">…</div>`;
   let d;
-  try { d = await cloud.friendData(id); } catch { $('.fr-loading', el).textContent = 'Hors ligne'; return; }
-  if (S.view !== 'ami' || S.detailId !== id) return;
+  try { d = await cloud.friendData(id); } catch { if (!known) $('.fr-loading', el).textContent = 'Hors ligne'; return; }
+  friendCache.set(id, d);
+  if (S.view === 'ami' && S.detailId === id) paintFriend(el, id, d);
+}
+function paintFriend(el, id, d) {
   const p = d.profile || { id };
   // la page de l'ami s'affiche dans le thème qu'il a choisi (sans changer le mien)
   const ft = p.stats?.theme;
   if (THEMES[ft] && ft !== theme) applyTheme(ft, false);
-  const st = computeStats(d.temples, d.purchases);
+  const full = !!d.temples;
+  const ps = p.stats || {};
+  const st = full ? computeStats(d.temples, d.purchases) : { places: ps.places || 0, goshuins: ps.goshuins || 0, books: ps.books || 0, prefs: ps.prefs || [] };
   const mine = new Set(S.temples.map(t => t.prefecture).filter(Boolean));
   const commonPrefs = st.prefs.filter(x => mine.has(x)).length;
   const myNames = new Set(S.temples.map(t => normName(t.name)).filter(Boolean));
-  const commonPlaces = d.temples.filter(t => myNames.has(normName(t.name))).length;
+  const commonPlaces = full ? d.temples.filter(t => myNames.has(normName(t.name))).length : '…';
   const prefs = new Set(st.prefs);
-  const toats = d.temples.filter(t => t.toat);
+  const toats = full ? d.temples.filter(t => t.toat) : (ps.toat || []).map(name => ({ name }));
+  const scroll = window.scrollY;
   el.innerHTML = `
     <header class="fr-top"><button type="button" class="icon-btn" data-action="friend-back" aria-label="Retour">${ICONS.back}</button></header>
     <div class="fr-hero">${avatarHTML(p, 'xl')}<h1>${esc(dispName(p))}</h1><span class="acc-at">@${esc(p.username || '?')}</span></div>
@@ -1905,9 +1918,10 @@ async function renderFriend(id) {
       <div class="pref-tip" hidden></div>
     </section>
     ${toats.length ? `<h2 class="fr-h">✦ TOAT</h2><div class="fr-toats">${toats.map(t => `<div class="fr-toat"><b>${esc(t.name)}</b><span>${esc(t.city || t.prefecture || '')}</span></div>`).join('')}</div>` : ''}
-    <button type="button" class="btn ghost wide fr-remove" data-fr-unfriend="${id}">Retirer des amis</button>
+    ${soc.friends?.some(f => f.id === id && f.status === 'accepted') ? `<button type="button" class="btn ghost wide fr-remove" data-fr-unfriend="${id}">Retirer des amis</button>` : ''}
     <div class="spacer"></div>`;
-  setupPrefMap($('.pref-map', el), d);
+  window.scrollTo(0, scroll);
+  setupPrefMap($('.pref-map', el), full ? d : { temples: [], purchases: [] });
 }
 
 /* ---------- Paramètres : style, sauvegarde, tout effacer ---------- */
@@ -1930,6 +1944,7 @@ async function settingsSheet() {
           ${Object.entries(THEMES).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
         </div>
         <button type="button" class="set-toggle" data-set="anim" role="switch" aria-checked="${animOn()}"><span>Animations</span><i class="sw${animOn() ? ' on' : ''}"></i></button>
+        ${pushToggleHTML()}
         <div class="set-lang"><span>Langue</span><div class="lang-seg">${[['fr', '🇫🇷', 'Français'], ['en', '🇬🇧', 'English'], ['sl', '🇸🇮', 'Slovenščina']].map(([k, f, v]) => `<button type="button" data-set="lang" data-lang="${k}" class="${LANG === k ? 'on' : ''}" aria-label="${v}" data-notr>${f}</button>`).join('')}</div></div>
       </section>
       <section class="set-sec b-backup">
@@ -1956,6 +1971,12 @@ async function settingsSheet() {
     }
     const b = e.target.closest('[data-set]');
     if (!b) return;
+    if (b.dataset.set === 'push') {
+      if (pushIsOn()) await disablePush(); else await enablePush();
+      b.setAttribute('aria-checked', pushIsOn());
+      $('.sw', b).classList.toggle('on', pushIsOn());
+      return;
+    }
     if (b.dataset.set === 'anim') {
       setAnim(!animOn());
       b.setAttribute('aria-checked', animOn());
@@ -2968,7 +2989,6 @@ function bind() {
     const sc = e.target.closest('[data-lb-scope]'), me = e.target.closest('[data-lb-metric]');
     if (sc) { lbScope = sc.dataset.lbScope; localStorage.setItem('lbScope', lbScope); renderSocial(); }
     else if (me) { lbMetric = me.dataset.lbMetric; localStorage.setItem('lbMetric', lbMetric); paintSocial(); }
-    else if (e.target.closest('[data-push-on]')) enablePush();
   });
 
   // Amis : accepter, refuser, retirer
