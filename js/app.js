@@ -1348,6 +1348,7 @@ async function renderBilan() {
       </svg>
       <div class="pref-tip" hidden></div>
     </section>
+    ${(() => { const ts = S.temples.filter(t => t.toat); return ts.length ? `<h2 class="fr-h">✦ TOAT</h2><div class="fr-toats">${ts.map(t => `<button type="button" class="fr-toat" data-go="#/t/${t.id}"><b>${esc(t.name)}</b><span>${esc(t.city || t.prefecture || '')}</span></button>`).join('')}</div>` : ''; })()}
 
     <div class="spacer"></div>`;
   setupPrefMap($('.pref-map', el));
