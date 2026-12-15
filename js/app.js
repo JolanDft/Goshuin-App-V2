@@ -484,13 +484,19 @@ function swipeToClose(sh) {
 }
 
 // Fiche d'un lieu : glisser vers la droite pour revenir
+// Retour en glissant vers la droite. Si l'iPhone a déjà fait son propre retour (bord de l'écran),
+// on ne recule pas une 2e fois — sinon on sautait une page (ex. fiche → carte au lieu de Profil).
+function goBackOnce(from) {
+  if (location.hash !== from) return;
+  if (sessionStorage.getItem('nav')) history.back(); else location.hash = '#/explore';
+}
 function swipeBack(view) {
-  let x0 = null, y0 = 0, dx = 0, dragging = false;
+  let x0 = null, y0 = 0, dx = 0, dragging = false, from = '';
   view.addEventListener('touchstart', e => {
     x0 = null;
     if (e.touches.length > 1 || sheets.length || $('.viewer')) return;
     if (e.target.closest('input, textarea, select, .p-more')) return;
-    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; dragging = false;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; dragging = false; from = location.hash;
   }, { passive: true });
   view.addEventListener('touchmove', e => {
     if (x0 == null) return;
@@ -512,7 +518,7 @@ function swipeBack(view) {
       view.style.transform = 'translateX(100%)';
       setTimeout(() => {
         view.style.transition = 'none'; view.style.transform = ''; view.style.opacity = '';
-        if (sessionStorage.getItem('nav')) history.back(); else location.hash = '#/explore';
+        goBackOnce(from);
       }, 180);
     } else { view.style.transform = ''; view.style.opacity = ''; }
     x0 = null; dragging = false;
@@ -2973,6 +2979,7 @@ function bind() {
     location.hash = g.dataset.go;
   });
   swipeBack($('.view-detail'));
+  swipeBack($('.view-ami'));
   setupSelection($('#results'));
   window.addEventListener('hashchange', route);
   $('#add-btn').addEventListener('click', addFlow);
