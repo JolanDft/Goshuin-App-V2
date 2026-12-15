@@ -1873,6 +1873,9 @@ async function shareCode() {
 const normName = s => deMacron(String(s || '')).toLowerCase().replace(/[^a-z0-9぀-ヿ一-鿿]/g, '');
 // Page d'un ami : affichée tout de suite avec ce qu'on connaît déjà (profil et chiffres), puis complétée
 const friendCache = new Map();
+let friendOpenedAt = 0;
+// iPhone remet parfois l'ancienne position de défilement juste après : on remonte encore à l'image suivante
+const toTop = () => { window.scrollTo(0, 0); requestAnimationFrame(() => window.scrollTo(0, 0)); setTimeout(() => window.scrollTo(0, 0), 120); };
 async function renderFriend(id) {
   const el = $('.view-ami');
   if (!el) return;
@@ -1882,9 +1885,9 @@ async function renderFriend(id) {
     const p = soc.friends?.find(f => f.id === id)?.profile || soc.all?.find(x => x.id === id);
     return p && { profile: p, temples: null, purchases: null };
   })();
-  window.scrollTo(0, 0);
+  friendOpenedAt = Date.now();
   if (known) paintFriend(el, id, known);
-  else el.innerHTML = `${back}<div class="fr-loading muted">…</div>`;
+  else { el.innerHTML = `${back}<div class="fr-loading muted">…</div>`; toTop(); }
   let d;
   try { d = await cloud.friendData(id); } catch { if (!known) $('.fr-loading', el).textContent = 'Hors ligne'; return; }
   friendCache.set(id, d);
@@ -1925,7 +1928,7 @@ function paintFriend(el, id, d) {
     ${toats.length ? `<h2 class="fr-h">✦ TOAT</h2><div class="fr-toats">${toats.map(t => `<div class="fr-toat"><b>${esc(t.name)}</b><span>${esc(t.city || t.prefecture || '')}</span></div>`).join('')}</div>` : ''}
     ${soc.friends?.some(f => f.id === id && f.status === 'accepted') ? `<button type="button" class="btn ghost wide fr-remove" data-fr-unfriend="${id}">Retirer des amis</button>` : ''}
     <div class="spacer"></div>`;
-  window.scrollTo(0, scroll);
+  if (Date.now() - friendOpenedAt < 800) toTop(); else window.scrollTo(0, scroll);   // juste ouverte : en haut ; mise à jour plus tard : on ne bouge pas
   setupPrefMap($('.pref-map', el), full ? d : { temples: [], purchases: [] });
 }
 
