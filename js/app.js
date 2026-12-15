@@ -2834,13 +2834,16 @@ function updateBackupDot() {}
 
 /* ---------- Navigation ---------- */
 const VIEWS = ['explore', 't', 'books', 'book', 'social', 'bilan', 'ami', 'add'];
-let popped = false, prevView = null;
-addEventListener('popstate', () => { popped = true; });
+// Chaque page de l'historique reçoit un numéro : un numéro plus petit que l'actuel = vrai « retour »
+let prevView = null, navCur = 0, navMax = +sessionStorage.getItem('navMax') || 0;
 function route() {
   const [view, id, sub] = (location.hash.replace(/^#\/?/, '') || 'explore').split('/');
+  const hs = history.state;
+  let isBack = false;
+  if (typeof hs?.navI === 'number') { isBack = hs.navI < navCur; navCur = hs.navI; }
+  else { navCur = ++navMax; sessionStorage.setItem('navMax', navMax); history.replaceState({ ...(hs || {}), navI: navCur }, ''); }
   // depuis un onglet, un « retour » ne ramène jamais sur une page intérieure (profil d'un ami…)
-  const wasPop = popped; popped = false;
-  if (wasPop && TAB_ROOTS.includes(prevView) && !TAB_ROOTS.includes(view) && VIEWS.includes(view)) { location.replace(`#/${prevView}`); return; }
+  if (isBack && TAB_ROOTS.includes(prevView) && !TAB_ROOTS.includes(view) && VIEWS.includes(view)) { location.replace(`#/${prevView}`); return; }
   S.bookFocus = view === 'book' ? sub || null : null;
   S.view = VIEWS.includes(view) ? view : 'explore';
   prevView = S.view;
