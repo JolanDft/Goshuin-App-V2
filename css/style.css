@@ -1114,16 +1114,17 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 .theme-swatch small { display: flex; align-items: center; gap: 3px; margin-top: -5px; font-size: .68rem; color: var(--ink-2); white-space: nowrap; }
 .theme-swatch.shake { animation: sw-shake .35s; }
 @keyframes sw-shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
-.st-h { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 2px 10px; font-size: .95rem; color: var(--ink-2); font-weight: 700; }
-.st-h span { font-size: .8rem; }
-.st-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.st-card.theme-swatch { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; border-radius: 18px; border: 2px solid var(--line); background: var(--card); text-align: left; font: inherit; }
-.st-card.theme-swatch.on { border-color: var(--accent); }
-.st-card.theme-swatch i { width: 100%; height: 74px; border: 0; border-radius: 0; }
-.st-card b { padding: 10px 12px 0; font-size: 1rem; }
-.st-card span { padding: 2px 12px 11px; font-size: .78rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: clip; }
-.st-mark { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(0,0,0,.35); color: #fff; font-style: normal; font-size: .75rem; }
-.st-mark svg { width: 12px; height: 12px; }
+.st-h { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 2px 6px; font-size: .85rem; color: var(--ink-2); font-weight: 700; }
+.st-h:first-child { margin-top: 2px; }
+.st-h span { font-size: .75rem; }
+.st-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.st-card.theme-swatch { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: var(--card); text-align: left; font: inherit; }
+.st-card.theme-swatch.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.st-card.theme-swatch i { width: 100%; height: 46px; border: 0; border-radius: 0; }
+.st-card b { padding: 6px 8px 0; font-size: .82rem; line-height: 1.2; }
+.st-card span { padding: 1px 8px 7px; font-size: .68rem; line-height: 1.25; color: var(--ink-2); }
+.st-mark { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(0,0,0,.35); color: #fff; font-style: normal; font-size: .6rem; }
+.st-mark svg { width: 9px; height: 9px; }
 .st-card.locked { border-color: transparent; }
 .st-card.locked i { filter: grayscale(.8) brightness(.8); opacity: .5; }
 .st-card.locked b, .st-card.locked span { opacity: .5; }
