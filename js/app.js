@@ -46,17 +46,31 @@ const THEMES = {
 };
 const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', pachinko: '#1a0e36', matsuri: '#1a0b2e' };
 const FX_THEMES = Object.keys(THEMES);
-// Styles à débloquer : un goshuin (écrit ou imprimé) daté de la saison. Les autres styles sont ouverts pour l'instant.
-const UNLOCK = { sakura: [3, 4, 5], natsu: [6, 7, 8], aki: [9, 10, 11], fuyu: [12, 1, 2] };
-const UNLOCK_TXT = { sakura: 'mars – mai', natsu: 'juin – aout', aki: 'sept. – nov.', fuyu: 'déc. – févr.' };
-// un style fermé déjà utilisé reste affiché, mais il compte comme fermé
-function unlockedThemes() {
-  const ms = new Set(S.purchases.filter(p => (p.item === 'ecrit' || p.item === 'imprime') && p.date).map(p => +p.date.slice(5, 7)));
-  return new Set(Object.keys(THEMES).filter(k => !UNLOCK[k] || UNLOCK[k].some(m => ms.has(m))));
+// Styles à débloquer. Sumi-e est le style de base ; Ajisai et Matsuri sont ouverts pour l'instant.
+const UNLOCK = {
+  sakura: { months: [3, 4, 5], txt: 'mars – mai' }, natsu: { months: [6, 7, 8], txt: 'juin – aout' },
+  aki: { months: [9, 10, 11], txt: 'sept. – nov.' }, fuyu: { months: [12, 1, 2], txt: 'déc. – févr.' },
+  neo: { pref: 'Tokyo' }, fujisan: { pref: 'Yamanashi' }, okinawa: { pref: 'Okinawa' },
+  tsukimi: { gos: 10 }, koi: { gos: 25 }, hotaru: { gos: 50 }, yuyake: { gos: 75 }, tanabata: { gos: 100 },
+  pachinko: { yen: 100000 },
+};
+const STYLE_CATS = [['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Préfectures', ['neo', 'fujisan', 'okinawa']], ['Goshuins', ['tsukimi', 'koi', 'hotaru', 'yuyake', 'tanabata']], ['Spéciaux', ['sumie', 'pachinko', 'ajisai', 'matsuri']]];
+function progress() {
+  const gos = S.purchases.filter(p => p.item === 'ecrit' || p.item === 'imprime');
+  const prefOf = new Map(S.temples.map(t => [t.id, t.prefecture]));
+  return {
+    gos: gos.length,
+    months: new Set(gos.filter(p => p.date).map(p => +p.date.slice(5, 7))),
+    prefs: new Set(S.purchases.filter(p => ['ecrit', 'imprime', 'goshuincho'].includes(p.item)).map(p => prefOf.get(p.templeId)).filter(Boolean)),
+    yen: S.purchases.reduce((s, p) => s + (Number(p.price) || 0), 0),
+  };
 }
-const STYLE_CATS = [['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Paysages', ['okinawa', 'fujisan', 'sumie', 'ajisai', 'koi']], ['Nuits', ['hotaru', 'neo', 'tsukimi', 'tanabata', 'yuyake']], ['Fêtes', ['pachinko', 'matsuri']]];
+const isOpen = (k, g) => { const u = UNLOCK[k]; return !u || (u.months ? u.months.some(m => g.months.has(m)) : u.pref ? g.prefs.has(u.pref) : u.gos ? g.gos >= u.gos : g.yen >= u.yen); };
+function unlockedThemes() { const g = progress(); return new Set(Object.keys(THEMES).filter(k => isOpen(k, g))); }
+// texte sous un style fermé : ce qu'il faut pour l'ouvrir
+const lockTxt = (k, g = progress()) => { const u = UNLOCK[k]; return u.txt || (u.pref && PREFECTURES.find(x => x.fr === u.pref)?.ja) || (u.gos ? `${g.gos} / ${u.gos} goshuins` : yen(u.yen)); };
 const LOCK_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-const swatchHTML = (k, on, attr, open) => `<button type="button" class="theme-swatch t-${k}${on ? ' on' : ''}${open ? '' : ' locked'}" ${attr}="${k}"${open ? '' : ' aria-disabled="true"'}><i></i><b>${THEMES[k].name}</b>${open ? '' : `<small>${LOCK_SVG}${UNLOCK_TXT[k]}</small>`}</button>`;
+const swatchHTML = (k, on, attr, open) => `<button type="button" class="theme-swatch t-${k}${on ? ' on' : ''}${open ? '' : ' locked'}" ${attr}="${k}"${open ? '' : ' aria-disabled="true"'}><i></i><b>${THEMES[k].name}</b>${open ? '' : `<small>${LOCK_SVG}${lockTxt(k)}</small>`}</button>`;
 const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
 // Un style vient d'être débloqué (après un nouveau goshuin) : petit message. Au premier lancement, on note sans rien dire.
 function checkUnlocks() {
@@ -73,7 +87,7 @@ function updateFx() {
   setFireworks(theme === 'matsuri' && on);
   setSeason(on ? theme : null);
 }
-let theme = THEMES[localStorage.getItem('theme')] ? localStorage.getItem('theme') : 'sakura';
+let theme = THEMES[localStorage.getItem('theme')] ? localStorage.getItem('theme') : 'sumie';
 // Animations (feux d'artifice, effets du thème) : on peut les couper si le téléphone rame
 const animOn = () => localStorage.getItem('anim') !== 'off';
 function setAnim(on) {
@@ -1978,7 +1992,7 @@ function stylesSheet() {
       <div class="st-grid">${[...ks.filter(k => u.has(k)), ...ks.filter(k => !u.has(k))].map(k => `
         <button type="button" class="st-card theme-swatch t-${k}${theme === k ? ' on' : ''}${u.has(k) ? '' : ' locked'}" data-theme-pick="${k}"${u.has(k) ? '' : ' aria-disabled="true"'}>
           <i></i>${theme === k ? '<em class="st-mark">✓</em>' : u.has(k) ? '' : `<em class="st-mark">${LOCK_SVG}</em>`}
-          <b>${THEMES[k].name}</b><span>${theme === k ? 'actif' : u.has(k) ? THEMES[k].sub : UNLOCK_TXT[k]}</span>
+          <b>${THEMES[k].name}</b><span>${theme === k ? 'actif' : u.has(k) ? THEMES[k].sub : lockTxt(k)}</span>
         </button>`).join('')}</div>`).join(''))(unlockedThemes())}
     </div>`, 'settings');
   sh.addEventListener('click', e => {
