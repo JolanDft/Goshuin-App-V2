@@ -1098,3 +1098,6 @@ html.picking #app, html.picking .tabbar, html.picking .fab, html.picking-dial .t
 
 .fold-field { margin: 0 0 14px; }
 button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.pf-private { margin: 4px 0 14px; }
+.lb-row.anon { cursor: default; }
+.lb-row.anon b { font-style: italic; color: var(--ink-2); }

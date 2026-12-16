@@ -1371,6 +1371,8 @@ const avatarHTML = (p, cls = '') => /^(https?:|blob:)/.test(p?.avatar || '')
 const SYNC_LABEL = { ok: 'Synchronisé', syncing: 'Synchronisation…', offline: 'Hors ligne', error: 'Erreur de synchronisation', off: '' };
 
 // Thème que voient les amis sur mon profil (par défaut : mon style actuel)
+// Profil privé : dans le classement « Tous », les autres le voient « Anonyme » (sans photo, sans lien)
+const isPrivate = () => !!localStorage.getItem('profilePrivate');
 const profileTheme = () => THEMES[localStorage.getItem('profileTheme')] ? localStorage.getItem('profileTheme') : theme;
 
 function computeStats(temples = S.temples, purchases = S.purchases) {
@@ -1431,7 +1433,7 @@ function friendsHTML(list) {
   return [
     ...incoming.map(f => `<div class="fr-card is-req">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>@${esc(f.profile.username || '?')} veut être ton ami</span></div>
       <button type="button" class="icon-btn fr-yes" data-fr-accept="${f.id}" aria-label="Accepter">✓</button><button type="button" class="icon-btn" data-fr-remove="${f.id}" aria-label="Refuser">✕</button></div>`),
-    ...ok.map(f => `<button type="button" class="fr-card" data-go="#/ami/${f.id}">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>${line(f.profile)}</span></div><span class="acc-go">›</span></button>`),
+    ...ok.map(f => `<button type="button" class="fr-card" data-go="#/ami/${f.id}">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>${line(f.profile)}</span></div></button>`),
     ...outgoing.map(f => `<div class="fr-card is-wait">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>@${esc(f.profile.username || '?')} · en attente</span></div><button type="button" class="icon-btn" data-fr-remove="${f.id}" aria-label="Annuler">✕</button></div>`),
   ].join('') || `<button type="button" class="fr-card fr-add" data-action="add-friend"><span class="avatar">＋</span><b>Ajouter un ami</b></button>`;
 }
@@ -1439,11 +1441,13 @@ function boardHTML() {
   const me = { id: cloud.state.user.id, ...(cloud.state.profile || {}), stats: computeStats() };
   const src = lbScope === 'friends' ? soc.friends?.filter(f => f.status === 'accepted').map(f => f.profile) : soc.all;
   if (!src) return `<li class="muted">…</li>`;
-  const rows = [me, ...src.filter(p => p.id !== me.id)];
+  const friendIds = new Set((soc.friends || []).filter(f => f.status === 'accepted').map(f => f.id));
+  const anon = p => p.stats?.private && !friendIds.has(p.id) ? { id: p.id, stats: p.stats, display_name: 'Anonyme', anon: true } : p;
+  const rows = [me, ...src.filter(p => p.id !== me.id).map(anon)];
   const val = METRICS[lbMetric][1];
   rows.sort((a, b) => val(b.stats || {}) - val(a.stats || {}) || dispName(a).localeCompare(dispName(b)));
   const myRank = rows.findIndex(r => r.id === me.id);
-  const row = (p, i) => `<li class="lb-row${p.id === me.id ? ' me' : ''}${i < 3 ? ' top' + (i + 1) : ''}" ${p.id !== me.id ? `data-go="#/ami/${p.id}"` : ''}>
+  const row = (p, i) => `<li class="lb-row${p.id === me.id ? ' me' : ''}${p.anon ? ' anon' : ''}${i < 3 ? ' top' + (i + 1) : ''}" ${p.id !== me.id && !p.anon ? `data-go="#/ami/${p.id}"` : ''}>
       <span class="lb-rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>${avatarHTML(p)}<b>${esc(dispName(p))}</b><span class="lb-val">${val(p.stats || {})}</span></li>`;
   const top = rows.slice(0, 50).map(row);
   if (myRank >= 50) top.push(`<li class="lb-gap">⋯</li>`, row(me, myRank));
@@ -1730,6 +1734,7 @@ function profileSheet(first = false) {
         <input name="n" maxlength="30" placeholder="Prénom" value="${esc(name0)}" autocomplete="given-name">
         <label class="pf-lab">Pseudo</label>
         <label class="at-in"><span>@</span><input name="u" required minlength="3" maxlength="20" placeholder="pseudo" value="${esc(suggest)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><em class="u-state"></em></label>
+        <button type="button" class="set-toggle pf-private" data-private role="switch" aria-checked="${isPrivate()}"><span>Profil privé</span><i class="sw${isPrivate() ? ' on' : ''}"></i></button>
         <label class="pf-lab">Thème du profil</label>
         <div class="set-seasons pf-themes">${Object.entries(THEMES).map(([k, v]) => `<button type="button" class="theme-swatch t-${k}${profileTheme() === k ? ' on' : ''}" data-ptheme="${k}"><i></i><b>${v.name}</b></button>`).join('')}</div>
         <button class="btn primary wide">Enregistrer</button>
@@ -1756,7 +1761,8 @@ function profileSheet(first = false) {
     crop(f);
   });
   sh.addEventListener('click', e => { if (e.target.closest('[data-pic-crop]')) crop(original || preview); });
-  let ptheme = profileTheme();
+  let ptheme = profileTheme(), priv = isPrivate();
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-private]'); if (!b) return; priv = !priv; b.setAttribute('aria-checked', priv); $('.sw', b).classList.toggle('on', priv); });
   sh.addEventListener('click', e => { const b = e.target.closest('[data-ptheme]'); if (!b) return; ptheme = b.dataset.ptheme; $$('[data-ptheme]', sh).forEach(x => x.classList.toggle('on', x === b)); });
   // Pseudo libre ou pris, vérifié pendant la saisie
   const uIn = $('input[name=u]', sh), uSt = $('.u-state', sh);
@@ -1799,6 +1805,7 @@ function profileSheet(first = false) {
       else if (!removed && !avatar && /^https?:/.test(preview)) avatar = preview;   // photo du compte Google
       await cloud.saveProfile({ username, avatar, display_name: e.target.n.value.trim() || null });
       localStorage.setItem('profileTheme', ptheme);
+      if (priv) localStorage.setItem('profilePrivate', '1'); else localStorage.removeItem('profilePrivate');
       await closeSheet();
       if (cloud.state.noDisplayName && e.target.n.value.trim()) toast('Prénom non enregistré : il manque la ligne SQL dans Supabase');
       cloud.sync();
@@ -3156,7 +3163,7 @@ async function start() {
   route();
   // après un changement de langue, on revient directement dans les Paramètres
   if (sessionStorage.getItem('reopenSettings')) { sessionStorage.removeItem('reopenSettings'); settingsSheet(); }
-  cloud.setStatsSource(() => ({ ...computeStats(), theme: profileTheme() }));
+  cloud.setStatsSource(() => ({ ...computeStats(), theme: profileTheme(), ...(isPrivate() ? { private: true } : {}) }));
   cloud.onRemoteChange(async () => { await load(); render(); });
   cloud.onState(() => refreshAccount());
   let lastUser = null;

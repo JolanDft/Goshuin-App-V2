@@ -5,6 +5,7 @@ export const LANG = ['en', 'sl'].includes(localStorage.getItem('lang')) ? localS
 export const LOC = { en: 'en-GB', sl: 'sl-SI' }[LANG] || 'fr-FR';
 
 const D = {
+  'Profil privé': 'Private profile', 'Anonyme': 'Anonymous',
   'Triple page': 'Triple page',
   'Notifications': 'Notifications',
   'Activer les notifications': 'Turn on notifications', 'Notifications activées': 'Notifications on', 'Notifications refusées': 'Notifications blocked', 'Notifications indisponibles pour l\'instant': 'Notifications unavailable for now', 'Ajoute d\'abord l\'app à l\'écran d\'accueil': 'First add the app to your Home Screen',
@@ -100,6 +101,7 @@ const SUBS = [['Prochain arrêt :', 'Next stop:'], ['Carnet ', 'Notebook ']];
 // pluriel slovène : 1, 2 (duel), 3-4, 5 et plus
 const SLN = (n, f) => { const m = n % 100; return `${n} ${m === 1 ? f[0] : m === 2 ? f[1] : m === 3 || m === 4 ? f[2] : f[3]}`; };
 const SL = {
+  'Profil privé': 'Zasebni profil', 'Anonyme': 'Anonimno',
   'Triple page': 'Trojna stran',
   'Notifications': 'Obvestila',
   'Activer les notifications': 'Vklopi obvestila', 'Notifications activées': 'Obvestila vklopljena', 'Notifications refusées': 'Obvestila zavrnjena', 'Notifications indisponibles pour l\'instant': 'Obvestila trenutno niso na voljo', 'Ajoute d\'abord l\'app à l\'écran d\'accueil': 'Najprej dodaj aplikacijo na začetni zaslon',
