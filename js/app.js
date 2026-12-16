@@ -1341,6 +1341,7 @@ async function renderBilan() {
   el.innerHTML = `
     <h1 class="page-title with-action"><span class="seal">私</span>Profil<button type="button" class="icon-btn head-gear" data-action="settings" aria-label="Paramètres">${ICONS.gear}</button></h1>
     <div class="acc-slot">${accountCard()}</div>
+    <button type="button" class="b-style theme-swatch t-${theme}" data-action="styles"><i></i><span><b>Style</b><small>${THEMES[theme].name}</small></span><span class="acc-go">›</span></button>
     <button type="button" class="b-money" data-action="toggle-currency"><span>dépensés</span><b>${money(total)}</b></button>
     <div class="b-stats">
       <div><b>${S.temples.length}</b><span>lieux</span></div>
@@ -1888,9 +1889,10 @@ async function shareCode() {
 const normName = s => deMacron(String(s || '')).toLowerCase().replace(/[^a-z0-9぀-ヿ一-鿿]/g, '');
 // Page d'un ami : affichée tout de suite avec ce qu'on connaît déjà (profil et chiffres), puis complétée
 const friendCache = new Map();
-let friendOpenedAt = 0;
+let friendTouched = false;
+addEventListener('touchstart', () => { friendTouched = true; }, { passive: true, capture: true });
 // iPhone remet parfois l'ancienne position de défilement juste après : on remonte encore à l'image suivante
-const toTop = () => { window.scrollTo(0, 0); requestAnimationFrame(() => window.scrollTo(0, 0)); setTimeout(() => window.scrollTo(0, 0), 120); };
+const toTop = () => { window.scrollTo(0, 0); requestAnimationFrame(() => window.scrollTo(0, 0)); setTimeout(() => window.scrollTo(0, 0), 120); setTimeout(() => { if (!friendTouched) window.scrollTo(0, 0); }, 400); };
 async function renderFriend(id) {
   const el = $('.view-ami');
   if (!el) return;
@@ -1900,7 +1902,7 @@ async function renderFriend(id) {
     const p = soc.friends?.find(f => f.id === id)?.profile || soc.all?.find(x => x.id === id);
     return p && { profile: p, temples: null, purchases: null };
   })();
-  friendOpenedAt = Date.now();
+  friendTouched = false;
   if (known) paintFriend(el, id, known);
   else { el.innerHTML = `${back}<div class="fr-loading muted">…</div>`; toTop(); }
   let d;
@@ -1943,8 +1945,24 @@ function paintFriend(el, id, d) {
     ${toats.length ? `<h2 class="fr-h">✦ TOAT</h2><div class="fr-toats">${toats.map(t => `<div class="fr-toat"><b>${esc(t.name)}</b><span>${esc(t.city || t.prefecture || '')}</span></div>`).join('')}</div>` : ''}
     ${soc.friends?.some(f => f.id === id && f.status === 'accepted') ? `<button type="button" class="btn ghost wide fr-remove" data-fr-unfriend="${id}">Retirer des amis</button>` : ''}
     <div class="spacer"></div>`;
-  if (Date.now() - friendOpenedAt < 800) toTop(); else window.scrollTo(0, scroll);   // juste ouverte : en haut ; mise à jour plus tard : on ne bouge pas
+  if (!friendTouched) toTop(); else window.scrollTo(0, scroll);   // pas encore touchée : en haut ; sinon on ne bouge pas
   setupPrefMap($('.pref-map', el), full ? d : { temples: [], purchases: [] });
+}
+
+/* ---------- Style (depuis le Profil) ---------- */
+function stylesSheet() {
+  const sh = openSheet(`
+    <header class="sheet-head"><h2>Style</h2></header>
+    <div class="sheet-body"><div class="set-seasons">
+      ${Object.entries(THEMES).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
+    </div></div>`, 'settings');
+  sh.addEventListener('click', e => {
+    const tp = e.target.closest('[data-theme-pick]');
+    if (!tp) return;
+    applyTheme(tp.dataset.themePick);
+    $$('[data-theme-pick]', sh).forEach(b => b.classList.toggle('on', b === tp));
+    if (S.view === 'bilan') renderBilan();
+  });
 }
 
 /* ---------- Paramètres : style, sauvegarde, tout effacer ---------- */
@@ -1963,9 +1981,6 @@ async function settingsSheet() {
       <section class="set-sec">
         <h3>Style</h3>
         <div class="pick-modes"><button type="button" data-set="train"><i>駅</i>Train</button><button type="button" data-set="dial"><i>輪</i>Molette</button></div>
-        <div class="set-seasons">
-          ${Object.entries(THEMES).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
-        </div>
         <button type="button" class="set-toggle" data-set="anim" role="switch" aria-checked="${animOn()}"><span>Animations</span><i class="sw${animOn() ? ' on' : ''}"></i></button>
         ${pushToggleHTML()}
         <div class="set-lang"><span>Langue</span><div class="lang-seg">${[['fr', '🇫🇷', 'Français'], ['en', '🇬🇧', 'English'], ['sl', '🇸🇮', 'Slovenščina']].map(([k, f, v]) => `<button type="button" data-set="lang" data-lang="${k}" class="${LANG === k ? 'on' : ''}" aria-label="${v}" data-notr>${f}</button>`).join('')}</div></div>
@@ -1985,13 +2000,6 @@ async function settingsSheet() {
       <p class="app-version">GoshuinDex ${APP_VERSION}</p>
     </div>`, 'settings');
   sh.addEventListener('click', async e => {
-    const tp = e.target.closest('[data-theme-pick]');
-    if (tp) {
-      applyTheme(tp.dataset.themePick);
-      $$('[data-theme-pick]', sh).forEach(b => b.classList.toggle('on', b === tp));
-      if (S.view === 'bilan') renderBilan();
-      return;
-    }
     const b = e.target.closest('[data-set]');
     if (!b) return;
     if (b.dataset.set === 'push') {
@@ -3055,6 +3063,7 @@ function bind() {
     const t = S.temples.find(x => x.id === S.detailId);
     if (a === 'add') addFlow();
     else if (a === 'settings') settingsSheet();
+    else if (a === 'styles') stylesSheet();
     else if (a === 'login') loginSheet();
     else if (a === 'account') profileSheet();
     else if (a === 'share-code') shareCode();
