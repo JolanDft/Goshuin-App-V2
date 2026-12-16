@@ -65,8 +65,8 @@ const D = {
   'Remplacer toute ma collection': 'Replace my whole collection', 'Ce fichier n\'est pas une sauvegarde Goshuin': 'This file is not a Goshuin backup', 'Ce fichier n\'est pas une sauvegarde valide': 'This file is not a valid backup',
   // styles
   'Printemps': 'Spring', 'Été': 'Summer', 'Automne': 'Autumn', 'Hiver': 'Winter', 'Cerisiers en fleurs': 'Cherry blossoms', 'Plaine verdoyante': 'Green meadow', 'Érables rouges': 'Red maples',
-  'Neige & tsubaki': 'Snow & camellias', 'Mer turquoise': 'Turquoise sea', 'Fuji au matin': 'Fuji at dawn', 'Encre & bambou': 'Ink & bamboo', 'Pluie de juin': 'June rain', 'Lucioles': 'Fireflies',
-  'Néons sous la pluie': 'Neon in the rain', 'Lune & lapin': 'Moon & rabbit', 'Cerisiers la nuit': 'Cherry blossoms at night', 'Mer de nuages': 'Sea of clouds', 'Tunnel de glycines': 'Wisteria tunnel', 'Dragon d\'or': 'Golden dragon', 'Voie lactée': 'Milky Way', 'Coucher de soleil': 'Sunset', 'Bassin de carpes': 'Koi pond', 'Billes & néons': 'Balls & neon',
+  'Neige & tsubaki': 'Snow & camellias', 'Mer turquoise': 'Turquoise sea', 'Fuji au matin': 'Fuji at dawn', 'Encre & bambou': 'Ink & bamboo', 'Paravent d\'or': 'Golden screen', 'Lucioles': 'Fireflies',
+  'Néons sous la pluie': 'Neon in the rain', 'Lune & lapin': 'Moon & rabbit', 'Cerisiers la nuit': 'Cherry blossoms at night', 'Lanternes sur la mer': 'Lanterns on the sea', 'Tunnel de glycines': 'Wisteria tunnel', 'Renard à neuf queues': 'Nine-tailed fox', 'Voie lactée': 'Milky Way', 'Coucher de soleil': 'Sunset', 'Bassin de carpes': 'Koi pond', 'Billes & néons': 'Balls & neon',
   'Fête & feux d\'artifice': 'Festival & fireworks', 'Descendre ici': 'Get off here',
 };
 const NUM = (n, one, many) => `${n} ${+n > 1 ? many : one}`;
@@ -157,8 +157,8 @@ const SL = {
   'Sauvegarde exportée': 'Varnostna kopija izvožena', 'Importer la sauvegarde': 'Uvozi varnostno kopijo', 'Import en cours…': 'Uvažam…', 'Import terminé': 'Uvoz končan', 'Erreur de sauvegarde': 'Napaka varnostne kopije',
   'Remplacer toute ma collection': 'Zamenjaj celotno zbirko', 'Ce fichier n\'est pas une sauvegarde Goshuin': 'Ta datoteka ni varnostna kopija Goshuin', 'Ce fichier n\'est pas une sauvegarde valide': 'Ta datoteka ni veljavna varnostna kopija',
   'Printemps': 'Pomlad', 'Été': 'Poletje', 'Automne': 'Jesen', 'Hiver': 'Zima', 'Cerisiers en fleurs': 'Cvetoče češnje', 'Plaine verdoyante': 'Zelena ravnica', 'Érables rouges': 'Rdeči javorji',
-  'Neige & tsubaki': 'Sneg in kamelije', 'Mer turquoise': 'Turkizno morje', 'Fuji au matin': 'Fuji ob zori', 'Encre & bambou': 'Črnilo in bambus', 'Pluie de juin': 'Junijski dež', 'Lucioles': 'Kresnice',
-  'Néons sous la pluie': 'Neoni v dežju', 'Lune & lapin': 'Luna in zajec', 'Cerisiers la nuit': 'Nočne češnje', 'Mer de nuages': 'Morje oblakov', 'Tunnel de glycines': 'Tunel glicinij', 'Dragon d\'or': 'Zlati zmaj', 'Voie lactée': 'Rimska cesta', 'Coucher de soleil': 'Sončni zahod', 'Bassin de carpes': 'Ribnik s krapi', 'Billes & néons': 'Kroglice in neoni',
+  'Neige & tsubaki': 'Sneg in kamelije', 'Mer turquoise': 'Turkizno morje', 'Fuji au matin': 'Fuji ob zori', 'Encre & bambou': 'Črnilo in bambus', 'Paravent d\'or': 'Zlati paravan', 'Lucioles': 'Kresnice',
+  'Néons sous la pluie': 'Neoni v dežju', 'Lune & lapin': 'Luna in zajec', 'Cerisiers la nuit': 'Nočne češnje', 'Lanternes sur la mer': 'Lampijoni na morju', 'Tunnel de glycines': 'Tunel glicinij', 'Renard à neuf queues': 'Lisica z devetimi repi', 'Voie lactée': 'Rimska cesta', 'Coucher de soleil': 'Sončni zahod', 'Bassin de carpes': 'Ribnik s krapi', 'Billes & néons': 'Kroglice in neoni',
   'Fête & feux d\'artifice': 'Praznik in ognjemet', 'Descendre ici': 'Izstopi tukaj',
 };
 const SLR = [

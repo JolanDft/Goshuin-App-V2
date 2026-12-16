@@ -33,7 +33,7 @@ const THEMES = {
   okinawa: { name: 'Okinawa', sub: 'Mer turquoise' },
   fujisan: { name: 'Yamanashi', sub: 'Fuji au matin' },
   sumie: { name: 'Sumi-e', sub: 'Encre & bambou' },
-  ajisai: { name: 'Ajisai', sub: 'Pluie de juin' },
+  kinpaku: { name: 'Kinpaku', sub: 'Paravent d\'or' },
   hotaru: { name: 'Hotaru', sub: 'Lucioles', dark: 1 },
   neo: { name: 'Tokyo', sub: 'Néons sous la pluie', dark: 1 },
   tsukimi: { name: 'Tsukimi', sub: 'Lune & lapin', dark: 1 },
@@ -44,20 +44,22 @@ const THEMES = {
   matsuri: { name: 'Matsuri', sub: 'Fête & feux d\'artifice', dark: 1 },
   yozakura: { name: 'Yozakura', sub: 'Cerisiers la nuit', dark: 1 },
   fujidana: { name: 'Fujidana', sub: 'Tunnel de glycines' },
-  unkai: { name: 'Unkai', sub: 'Mer de nuages', dark: 1 },
-  ryujin: { name: 'Ryujin', sub: 'Dragon d\'or', dark: 1 },
+  toro: { name: 'Toro', sub: 'Lanternes sur la mer', dark: 1 },
+  kitsune: { name: 'Kitsune', sub: 'Renard à neuf queues', dark: 1 },
 };
-const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', pachinko: '#1a0e36', matsuri: '#1a0b2e', yozakura: '#0d0a24', fujidana: '#f8f2fc', unkai: '#1b1540', ryujin: '#070b22' };
+// anciens styles remplacés : un ami pas encore à jour peut encore envoyer leur nom
+const OLD_THEMES = { ajisai: 'kinpaku', unkai: 'toro', ryujin: 'kitsune' };
+const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', kinpaku: '#f3d48a', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', pachinko: '#1a0e36', matsuri: '#1a0b2e', yozakura: '#0d0a24', fujidana: '#f8f2fc', toro: '#0b1030', kitsune: '#0a1032' };
 const FX_THEMES = Object.keys(THEMES);
 // Styles à débloquer. Sumi-e (0 goshuin) est le style de base.
 const UNLOCK = {
   sakura: { months: [3, 4, 5], txt: 'mars – mai' }, natsu: { months: [6, 7, 8], txt: 'juin – aout' },
   aki: { months: [9, 10, 11], txt: 'sept. – nov.' }, fuyu: { months: [12, 1, 2], txt: 'déc. – févr.' },
   neo: { pref: 'Tokyo' }, fujisan: { pref: 'Yamanashi' }, okinawa: { pref: 'Okinawa' },
-  sumie: { gos: 0 }, ajisai: { gos: 5 }, tsukimi: { gos: 10 }, koi: { gos: 20 }, hotaru: { gos: 35 }, yuyake: { gos: 50 }, tanabata: { gos: 75 }, matsuri: { gos: 100 }, yozakura: { gos: 110 }, fujidana: { gos: 120 }, unkai: { gos: 135 }, ryujin: { gos: 150 },
+  sumie: { gos: 0 }, kinpaku: { gos: 5 }, tsukimi: { gos: 10 }, koi: { gos: 20 }, hotaru: { gos: 35 }, yuyake: { gos: 50 }, tanabata: { gos: 75 }, matsuri: { gos: 100 }, yozakura: { gos: 110 }, fujidana: { gos: 120 }, toro: { gos: 135 }, kitsune: { gos: 150 },
   pachinko: { yen: 100000 },
 };
-const STYLE_CATS = [['Collection', ['sumie', 'ajisai', 'tsukimi', 'koi', 'hotaru', 'yuyake', 'tanabata', 'matsuri', 'yozakura', 'fujidana', 'unkai', 'ryujin']], ['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Préfectures', ['neo', 'fujisan', 'okinawa']], ['Spéciaux', ['pachinko']]];
+const STYLE_CATS = [['Collection', ['sumie', 'kinpaku', 'tsukimi', 'koi', 'hotaru', 'yuyake', 'tanabata', 'matsuri', 'yozakura', 'fujidana', 'toro', 'kitsune']], ['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Préfectures', ['neo', 'fujisan', 'okinawa']], ['Spéciaux', ['pachinko']]];
 function progress() {
   const gos = S.purchases.filter(p => p.item === 'ecrit' || p.item === 'imprime');
   const prefOf = new Map(S.temples.map(t => [t.id, t.prefecture]));
@@ -845,7 +847,7 @@ const MAP_PAL = {
     label: '#1c2a3c', halo: 'rgba(255,255,255,.92)', shadow: '#5f7186', light: '#ffffff', accent: '#b0bfcf', relief: [0.4, 0.34, 0.12] },
   sumie: { bg: '#f3eee3', water: '#d9dcd8', wood: '#e1e0d4', grass: '#e9e7dc', res: '#efeadf', mw: '#d8d0c0', mwc: '#a8a090', road: '#fbf8f1', roadc: '#dcd4c4',
     label: '#1b1916', halo: 'rgba(250,247,240,.95)', shadow: '#6d665c', light: '#ffffff', accent: '#bdb4a4', relief: [0.3, 0.26, 0.1] },
-  ajisai: { bg: '#eef0f8', water: '#b8c6ee', wood: '#d2e2cc', grass: '#e0ebd8', res: '#eceef8', mw: '#c9b6f0', mwc: '#8f7bff', road: '#ffffff', roadc: '#d9ddf2',
+  fujidana: { bg: '#eef0f8', water: '#b8c6ee', wood: '#d2e2cc', grass: '#e0ebd8', res: '#eceef8', mw: '#b89ae8', mwc: '#7a5cc8', road: '#ffffff', roadc: '#d9ddf2',
     label: '#24283f', halo: 'rgba(255,255,255,.92)', shadow: '#6a6f92', light: '#ffffff', accent: '#b4b9d8', relief: [0.4, 0.34, 0.12] },
   hotaru: { bg: '#0a1f1f', water: '#061414', wood: '#102a20', grass: '#123022', res: '#0f2424', mw: '#6f9a3a', mwc: '#3a5a20', road: '#1d3a36', roadc: '#0f2826',
     label: '#d8f2c8', halo: 'rgba(7,26,28,.9)', shadow: '#000000', light: '#2a4a40', accent: '#142a28', relief: [0.5, 0.42, 0.15] },
@@ -877,11 +879,11 @@ const MAP_PAL = {
   fuyu: { bg: '#f1f5fa', water: '#b9cfe4', wood: '#e8eef4', grass: '#f0f4f8', res: '#eaeff5', mw: '#d6dfea', mwc: '#b8c6d6', road: '#ffffff', roadc: '#d6e0ea',
     label: '#2c3e52', halo: 'rgba(255,255,255,.95)', shadow: '#6b7f94', light: '#ffffff', accent: '#b4c2d2', relief: [0.4, 0.34, 0.12] },
 };
-// paliers 110 à 150 : cartes reprises des thèmes de nuit voisins
+// cartes reprises des thèmes voisins
 MAP_PAL.yozakura = { ...MAP_PAL.tanabata, mw: '#ff9ec4', mwc: '#a04a70' };
-MAP_PAL.fujidana = { ...MAP_PAL.ajisai, mw: '#b89ae8', mwc: '#7a5cc8' };
-MAP_PAL.unkai = { ...MAP_PAL.yuyake, mw: '#ffb48a' };
-MAP_PAL.ryujin = { ...MAP_PAL.tsukimi, mw: '#e8b84a', mwc: '#8a5a12' };
+MAP_PAL.kinpaku = { ...MAP_PAL.washi, water: '#9cc6c8', mw: '#e8806a', mwc: '#c9242f' };
+MAP_PAL.toro = { ...MAP_PAL.yuyake, mw: '#ffb765' };
+MAP_PAL.kitsune = { ...MAP_PAL.tsukimi, mw: '#8fd0ff', mwc: '#3a6aa8' };
 
 function softenStyle(st, P) {
   const drop = /building-3d|highway-shield|road_shield|one_way|hatching|highway-name-path|poi_r20|poi_r7/;
@@ -2053,7 +2055,7 @@ function paintFrBtn() {
 function paintFriend(el, id, d) {
   const p = d.profile || { id };
   // la page de l'ami s'affiche dans le thème qu'il a choisi (sans changer le mien)
-  const ft = p.stats?.theme;
+  const ft = OLD_THEMES[p.stats?.theme] || p.stats?.theme;
   if (THEMES[ft] && ft !== theme) applyTheme(ft, false);
   const full = !!d.temples;
   const ps = p.stats || {};

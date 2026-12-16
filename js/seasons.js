@@ -5,8 +5,8 @@
    fuyu   : neige sur trois profondeurs + branche enneigée et tsubaki rouges
    Faire défiler la page donne un coup de vent.
    De temps en temps, un visiteur traverse : oiseau, papillon, libellule, vol d'oies, grue… */
-import { ryujin } from './ryujin.js';
-export { g, W, H, gust, caches, cached, sprite };
+import { kinpaku, toro, kitsune } from './paliers.js';
+export { g, W, H, gust, cached, sprite };
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -408,13 +408,6 @@ function cached(key, fn) {
 }
 const blit = c => g.drawImage(c, 0, 0, W, H);
 const glowAt = (x, y, r, col, a = 1) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = a; g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha = 1; };
-function toriiShape(x, cx, base, w, h, col) {
-  x.fillStyle = col;
-  x.fillRect(cx - w * 0.36, base - h, w * 0.07, h); x.fillRect(cx + w * 0.29, base - h, w * 0.07, h);
-  x.fillRect(cx - w * 0.42, base - h * 0.74, w * 0.84, h * 0.055);
-  x.fillRect(cx - w * 0.5, base - h, w, h * 0.08);
-  x.fillStyle = '#1e1714'; x.beginPath(); x.moveTo(cx - w * 0.58, base - h - h * 0.02); x.quadraticCurveTo(cx, base - h - h * 0.07, cx + w * 0.58, base - h - h * 0.02); x.lineTo(cx + w * 0.54, base - h + h * 0.03); x.lineTo(cx - w * 0.54, base - h + h * 0.03); x.fill();
-}
 function fujiShape(x, cx, base, wd, ht, col, snow) {
   x.fillStyle = col; x.beginPath(); x.moveTo(cx - wd, base); x.quadraticCurveTo(cx - wd * 0.45, base - ht * 0.55, cx - wd * 0.15, base - ht); x.lineTo(cx + wd * 0.15, base - ht); x.quadraticCurveTo(cx + wd * 0.45, base - ht * 0.55, cx + wd, base); x.fill();
   x.fillStyle = snow; x.beginPath(); x.moveTo(cx - wd * 0.15, base - ht); x.lineTo(cx + wd * 0.15, base - ht); x.lineTo(cx + wd * 0.34, base - ht * 0.62);
@@ -531,35 +524,6 @@ const SCENES2 = {
       };
       enso(W * 0.2, H * 0.78, Math.min(70, W * 0.18), 14, 0, -1.2);
       enso(W * 0.16, H * 0.36, Math.min(46, W * 0.12), 17, 8, 2.2);
-    },
-  },
-  /* ---------- Ajisai : pluie de juin, hortensias ---------- */
-  ajisai: {
-    max: 70,
-    spawn: (p, first) => Object.assign(p, { x: rand(-20, W + 20), y: first ? rand(0, H) : rand(-40, -5), l: rand(10, 18), v: rand(280, 420), a: rand(0.25, 0.5) }),
-    update: (p, dt) => { p.y += p.v * dt; p.x -= (p.v * 0.15 + gust * 60) * dt; return p.y < H + 20; },
-    draw: p => { g.globalAlpha = p.a; g.strokeStyle = '#7f8fd0'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.l * 0.15, p.y + p.l); g.stroke(); g.globalAlpha = 1; },
-    back: t => {
-      // hortensias en bas (fixes) qui oscillent un peu sous la pluie
-      const cl = cached('aji' + W + 'x' + H, x => {
-        const cluster = (cx, cy, r, cols) => { for (let i = 0; i < 90; i++) { const a = Math.random() * 6.3, d = Math.sqrt(Math.random()) * r, px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d * 0.85; x.fillStyle = cols[i % cols.length]; for (let k = 0; k < 4; k++) { const b = k * Math.PI / 2 + 0.4; x.beginPath(); x.ellipse(px + Math.cos(b) * 3.4, py + Math.sin(b) * 3.4, 3.6, 2.5, b, 0, 7); x.fill(); } x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.arc(px, py, 0.9, 0, 7); x.fill(); } };
-        for (let i = 0; i < 9; i++) inkLeaf(x, Math.random() * W, H - 60 - Math.random() * 140, 50 + Math.random() * 20, -Math.PI / 2 + (Math.random() - 0.5) * 2.4, `rgba(${80 + Math.random() * 20},${140 + Math.random() * 20},${80},.95)`);
-        cluster(W * 0.15, H - 190, 54, ['#7d8df0', '#9aa6ff', '#6b6fd6', '#b4bbff']);
-        cluster(W * 0.45, H - 140, 44, ['#c08ae8', '#a35ad1', '#d8b4f4']);
-        cluster(W * 0.85, H - 210, 50, ['#f2a6c8', '#e58ab4', '#ffc8df']);
-        cluster(W * 0.68, H - 110, 36, ['#8fb2ff', '#a9c4ff', '#7d8df0']);
-      });
-      g.save(); g.translate(0, Math.sin(t * 1.4) * 1.2); g.drawImage(cl, 0, 0, W, H); g.restore();
-      // gouttes posées sur la vitre, qui glissent de temps en temps
-      if (!clouds.length) for (let i = 0; i < 16; i++) clouds.push({ x: rand(0, W), y: rand(0, H * 0.8), r: rand(3, 7), v: 0 });
-      for (const d of clouds) {
-        if (!d.v && Math.random() < 0.002) d.v = rand(30, 80);
-        if (d.v) { d.y += d.v / 60; if (d.y > H) { d.y = rand(0, H * 0.4); d.x = rand(0, W); d.v = 0; } }
-        g.fillStyle = 'rgba(170,185,235,.3)'; g.beginPath(); g.ellipse(d.x, d.y, d.r, d.r * 1.15, 0, 0, 7); g.fill();
-        g.strokeStyle = 'rgba(110,125,200,.35)'; g.lineWidth = 1; g.stroke();
-        g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(d.x - d.r * 0.35, d.y - d.r * 0.4, d.r * 0.25, 0, 7); g.fill();
-        if (d.v) { g.strokeStyle = 'rgba(170,185,235,.25)'; g.lineWidth = d.r * 0.6; g.beginPath(); g.moveTo(d.x, d.y - d.r); g.lineTo(d.x, d.y - d.r - 30); g.stroke(); }
-      }
     },
   },
   /* ---------- Hotaru : lucioles au bord de la rivière ---------- */
@@ -942,28 +906,12 @@ const SCENES2 = {
 };
 Object.assign(SCENES, SCENES2);
 
-/* ================= Paliers 110 à 150 goshuins : Yozakura, Unkai, Ryujin ================= */
-const lerp = (a, b, k) => a + (b - a) * k;
+/* ================= Yozakura et Fujidana (Kinpaku, Toro et Kitsune : paliers.js) ================= */
 function petalShape(s) {
   g.beginPath(); g.moveTo(0, -s);
   g.bezierCurveTo(s * 0.9, -s * 0.6, s * 0.7, s * 0.7, 0, s);
   g.bezierCurveTo(-s * 0.7, s * 0.7, -s * 0.9, -s * 0.6, 0, -s);
   g.fill();
-}
-// zuiun : nuage porte-bonheur cerclé d'or (sprite dessiné une fois)
-function zuiun(x, s, gold) {
-  const bumps = [[-60, 0, 26], [-30, -14, 30], [6, -20, 34], [42, -8, 28], [68, 4, 20]];
-  x.save(); x.translate(100 * s, 60 * s); x.scale(s, s);
-  x.beginPath(); bumps.forEach(([bx, by, r]) => { x.moveTo(bx + r, by); x.arc(bx, by, r, 0, Math.PI * 2); }); x.rect(-80, 0, 168, 22);
-  const gr = x.createLinearGradient(0, -50, 0, 22); gr.addColorStop(0, '#2b3f6b'); gr.addColorStop(1, '#152443');
-  x.fillStyle = gr; x.fill();
-  x.strokeStyle = gold; x.lineWidth = 2;
-  bumps.forEach(([bx, by, r]) => {
-    x.beginPath(); x.arc(bx, by, r, Math.PI * 1.05, Math.PI * 1.95); x.stroke();
-    x.beginPath(); for (let t = 0; t < 9; t += 0.25) { const rr = r * 0.55 * (1 - t / 10); x.lineTo(bx + Math.cos(t + 3.4) * rr, by + Math.sin(t + 3.4) * rr * 0.9 - 2); } x.stroke();
-  });
-  x.beginPath(); x.moveTo(-82, 22); x.lineTo(90, 22); x.stroke();
-  x.restore();
 }
 function sprite(key, w, h, fn) {
   if (caches.has(key)) return caches.get(key);
@@ -1114,62 +1062,7 @@ const SCENES3 = {
     },
   },
 
-  /* ---------- Unkai : mer de nuages à l'aube, le soleil se lève derrière un sommet ---------- */
-  unkai: {
-    max: 7,
-    // nappes de brume qui glissent au-dessus des nuages
-    spawn: (p, first) => Object.assign(p, { x: first ? rand(-W * 0.5, W) : -W * 0.6, y: rand(H * 0.62, H - 60), w: rand(W * 0.4, W * 0.8), h: rand(10, 22), v: rand(6, 14), a: rand(0.15, 0.3) }),
-    update: (p, dt) => { p.x += (p.v + gust * 60) * dt; return p.x < W + 20; },
-    draw: p => { const gr = g.createRadialGradient(p.x + p.w / 2, p.y, 0, p.x + p.w / 2, p.y, p.w / 2); gr.addColorStop(0, `rgba(255,236,230,${p.a})`); gr.addColorStop(1, 'rgba(255,236,230,0)'); g.fillStyle = gr; g.save(); g.translate(p.x + p.w / 2, p.y); g.scale(1, p.h / (p.w / 2)); g.beginPath(); g.arc(0, 0, p.w / 2, 0, 7); g.restore(); g.fill(); },
-    back(t) {
-      const hz = H * 0.6;
-      blit(cached('ukS' + W + 'x' + H, x => {
-        const gr = x.createLinearGradient(0, 0, 0, hz + 60); [[0, '#120d34'], [0.35, '#4b2a6e'], [0.62, '#c9577a'], [0.82, '#ff9b6e'], [1, '#ffd79a']].forEach(([o, c]) => gr.addColorStop(o, c));
-        x.fillStyle = gr; x.fillRect(0, 0, W, H);
-        for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * 0.7 * (1 - i / 90)})`; x.fillRect(Math.random() * W, Math.random() * hz * 0.4, 1.2, 1.2); }
-      }));
-      // le soleil se lève lentement puis redescend (cycle de 5 minutes), ses rayons tournent doucement
-      const k = (t % 300) / 300, sx = W * 0.64, sy = hz - 14 - 40 * Math.sin(k * Math.PI);
-      g.save(); g.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 20; i++) { const a = Math.PI + (i + 0.5) / 20 * Math.PI + Math.sin(t * 0.05) * 0.06; g.globalAlpha = 0.045 + 0.02 * Math.sin(t * 0.7 + i * 1.7); g.fillStyle = '#ffd296'; g.beginPath(); g.moveTo(sx, sy); g.arc(sx, sy, H, a - 0.035, a + 0.035); g.fill(); }
-      g.restore(); g.globalAlpha = 1;
-      glowAt(sx, sy, W * 0.6, 'rgba(255,200,130,.6)', 0.9);
-      g.fillStyle = '#fff4d6'; g.beginPath(); g.arc(sx, sy, Math.min(36, W * 0.09), 0, 7); g.fill();
-      // sommets et torii (fixes)
-      blit(cached('ukM' + W + 'x' + H, x => {
-        const m = (pts, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, H); pts.forEach(([a, b]) => x.lineTo(a * W, hz + b)); x.lineTo(W, H); x.fill(); };
-        m([[0, 20], [0.15, -50], [0.26, -30], [0.46, -90], [0.64, -20], [0.85, -50], [1, -10]], 'rgba(90,50,110,.55)');
-        m([[0, 0], [0.1, -50], [0.24, -128], [0.3, -118], [0.41, -50], [0.6, 0], [1, 30]], '#2a1c4a');
-        const sea = x.createLinearGradient(0, hz + 20, 0, H); sea.addColorStop(0, 'rgba(200,150,190,0)'); sea.addColorStop(0.15, '#c99ac0'); sea.addColorStop(1, '#f1d6e2');
-        x.fillStyle = sea; x.fillRect(0, hz + 20, W, H);
-        const px = W * 0.24, py = hz - 128;
-        x.fillStyle = 'rgba(255,230,235,.85)'; x.beginPath(); x.moveTo(px, py); x.lineTo(px - 14, py + 22); x.lineTo(px - 4, py + 17); x.lineTo(px + 4, py + 26); x.lineTo(px + 14, py + 16); x.lineTo(W * 0.3, hz - 118); x.fill();
-        x.fillStyle = '#e2412d'; x.save(); x.translate(px + 2, py - 12);
-        x.fillRect(-9, -2, 2.4, 14); x.fillRect(6.6, -2, 2.4, 14); x.fillRect(-12, -3, 24, 2.6); x.fillRect(-9, 2, 18, 1.8);
-        x.restore();
-      }));
-      glowAt(W * 0.24 + 2, hz - 136, 26, 'rgba(255,120,80,.45)', 0.7 + 0.3 * Math.sin(t * 1.3));
-      // mer de nuages : six rangées qui défilent à des vitesses différentes (parallaxe) et se soulèvent doucement
-      for (let r = 0; r < 6; r++) {
-        const row = cached('ukR' + r + 'x' + W + 'x' + H, x => {
-          const y = hz + 10 + r * 26 + r * r * 4, s = 0.7 + r * 0.34, a = 0.5 + r * 0.08;
-          for (let px = 0; px < W; px += (34 + Math.random() * 40) * s) {
-            const cx = px, rr = 26 * s * (0.6 + Math.random() * 0.7);
-            const cy = y + (Math.random() - 0.5) * 10 * s;
-            for (const ox of [-W, 0, W]) {
-              const gr = x.createRadialGradient(cx + ox - rr * 0.2, cy - rr * 0.7, 0, cx + ox, cy, rr * 1.6);
-              gr.addColorStop(0, `rgba(255,238,228,${a})`); gr.addColorStop(0.5, `rgba(250,192,202,${a * 0.9})`); gr.addColorStop(1, `rgba(150,110,170,${a * 0.6})`);
-              x.fillStyle = gr; x.beginPath(); x.ellipse(cx + ox, cy, rr * 1.5, rr * 0.75, 0, 0, 7); x.fill();
-            }
-          }
-        });
-        const off = ((t * (3 + r * 3.5) + gust * 40) % W + W) % W, bob = Math.sin(t * 0.4 + r) * 2;
-        g.drawImage(row, off - W, bob, W, H); g.drawImage(row, off, bob, W, H);
-      }
-    },
-  },
-
-  ryujin,
+  kinpaku, toro, kitsune,
 };
 Object.assign(SCENES, SCENES3);
 
@@ -1220,7 +1113,6 @@ const V2 = {
     if (k > 4.6) v.x = 1e6;
   },
   // escargot qui avance (lentement) en bas
-  snail: v => { const y = H - 64, s = Math.sin(v.t * 2) * 1.5; g.save(); g.translate(v.x, y); g.fillStyle = '#c9b49a'; g.beginPath(); g.moveTo(-16, 6); g.lineTo(18 + s, 6); g.quadraticCurveTo(24 + s, 4, 22 + s, -2); g.lineTo(-10, 2); g.fill(); g.strokeStyle = '#c9b49a'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(18 + s, -1); g.lineTo(22 + s, -12); g.moveTo(16 + s, -1); g.lineTo(16 + s, -11); g.stroke(); g.fillStyle = '#9b7a5a'; g.beginPath(); g.arc(-2, -4, 11, 0, 7); g.fill(); g.strokeStyle = '#6b4a2a'; g.lineWidth = 1.5; g.beginPath(); g.arc(-2, -4, 7, 0, 5); g.stroke(); g.beginPath(); g.arc(-2, -4, 3.5, 0, 5); g.stroke(); g.restore(); },
   // grenouille qui saute de feuille en feuille
   frog: v => { const hop = Math.max(0, Math.sin(v.t * 3)), y = H - (v.gk || 120) - hop * 40; g.save(); g.translate(v.x, y); g.fillStyle = v.col || '#5aa84a'; g.beginPath(); g.ellipse(0, 0, 11, 8, 0, 0, 7); g.fill(); g.beginPath(); g.arc(-5, -7, 3.6, 0, 7); g.arc(5, -7, 3.6, 0, 7); g.fill(); g.fillStyle = v.eye || '#fff'; g.beginPath(); g.arc(-5, -7, 1.8, 0, 7); g.arc(5, -7, 1.8, 0, 7); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(-5, -7, 0.9, 0, 7); g.arc(5, -7, 0.9, 0, 7); g.fill(); g.strokeStyle = v.col || '#5aa84a'; g.lineWidth = 3; g.beginPath(); g.moveTo(-8, 4); g.lineTo(-14 - hop * 6, 8 + hop * 6); g.moveTo(8, 4); g.lineTo(14 + hop * 6, 8 + hop * 6); g.stroke(); g.restore(); v.speed = hop > 0.05 ? 1.6 : 0.05; },
   // nuée : toutes les lucioles s'allument ensemble
@@ -1247,7 +1139,7 @@ const V2 = {
   magpies: v => { for (let i = 0; i < 8; i++) { const f = i / 7, x = v.x - i * 20, y = v.y - Math.sin(f * Math.PI) * 30; bird(x, y, 0.9, v.t * 8 + i * 0.5, '#0b0a1e', { wing: '#dfe6ff', beak: '#0b0a1e' }); } },
 };
 Object.assign(VISITORS, V2);
-const SPEED2 = { crows: 70, plane: 60, petal: 0, fox: 70, omikuji: 50, turtle: 26, fishes: 55, crab: 30, shinkansen: 300, boat: 16, inkcrane: 40, inkdrop: 0, snail: 9, frog: 30, swarm: 0, train: 420, cat: 34, flash: 0, bats: 90, veil: 22, shooting: 0, magpies: 60 };
+const SPEED2 = { crows: 70, plane: 60, petal: 0, fox: 70, omikuji: 50, turtle: 26, fishes: 55, crab: 30, shinkansen: 300, boat: 16, inkcrane: 40, inkdrop: 0, frog: 30, swarm: 0, train: 420, cat: 34, flash: 0, bats: 90, veil: 22, shooting: 0, magpies: 60 };
 const Y2 = { crows: [0.15, 0.4], plane: [0.06, 0.18], fishes: [0.4, 0.75], turtle: [0.4, 0.75], inkcrane: [0.15, 0.4], bats: [0.12, 0.35], magpies: [0.3, 0.45] };
 const NOFLIP = new Set(['petal', 'drop', 'whirl', 'moon', 'inkdrop', 'swarm', 'flash', 'shooting', 'veil', 'dragonfly']);
 
@@ -1259,14 +1151,14 @@ const SCENE_VISITORS = {
   okinawa: [['turtle', {}], ['fishes', {}], ['crab', {}], ['turtle', {}], ['fishes', {}]],
   fujisan: [['shinkansen', {}], ['crane', {}], ['boat', {}], ['bird', { col: '#3b4a5a' }], ['shinkansen', {}]],
   sumie: [['inkcrane', {}], ['inkdrop', {}], ['inkcrane', {}], ['whirl', {}], ['inkdrop', {}]],
-  ajisai: [['snail', {}], ['butterfly', { col: '#c8d0ff' }], ['snail', {}]],
   hotaru: [['swarm', {}], ['frog', { col: '#0a1a14', eye: '#c8ff9a', gk: 40 }], ['swarm', {}], ['shooting', {}]],
   neo: [['train', {}], ['cat', {}], ['flash', {}], ['train', {}], ['cat', {}]],
   tsukimi: [['bats', {}], ['shooting', {}], ['bats', {}]],
   tanabata: [['shooting', {}], ['magpies', {}], ['shooting', {}], ['shooting', {}]],
   yuyake: [['crows', {}], ['plane', {}], ['crows', {}]],
   yozakura: [['shooting', {}], ['petal', {}]],
-  unkai: [['shooting', {}]],
+  toro: [['shooting', {}]],
+  kitsune: [['shooting', {}]],
   koi: [['dragonfly', {}], ['petal', {}], ['dragonfly', { body: '#3a7ad6', head: '#2a5ab0' }], ['petal', {}]],
 };
 function visit(dt, now) {

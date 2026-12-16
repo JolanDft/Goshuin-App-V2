@@ -17,7 +17,7 @@ Je suis Jolan (GitHub **JolanDft**). Réponds-moi toujours **en français**, cou
 
 ## Technique
 - PWA en JavaScript vanilla (ES modules), sans framework ni build. Tester en local : `python -m http.server 8000` puis http://localhost:8000.
-- `js/app.js` : toute l'interface. `js/cloud.js` : Supabase. `js/db.js` : IndexedDB. `js/seasons.js` : fonds animés (canvas). `js/fx.js` : Matsuri. `js/i18n.js` : langues. `css/style.css` : thèmes et animations.
+- `js/app.js` : toute l'interface. `js/cloud.js` : Supabase. `js/db.js` : IndexedDB. `js/seasons.js` : fonds animés (canvas) ; `js/paliers.js` : scènes Kinpaku, Toro, Kitsune. `js/fx.js` : Matsuri. `js/i18n.js` : langues. `css/style.css` : thèmes et animations.
 - Un style (thème) se déclare à plusieurs endroits : `THEMES`, `THEME_BG`, `MAP_PAL`, `UNLOCK`, `STYLE_CATS` dans `app.js` ; la couleur dans le script de tête de `index.html` ; le bloc `[data-theme="…"]` et `.theme-swatch.t-…` dans `style.css` ; la scène dans `seasons.js` ; le sous-titre dans `i18n.js`.
-- Styles à débloquer (`UNLOCK`) : Collection = paliers de goshuins (Sumi-e 0 … Ryujin 150), Saisons = goshuin daté de la saison, Préfectures = goshuin ou goshuincho de la préfecture, Spéciaux = Pachinko à 100 000 ¥. Mode développeur (compte @decoullanges) : tout ouvert.
+- Styles à débloquer (`UNLOCK`) : Collection = paliers de goshuins (Sumi-e 0 … Kitsune 150), Saisons = goshuin daté de la saison, Préfectures = goshuin ou goshuincho de la préfecture, Spéciaux = Pachinko à 100 000 ¥. Mode développeur (compte @decoullanges) : tout ouvert.
 - Supabase (région Europe) : projet `vukcaoziasebbkbyntdz`, clé publique dans `js/cloud.js`. Edge Function `push` pour les notifications (pas encore testée en vrai).
