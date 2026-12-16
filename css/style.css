@@ -1178,3 +1178,18 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 [data-theme="ryujin"] .btn.primary, [data-theme="ryujin"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
 [data-theme="ryujin"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
 [data-theme="ryujin"] .tab.on { color: var(--accent); text-shadow: 0 0 10px #f3c76399; }
+[data-theme="fujidana"] {
+  --bg: #f8f2fc; --bg-2: #efe6f8; --card: rgba(255,255,255,.9); --ink: #2e2440; --ink-2: #74688e; --line: #e2d8f2;
+  --accent: #7a5cc8; --accent-2: #b07ad8; --accent-soft: #ece4fa; --gold: #e8c87a; --gold-soft: #f6eedc; --on-accent: #fff;
+  --shadow: 0 8px 24px rgba(60,40,90,.13); --shadow-s: 0 2px 10px rgba(60,40,90,.09); --glass: rgba(255,255,255,.9);
+  --paper: linear-gradient(180deg, #fffaf2 0, #efe6f8 100%);
+  color-scheme: light;
+}
+.theme-swatch.t-fujidana i { background: radial-gradient(ellipse 9% 34% at 22% 30%, #8a6ad6 0 60%, transparent 62%), radial-gradient(ellipse 9% 44% at 50% 36%, #b89ae8 0 60%, transparent 62%), radial-gradient(ellipse 9% 30% at 78% 28%, #9a7ae0 0 60%, transparent 62%), linear-gradient(180deg, #fffaf2, #efe6f8); }
+[data-theme="fujidana"] .page-title { background: linear-gradient(90deg, #7a5cc8, #b89ae8 45%, #d8a8e8 60%, #7a5cc8); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 8s linear infinite; }
+[data-theme="fujidana"] .page-title .seal, [data-theme="fujidana"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
+[data-theme="fujidana"] .page-title .seal { color: var(--accent); }
+[data-theme="fujidana"] .fab { background: linear-gradient(150deg, #9a7ae0, #7a5cc8); color: var(--on-accent); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(0,0,0,.18); }
+[data-theme="fujidana"] .b-money { background: linear-gradient(120deg, #9a7ae0, #c9b4f5, #fff6e0, #b89ae8); background-size: 300% 300%; animation: mt-flow 9s ease infinite; color: #241640; }
+[data-theme="fujidana"] .btn.primary, [data-theme="fujidana"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
+[data-theme="fujidana"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }

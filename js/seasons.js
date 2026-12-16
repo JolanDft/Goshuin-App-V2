@@ -955,7 +955,71 @@ function sprite(key, w, h, fn) {
   fn(x); c.w = w; c.h = h; caches.set(key, c); return c;
 }
 
+// grappe de glycine : cascade de petites fleurs, violet à la base, presque blanche à la pointe
+function fjRaceme(x, L, s, a) {
+  for (let k = 0; k < L; k += 3.2 * s) {
+    const f = k / L, w = (1 - f * 0.8) * 11 * s, cx = 20 * s + Math.sin(f * 2.2) * (Math.random() - 0.5) * 10 * f, cy = k + 4;
+    for (let j = 0; j < 3; j++) {
+      const px = cx + (Math.random() - 0.5) * w * 2, py = cy + (Math.random() - 0.5) * 4;
+      const col = f < 0.45 ? [128 + Math.random() * 30, 96 + Math.random() * 30, 214] : f < 0.8 ? [178 + Math.random() * 25, 152 + Math.random() * 25, 236] : [232, 222, 252];
+      x.fillStyle = `rgba(${col[0] | 0},${col[1] | 0},${col[2] | 0},${a})`;
+      x.beginPath(); x.ellipse(px, py, 3.4 * s * (1 - f * 0.4), 2.4 * s * (1 - f * 0.4), Math.random() * 3, 0, 7); x.fill();
+      if (Math.random() < 0.3) { x.fillStyle = `rgba(255,255,255,${a * 0.7})`; x.beginPath(); x.arc(px - 1, py - 1, s, 0, 7); x.fill(); }
+    }
+  }
+}
+
 const SCENES3 = {
+  /* ---------- Fujidana : tunnel de glycines en pleine lumière ---------- */
+  fujidana: {
+    max: 30,
+    spawn: (p, first) => Object.assign(p, {
+      x: rand(-20, W + 20), y: first ? rand(40, H) : rand(30, 90), s: rand(2.4, 4), vy: rand(16, 32), vx: rand(-6, 12),
+      rot: rand(0, 6.3), vr: rand(-2, 2), flip: rand(0, 6.3), vf: rand(2, 4), sw: rand(0.6, 1.4), ph: rand(0, 6.3),
+      c: pick(['#9a7ae0', '#b89ae8', '#c9b4f5', '#8a6ad6', '#e2d6fb']), a: rand(0.6, 0.95),
+    }),
+    update: (p, dt, t) => {
+      p.y += p.vy * dt; p.x += (p.vx + Math.sin(t * p.sw + p.ph) * 14 + gust * 110) * dt;
+      p.rot += p.vr * dt; p.flip += p.vf * dt;
+      return p.y < H + 20 && p.x < W + 40 && p.x > -60;
+    },
+    draw: p => { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(Math.cos(p.flip), 1); g.globalAlpha = p.a; g.fillStyle = p.c; g.beginPath(); g.ellipse(0, 0, p.s, p.s * 0.62, 0, 0, 7); g.fill(); g.restore(); },
+    tap(x, y) { for (let i = 0; i < 14; i++) parts.push(Object.assign(this.spawn({}, true), { x: x + rand(-20, 20), y: y + rand(-20, 10), vx: rand(-40, 40), vy: rand(10, 40) })); },
+    back(t) {
+      blit(cached('fjS' + W + 'x' + H, x => {
+        const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#fffaf2'); gr.addColorStop(0.5, '#f6effc'); gr.addColorStop(1, '#ece2f8');
+        x.fillStyle = gr; x.fillRect(0, 0, W, H);
+        // sol couvert de pétales, avec quelques touffes de fleurs tombées
+        const gd = x.createLinearGradient(0, H * 0.78, 0, H); gd.addColorStop(0, 'rgba(214,198,240,0)'); gd.addColorStop(1, 'rgba(206,188,236,.85)');
+        x.fillStyle = gd; x.fillRect(0, H * 0.78, W, H);
+        for (let i = 0; i < 420; i++) { const y = H * 0.8 + Math.random() * H * 0.2, xx = Math.random() * W; x.fillStyle = `rgba(${150 + Math.random() * 70 | 0},${120 + Math.random() * 60 | 0},${220 + Math.random() * 30 | 0},${0.3 + Math.random() * 0.5})`; x.beginPath(); x.ellipse(xx, y, 2 + Math.random() * 2.4, 1 + Math.random() * 1.2, Math.random() * 3, 0, 7); x.fill(); }
+      }));
+      // soleil et rayons qui scintillent
+      const sg = g.createRadialGradient(W * 0.78, 40, 0, W * 0.78, 40, H * 0.5); sg.addColorStop(0, 'rgba(255,244,210,.8)'); sg.addColorStop(1, 'rgba(255,244,210,0)');
+      g.fillStyle = sg; g.fillRect(0, 0, W, H);
+      g.save(); g.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 7; k++) { g.globalAlpha = 0.025 + 0.02 * Math.sin(t * 0.5 + k * 1.3); g.fillStyle = '#fff3d6'; const x0 = W * 0.4 + k * W * 0.12; g.beginPath(); g.moveTo(x0, -10); g.lineTo(x0 + 26, -10); g.lineTo(x0 - W * 0.33, H); g.lineTo(x0 - W * 0.45, H); g.fill(); }
+      g.restore(); g.globalAlpha = 1;
+      // grappes du fond (pâles, fixes), treille, puis grappes proches qui se balancent
+      blit(cached('fjF' + W + 'x' + H, x => {
+        for (let i = 0; i < 30; i++) { const cx = Math.random() * W, side = Math.abs(cx - W / 2) / (W / 2); x.save(); x.translate(cx - 12, 40 + Math.random() * 20); fjRaceme(x, 60 + side * H * 0.32 + Math.random() * 60, 0.6, 0.35); x.restore(); }
+      }));
+      blit(cached('fjT' + W + 'x' + H, x => {
+        x.strokeStyle = 'rgba(92,68,60,.85)'; x.lineWidth = 6; x.beginPath(); x.moveTo(-10, 36); x.lineTo(W + 10, 26); x.stroke();
+        x.lineWidth = 3; for (let xx = -20; xx < W + 20; xx += 48) { x.beginPath(); x.moveTo(xx, 14); x.lineTo(xx + 24, 60); x.stroke(); }
+        x.fillStyle = 'rgba(110,150,90,.55)'; for (let i = 0; i < 80; i++) { x.beginPath(); x.ellipse(Math.random() * W, 22 + Math.random() * 34, 8, 3, Math.random() * 3, 0, 7); x.fill(); }
+      }));
+      const n = Math.round(W / 18);
+      for (let i = 0; i < n; i++) {
+        const cx = i * W / (n - 1), side = Math.abs(cx - W / 2) / (W / 2), L = 50 + side * side * H * 0.62 + ((i * 37) % 50);
+        const sp = sprite('fjR' + i + 'x' + Math.round(L) + 'x' + dpr, 40, L + 12, x => fjRaceme(x, L, 1, 0.88));
+        const a = Math.sin(t * 0.8 + i * 0.7) * 0.035 + Math.sin(t * 1.9 + i) * 0.01 + gust * 0.12;
+        g.save(); g.translate(cx, 30 + ((i * 13) % 20)); g.rotate(a); g.drawImage(sp, -20, 0, 40, L + 12); g.restore();
+      }
+      // taches de soleil qui passent
+      for (let k = 0; k < 6; k++) { const x = ((k * 97 + t * (6 + k)) % (W + 80)) - 40, y = H * (0.25 + 0.1 * k) + Math.sin(t * 0.4 + k) * 20, r = 30 + k * 4, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(255,252,232,${0.45 + 0.25 * Math.sin(t + k)})`); gr.addColorStop(1, 'rgba(255,252,232,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    },
+  },
   /* ---------- Yozakura : cerisiers la nuit, lanternes qui se balancent, reflets dans l'eau ---------- */
   yozakura: {
     max: 26,

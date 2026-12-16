@@ -6,9 +6,9 @@ export const STATIONS = {
   sakura: ['桜', 'SAKURA'], natsu: ['夏野', 'NATSU'], aki: ['紅葉', 'AKI'], fuyu: ['雪国', 'FUYU'],
   okinawa: ['沖縄', 'OKINAWA'], fujisan: ['富士山', 'FUJISAN'], sumie: ['墨絵', 'SUMI-E'], ajisai: ['紫陽花', 'AJISAI'],
   hotaru: ['蛍', 'HOTARU'], neo: ['新宿', 'NEO TOKYO'], tsukimi: ['月見', 'TSUKIMI'], tanabata: ['七夕', 'TANABATA'],
-  yuyake: ['夕焼け', 'YUYAKE'], koi: ['鯉の池', 'KOI NO IKE'], pachinko: ['パチンコ', 'PACHINKO'], matsuri: ['祭', 'MATSURI'], yozakura: ['夜桜', 'YOZAKURA'], unkai: ['雲海', 'UNKAI'], ryujin: ['龍神', 'RYUJIN'],
+  yuyake: ['夕焼け', 'YUYAKE'], koi: ['鯉の池', 'KOI NO IKE'], pachinko: ['パチンコ', 'PACHINKO'], matsuri: ['祭', 'MATSURI'], yozakura: ['夜桜', 'YOZAKURA'], fujidana: ['藤棚', 'FUJIDANA'], unkai: ['雲海', 'UNKAI'], ryujin: ['龍神', 'RYUJIN'],
 };
-const KANJI = { sakura: '桜', natsu: '夏', aki: '秋', fuyu: '冬', okinawa: '沖', fujisan: '富', sumie: '墨', ajisai: '紫', hotaru: '蛍', neo: '新', tsukimi: '月', tanabata: '七', yuyake: '夕', koi: '鯉', pachinko: '玉', matsuri: '祭', yozakura: '夜', unkai: '雲', ryujin: '龍' };
+const KANJI = { sakura: '桜', natsu: '夏', aki: '秋', fuyu: '冬', okinawa: '沖', fujisan: '富', sumie: '墨', ajisai: '紫', hotaru: '蛍', neo: '新', tsukimi: '月', tanabata: '七', yuyake: '夕', koi: '鯉', pachinko: '玉', matsuri: '祭', yozakura: '夜', fujidana: '藤', unkai: '雲', ryujin: '龍' };
 const LINE = ['#ff7a45', '#e2557f', '#2f9a6a', '#3a7ad6'];
 
 // petit « clic » de vibration (iPhone : astuce de l'interrupteur, Android : vibrate)
