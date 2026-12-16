@@ -16,11 +16,21 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" crossorigin="">
   <link rel="stylesheet" href="css/style.css">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('theme') || 'washi';</script>
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="" defer></script>
+  <link rel="modulepreload" href="js/app.js">
+  <link rel="modulepreload" href="js/db.js">
+  <link rel="modulepreload" href="js/data.js">
+  <link rel="modulepreload" href="js/japan-map.js">
+  <link rel="modulepreload" href="js/editor.js">
+  <link rel="modulepreload" href="js/book3d.js">
+  <link rel="modulepreload" href="js/fx.js">
+  <link rel="modulepreload" href="js/seasons.js">
+  <link rel="modulepreload" href="js/cloud.js">
+  <link rel="modulepreload" href="js/i18n.js">
+  <!-- Polices et carte : chargées à côté, sans retarder l'affichage (crossorigin : pour que sw.js puisse les garder) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" crossorigin="" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" crossorigin="" media="print" onload="this.media='all'">
+  <script id="maplib" src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="" async></script>
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -32,12 +42,12 @@
       <div class="ex-top">
         <div class="ex-bar">
           <label class="ex-search">
-            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-            <input type="search" id="q" placeholder="Temple, ville, préfecture" autocomplete="off" enterkeyhint="search">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+            <input type="search" id="q" aria-label="Rechercher" placeholder="Temple, ville, préfecture" autocomplete="off" enterkeyhint="search">
             <button type="button" class="q-clear" id="q-clear" aria-label="Effacer" hidden>✕</button>
           </label>
           <button class="round-btn" id="filter-btn" aria-label="Filtres">
-            <svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg><b id="filter-count" hidden></b>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg><b id="filter-count" hidden></b>
           </button>
           <button class="round-btn" id="mode-btn" aria-label="Afficher la liste"></button>
         </div>
@@ -52,8 +62,8 @@
         <div class="ex-list-head">
           <div id="list-summary"></div>
           <label class="sort-pill">
-            <svg viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>
-            <select id="sort">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>
+            <select id="sort" aria-label="Trier">
               <option value="recent">Date décroissante</option>
               <option value="old">Date croissante</option>
               <option value="rating">Note décroissante</option>
@@ -68,7 +78,7 @@
         <div id="results" class="cards"></div>
       </div>
       <button class="round-btn map-fit" id="map-fit" aria-label="Voir tout">
-        <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
       </button>
       <div class="map-empty" id="map-empty" hidden></div>
       <div class="peek" id="peek" hidden></div>
@@ -93,16 +103,16 @@
   <nav class="tabbar">
     <i class="tab-ind" aria-hidden="true"></i>
     <button class="tab" data-tab="explore" data-go="#/explore">
-      <svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span>Explorer</span>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span>Explorer</span>
     </button>
     <button class="tab" data-tab="books" data-go="#/books">
-      <svg viewBox="0 0 24 24"><path d="M3 5l4-1 5 1 5-1 4 1v15l-4-1-5 1-5-1-4 1zM7 4v15M12 5v15M17 4v15"/></svg><span>Carnets</span>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5l4-1 5 1 5-1 4 1v15l-4-1-5 1-5-1-4 1zM7 4v15M12 5v15M17 4v15"/></svg><span>Carnets</span>
     </button>
     <button class="tab" data-tab="social" data-go="#/social">
-      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.5"/><path d="M3 20c.5-3.6 3-5.6 6-5.6s5.5 2 6 5.6M15.5 14.6c2.8-.3 4.9 1.4 5.5 4.6"/></svg><span>Social</span>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.5"/><path d="M3 20c.5-3.6 3-5.6 6-5.6s5.5 2 6 5.6M15.5 14.6c2.8-.3 4.9 1.4 5.5 4.6"/></svg><span>Social</span>
     </button>
     <button class="tab" data-tab="bilan" data-go="#/bilan">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.3 3.9-6.6 8-6.6s7.4 2.3 8 6.6"/></svg><span>Profil</span>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.3 3.9-6.6 8-6.6s7.4 2.3 8 6.6"/></svg><span>Profil</span>
     </button>
   </nav>
 

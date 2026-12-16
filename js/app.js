@@ -1,10 +1,10 @@
 import * as db from './db.js';
 import { PREFECTURES, matchPrefecture, ITEMS, KINDS, TOAT_MAX, cleanName } from './data.js';
 import { JAPAN_VIEWBOX, INSET, PREF_PATHS, PREF_BOUNDS } from './japan-map.js';
-import { editPhoto } from './editor.js';
+import { editPhoto as openEditor } from './editor.js';
 import { mountAccordion } from './book3d.js';
-import { setFireworks } from './fx.js';
-import { setSeason } from './seasons.js';
+import { setFireworks, pauseFireworks } from './fx.js';
+import { setSeason, pauseSeason } from './seasons.js';
 import * as cloud from './cloud.js';
 import { startI18n, LOC, LANG } from './i18n.js';
 startI18n();
@@ -91,9 +91,20 @@ const APP_VERSION = '2.4';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
-  const on = animOn();
+  const on = animOn() && !lessMotion();
   setFireworks(theme === 'matsuri' && on);
   setSeason(on ? theme : null);
+}
+const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Fond animé en pause dès qu'il est entièrement caché : tout le téléphone est pour la carte, le carnet ou la photo
+function syncFx() {
+  const hidden = (S.view === 'explore' && S.mode === 'map') || S.view === 'book' || !!document.querySelector('.viewer, .editor');
+  pauseFireworks(hidden); pauseSeason(hidden);
+}
+async function editPhoto(...a) {
+  const p = openEditor(...a);
+  syncFx();
+  try { return await p; } finally { syncFx(); }
 }
 let theme = THEMES[localStorage.getItem('theme')] ? localStorage.getItem('theme') : 'sumie';
 // Animations (feux d'artifice, effets du thème) : on peut les couper si le téléphone rame
@@ -153,6 +164,9 @@ const ICONS = {
 /* ---------- Petits outils ---------- */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+// Ajoute une classe après avoir fixé l'état de départ : la transition joue à coup sûr
+const reveal = (el, cls) => { void el.offsetWidth; el.classList.add(cls); };
+const EASE_OUT = 'cubic-bezier(.23, 1, .32, 1)';
 // Lettres à macron (ō, ū…) affichées sans accent : les polices japonaises ne les ont pas
 const MACR = /[\u0100-\u017F\u01CD-\u01DC\u0302\u0304\u0306ÂâÎîÔôÛû]/;
 const deMacron = s => { s = String(s ?? ''); return MACR.test(s) ? s.normalize('NFD').replace(/([AaEeIiOoUu])[\u0304\u0306]/g, '$1').replace(/([AaIiOoUu])\u0302/g, '$1').normalize('NFC') : s; };
@@ -310,12 +324,15 @@ function thumbURL(id, max) {
   return thumbCache.get(key);
 }
 function forgetPhoto(id) {
-  urlCache.delete(id); dimCache.delete(id);
+  urlCache.delete(id); dimCache.delete(id); markerSig = '';
   [THUMB_SMALL, THUMB_BIG].forEach(m => thumbCache.delete(`${id}@${m}`));
 }
+// Fabrique seulement les miniatures qui manquent
 async function warmThumbs() {
-  const ids = await db.allKeys('photos').catch(() => []);
+  const [ids, done] = await Promise.all([db.allKeys('photos'), db.allKeys('thumbs')]).catch(() => [[], []]);
+  const have = new Set(done);
   for (const id of ids) {
+    if (have.has(`${id}@${THUMB_SMALL}`)) continue;
     await thumbURL(id, THUMB_SMALL);
     await new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 300 }));
   }
@@ -341,13 +358,23 @@ const isTriple = (d, g) => !!g?.fold3 || (d && d.w > d.h * 1.8);
 const pageCount = (dims, gs = []) => dims.reduce((n, d, i) => n + (isWide(d) && !isTriple(d, gs[i]) ? 2 : 1), 0);
 const pagesTxt = n => `${n} page${n > 1 ? 's' : ''}`;
 
+async function hydratePhoto(img) {
+  if (img.src) return;
+  const big = img.closest('.view-detail, .viewer, .sheet');
+  const u = await thumbURL(img.dataset.photo, big ? THUMB_BIG : THUMB_SMALL);
+  if (u) img.src = u; else img.closest('.thumb, .cover')?.classList.add('missing');
+}
+// Les photos se chargent un peu avant d'arriver à l'écran, pas toutes d'un coup
+const photoWatch = new WeakMap();
 function hydratePhotos(root) {
-  $$('img[data-photo]', root).forEach(async img => {
-    if (img.src) return;
-    const big = img.closest('.view-detail, .viewer, .sheet');
-    const u = await thumbURL(img.dataset.photo, big ? THUMB_BIG : THUMB_SMALL);
-    if (u) img.src = u; else img.closest('.thumb, .cover')?.classList.add('missing');
-  });
+  photoWatch.get(root)?.disconnect();
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    io.unobserve(e.target);
+    $$('img[data-photo]', e.target).forEach(hydratePhoto);
+  }), { root: root.closest('.ex-list, .sheet-body'), rootMargin: '900px 0px' });
+  photoWatch.set(root, io);
+  $$('img[data-photo]', root).forEach(img => io.observe(img.closest('.card, .shot') || img.parentElement));
 }
 
 async function compress(file, max = 1600, quality = 0.82) {
@@ -385,15 +412,17 @@ function viewer(ids, start = 0) {
   let i = start;
   const el = document.createElement('div');
   el.className = 'viewer';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Photo');
   el.innerHTML = `<img alt="" draggable="false"><button class="icon-btn v-close" aria-label="Fermer">✕</button>
     ${ids.length > 1 ? '<button class="icon-btn v-prev" aria-label="Précédente">‹</button><button class="icon-btn v-next" aria-label="Suivante">›</button>' : ''}
     <div class="v-count"></div>`;
   document.body.appendChild(el);
+  syncFx();
   const img = $('img', el);
   // Zoom : z = échelle, x/y = décalage
   let z = 1, x = 0, y = 0;
   const apply = (anim = false) => {
-    img.style.transition = anim ? 'transform .2s' : 'none';
+    img.style.transition = anim ? `transform .25s ${EASE_OUT}` : 'none';
     img.style.transform = `translate(${x}px, ${y}px) scale(${z})`;
   };
   const clamp = () => {
@@ -415,8 +444,24 @@ function viewer(ids, start = 0) {
     img.src = /^(https?:|blob:)/.test(ids[i]) ? ids[i] : await photoURL(ids[i]);
     $('.v-count', el).textContent = ids.length > 1 ? `${i + 1} / ${ids.length}` : '';
   };
-  const go = d => { i = (i + d + ids.length) % ids.length; show(); };
-  const close = () => { el.remove(); window.removeEventListener('popstate', close); };
+  // la photo suivante arrive du côté vers lequel on glisse
+  const go = async d => {
+    i = (i + d + ids.length) % ids.length;
+    await show();
+    if (animOn()) img.animate([{ opacity: 0, transform: lessMotion() ? 'none' : `translateX(${d * 48}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE_OUT });
+  };
+  const key = e => {
+    if (e.key === 'Escape') history.back();
+    else if (ids.length > 1 && e.key === 'ArrowRight') go(1);
+    else if (ids.length > 1 && e.key === 'ArrowLeft') go(-1);
+  };
+  const close = () => {
+    window.removeEventListener('popstate', close); window.removeEventListener('keydown', key);
+    el.classList.remove('viewer'); el.classList.add('viewer-out');   // n'est plus la visionneuse active, finit juste de s'effacer
+    setTimeout(() => el.remove(), 180);
+    syncFx();
+  };
+  window.addEventListener('keydown', key);
   history.pushState({ viewer: 1 }, '');
   window.addEventListener('popstate', close);
   el.addEventListener('click', e => {
@@ -455,6 +500,12 @@ function viewer(ids, start = 0) {
     } else if (pan && z > 1) {
       x = pan.ox + e.clientX - pan.x; y = pan.oy + e.clientY - pan.y;
       clamp(); apply();
+    } else if (pan && swipeX != null) {
+      // à taille normale, la photo suit le doigt : de côté pour changer, vers le bas pour fermer
+      const dx = e.clientX - pan.x, dy = e.clientY - pan.y, down = dy > Math.abs(dx);
+      img.style.transition = 'none';
+      img.style.transform = down ? `translateY(${dy}px) scale(${1 - Math.min(.2, dy / 1500)})` : `translateX(${ids.length > 1 ? dx : dx * .25}px)`;
+      el.style.backgroundColor = down ? `rgba(8, 6, 4, ${.96 - Math.min(.5, dy / 500)})` : '';
     }
   });
   const up = e => {
@@ -463,8 +514,11 @@ function viewer(ids, start = 0) {
     if (pts.size < 2) pinch = null;
     if (swipeX != null && pts.size === 0 && z === 1) {
       const dx = e.clientX - swipeX, dy = e.clientY - (pan?.y ?? e.clientY);
-      if (dy > 90 && dy > Math.abs(dx)) { history.back(); return; }
-      if (ids.length > 1 && Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+      const v = Math.hypot(dx, dy) / Math.max(1, Date.now() - lastTap);   // un geste vif suffit
+      if (dy > Math.abs(dx) && (dy > 90 || (dy > 30 && v > .5))) { history.back(); return; }
+      el.style.backgroundColor = '';
+      if (ids.length > 1 && Math.abs(dx) > Math.abs(dy) && (Math.abs(dx) > 50 || (Math.abs(dx) > 25 && v > .5))) go(dx < 0 ? 1 : -1);
+      else apply(true);
     }
     if (pts.size === 0) { pan = null; swipeX = null; }
   };
@@ -482,20 +536,26 @@ function openSheet(html, cls = '') {
   bd.className = 'sheet-backdrop';
   bd.innerHTML = `<div class="sheet ${cls}" role="dialog" aria-modal="true">${html}</div>`;
   document.body.appendChild(bd);
-  requestAnimationFrame(() => bd.classList.add('open'));
+  const sh = bd.firstElementChild;
+  $$('input[placeholder]:not([aria-label])', sh).forEach(i => { if (!i.closest('.field')) i.setAttribute('aria-label', i.placeholder); });
+  const h = $('h2', sh);
+  if (h) sh.setAttribute('aria-label', h.textContent);
+  bd._focus = document.activeElement;
+  sh.tabIndex = -1; sh.focus({ preventScroll: true });
+  reveal(bd, 'open');
   sheets.push(bd);
   statusColor();
   history.pushState({ sheet: sheets.length }, '');
   bd.addEventListener('click', e => {
     if (e.target === bd || e.target.closest('[data-close]')) closeSheet();
   });
-  swipeToClose(bd.firstElementChild);
-  return bd.firstElementChild;
+  swipeToClose(sh);
+  return sh;
 }
 
 // Glisser une fenêtre vers le bas pour la fermer
 function swipeToClose(sh) {
-  let y0 = null, x0 = 0, t0 = 0, dy = 0, dragging = false, scroller = null;
+  let y0 = null, x0 = 0, t0 = 0, dy = 0, base = 0, dragging = false, scroller = null;
   sh.addEventListener('touchstart', e => {
     y0 = null;
     if (e.touches.length > 1) return;
@@ -507,19 +567,23 @@ function swipeToClose(sh) {
     if (y0 == null) return;
     const d = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0;
     if (!dragging) {
-      if (d > 8 && d > Math.abs(dx) && (!scroller || scroller.scrollTop <= 0)) dragging = true;
+      if (d > 8 && d > Math.abs(dx) && (!scroller || scroller.scrollTop <= 0)) {
+        dragging = true; t0 = Date.now();
+        // attrapée en plein mouvement : on part d'où elle est, sans saut
+        base = new DOMMatrixReadOnly(getComputedStyle(sh).transform).m42 - d;
+      }
       else if (Math.abs(d) > 8 || Math.abs(dx) > 8) { y0 = null; return; }
       else return;
     }
     e.preventDefault();
-    dy = Math.max(0, d);
+    dy = Math.max(0, base + d);
     sh.style.transition = 'none';
     sh.style.transform = `translateY(${dy}px)`;
   }, { passive: false });
   sh.addEventListener('touchend', () => {
     if (!dragging) { y0 = null; return; }
     sh.style.transition = '';
-    if (dy > 110 || dy / Math.max(1, Date.now() - t0) > 0.6) { sh.style.transform = 'translateY(100%)'; closeSheet(); }
+    if (dy > 110 || (dy > 24 && dy / Math.max(1, Date.now() - t0) > 0.4)) { sh.style.transform = 'translateY(100%)'; closeSheet(); }
     else sh.style.transform = '';
     y0 = null; dragging = false;
   });
@@ -533,7 +597,7 @@ function goBackOnce(from) {
   if (sessionStorage.getItem('nav')) history.back(); else location.hash = '#/explore';
 }
 function swipeBack(view) {
-  let x0 = null, y0 = 0, dx = 0, dragging = false, from = '';
+  let x0 = null, y0 = 0, dx = 0, t0 = 0, dragging = false, from = '';
   view.addEventListener('touchstart', e => {
     x0 = null;
     if (e.touches.length > 1 || sheets.length || $('.viewer')) return;
@@ -546,7 +610,7 @@ function swipeBack(view) {
     if (x0 == null) return;
     const d = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
     if (!dragging) {
-      if (d > 12 && d > Math.abs(dy) * 1.5) dragging = true;
+      if (d > 12 && d > Math.abs(dy) * 1.5) { dragging = true; t0 = Date.now(); }
       else if (Math.abs(dy) > 10 || d < -10) { x0 = null; return; }
       else return;
     }
@@ -557,8 +621,8 @@ function swipeBack(view) {
   }, { passive: true });
   view.addEventListener('touchend', () => {
     if (!dragging) { x0 = null; return; }
-    view.style.transition = 'transform .2s, opacity .2s';
-    if (dx > 90) {
+    view.style.transition = `transform .2s ${EASE_OUT}, opacity .2s ${EASE_OUT}`;
+    if (dx > 90 || (dx > 35 && dx / Math.max(1, Date.now() - t0) > 0.4)) {
       view.style.transform = 'translateX(100%)';
       setTimeout(() => {
         view.style.transition = 'none'; view.style.transform = ''; view.style.opacity = '';
@@ -583,7 +647,8 @@ window.addEventListener('popstate', () => {
   statusColor();
   bd._onClose?.();
   bd.classList.remove('open');
-  setTimeout(() => bd.remove(), 250);
+  if (bd.contains(document.activeElement) && !bd._focus?.matches?.('input, textarea')) bd._focus?.focus?.({ preventScroll: true });   // pas un champ : le clavier se rouvrirait
+  setTimeout(() => bd.remove(), 280);
   if (closingResolve) { const r = closingResolve; closingResolve = null; r(); }
 });
 
@@ -940,9 +1005,18 @@ function fitAll(animate = true) {
   map.fitBounds(ts.length ? boundsOf(ts) : llb(JAPAN), { padding: { top: 150, bottom: 120, left: 40, right: 40 }, maxZoom: 13, duration: animate ? 600 : 0 });
 }
 
-let markerObjs = [], lastPinTap = 0;
+// La bibliothèque de la carte arrive à côté : l'app s'ouvre sans l'attendre
+let mapLibDone = !!window.maplibregl;
+const mapLib = new Promise(res => {
+  const s = document.getElementById('maplib'), end = () => { mapLibDone = true; res(); };
+  if (mapLibDone || !s || document.readyState === 'complete') return end();
+  s.addEventListener('load', end); s.addEventListener('error', end);
+  window.addEventListener('load', end);
+});
+let markerObjs = [], lastPinTap = 0, markerSig = '';
 function renderMap() {
   const empty = $('#map-empty');
+  if (!window.maplibregl && !mapLibDone) { mapLib.then(() => { if (S.view === 'explore' && S.mode === 'map') renderMap(); }); return; }
   if (!window.maplibregl) {
     empty.hidden = false;
     empty.innerHTML = `<p>La carte a besoin d'internet pour se charger la première fois.</p><button class="btn" onclick="location.reload()">Réessayer</button>`;
@@ -954,15 +1028,18 @@ function renderMap() {
     map.on('zoom', updatePinModes);
   }
   requestAnimationFrame(() => map.resize());
-  markerObjs.forEach(mk => mk.remove());
   const ts = mapTemples();
-  markerObjs = ts.sort((a, b) => (a.toat ? 1 : 0) - (b.toat ? 1 : 0)).map(t => {
+  // épingles refaites seulement si quelque chose a changé (retour sur la carte immédiat)
+  const sig = JSON.stringify(ts.map(t => [t.id, t.lat, t.lng, t.kind, t.photoId, t.toat, t.rating, t.name]));
+  if (sig !== markerSig) markerObjs.forEach(mk => mk.remove());
+  if (sig !== markerSig) markerObjs = ts.sort((a, b) => (a.toat ? 1 : 0) - (b.toat ? 1 : 0)).map(t => {
     const el = pinEl(t);
     el.title = t.name;
     el.dataset.minz = pinZoom(t);
     el.addEventListener('click', e => { e.stopPropagation(); lastPinTap = Date.now(); showPeek(t.id); });
     return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([t.lng, t.lat]).addTo(map);
   });
+  markerSig = sig;
   updatePinModes();
   empty.hidden = !!S.temples.length;
   if (!S.temples.length) empty.innerHTML = `<p><span class="seal-lg">御朱印</span>Ta carte est vide.</p>`;
@@ -985,7 +1062,7 @@ function showPeek(id) {
   const el = $('#peek');
   el.hidden = false;
   el.innerHTML = `
-    <div class="peek-card${t.toat ? ' is-toat' : ''}" data-go="#/t/${t.id}">
+    <div class="peek-card${t.toat ? ' is-toat' : ''}" role="link" tabindex="0" data-go="#/t/${t.id}">
       ${i.cover ? `<div class="cover"><img data-photo="${i.cover}" alt=""></div>` : `<div class="cover cover-empty">${kindMark(t.kind)}</div>`}
       <div class="peek-main">
         <b class="peek-title">${esc(t.name)}</b>
@@ -1123,6 +1200,7 @@ function renderExplore() {
   const fc = $('#filter-count'); fc.hidden = !n; fc.textContent = n;
   $$('#type-chips button').forEach(b => b.classList.toggle('on', b.dataset.type === S.type));
   document.body.dataset.mode = S.mode;
+  syncFx();
   $('#ex-list').hidden = S.mode !== 'list';
   $('#mode-btn').innerHTML = S.mode === 'map' ? ICONS.list : ICONS.map;
   $('#mode-btn').setAttribute('aria-label', S.mode === 'map' ? 'Afficher la liste' : 'Afficher la carte');
@@ -1148,7 +1226,7 @@ function renderList() {
     sum(temples.length > 1 ? 'lieux' : 'lieu', temples.length, total);
     el.className = 'cards';
     el.innerHTML = temples.length ? temples.map(t => `
-      <div class="card${t.toat ? ' is-toat' : ''}" data-go="#/t/${t.id}">
+      <div class="card${t.toat ? ' is-toat' : ''}" role="link" tabindex="0" data-go="#/t/${t.id}">
         ${t.cover ? `<div class="cover"><img data-photo="${t.cover}" alt="" loading="lazy"></div>` : `<div class="cover cover-empty">${kindMark(t.kind)}</div>`}
         <div class="card-main">
           <b class="card-title">${esc(t.name)}</b>
@@ -1184,7 +1262,7 @@ function renderList() {
     const ph = (p.photoIds || [])[0];
     const href = `#/t/${t.id}`;
     const sel = S.sel ? S.sel.indexOf(p.id) : -1;
-    return `<div class="shot${t.toat ? ' is-toat' : ''}${sel >= 0 ? ' is-sel' : ''}" data-go="${href}" data-pid="${p.id}">${sel >= 0 ? `<span class="sel-n">${sel + 1}</span>` : ''}
+    return `<div class="shot${t.toat ? ' is-toat' : ''}${sel >= 0 ? ' is-sel' : ''}" role="link" tabindex="0" data-go="${href}" data-pid="${p.id}">${sel >= 0 ? `<span class="sel-n">${sel + 1}</span>` : ''}
       ${ph ? `<div class="shot-img"><img data-photo="${ph}" alt="" loading="lazy"></div>` : `<div class="shot-img shot-empty">${ITEMS[p.item]?.icon || ''}</div>`}
       <div class="shot-info"><b>${esc(t.name)}</b><span class="muted small">${p.date ? fmtShort(p.date) : '—'}${p.price !== '' && p.price != null ? ` · ${yen(p.price)}` : ''}</span></div>
     </div>`;
@@ -1600,12 +1678,13 @@ async function checkFriends() {
   $('.fr-notif')?.remove();
   const n = document.createElement('div');
   n.className = 'fr-notif';
+  const hide = () => { n.classList.remove('show'); setTimeout(() => n.remove(), 300); };
   n.innerHTML = `${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>@${esc(f.profile.username || '?')} veut être ton ami</span></div>
     <button type="button" class="icon-btn fr-yes" data-fr-accept="${f.id}" aria-label="Accepter">✓</button><button type="button" class="icon-btn" data-notif-close aria-label="Fermer">✕</button>`;
-  n.addEventListener('click', e => { if (e.target.closest('[data-notif-close]')) n.remove(); });
+  n.addEventListener('click', e => { if (e.target.closest('[data-notif-close]')) hide(); });
   document.body.appendChild(n);
-  requestAnimationFrame(() => n.classList.add('show'));
-  setTimeout(() => n.remove(), 15000);
+  reveal(n, 'show');
+  setTimeout(hide, 15000);
   if (S.view === 'social') renderSocial();
 }
 setInterval(checkFriends, 30000);
@@ -2021,15 +2100,9 @@ function stylesSheet() {
 }
 
 /* ---------- Paramètres : style, sauvegarde, tout effacer ---------- */
-async function settingsSheet() {
+function settingsSheet() {
   const last = +localStorage.getItem('lastExport') || 0;
   const days = last ? Math.floor((Date.now() - last) / 864e5) : null;
-  let usage = '';
-  try {
-    const photos = await db.getAll('photos');
-    const bytes = photos.reduce((s, p) => s + (p.blob?.size || 0), 0) + JSON.stringify([S.temples, S.purchases]).length;
-    usage = `${(bytes / 1048576).toFixed(1)} Mo · ${photos.length} photo${photos.length > 1 ? 's' : ''}`;
-  } catch {}
   const sh = openSheet(`
     <header class="sheet-head"><h2>Paramètres</h2></header>
     <div class="sheet-body">
@@ -2041,7 +2114,7 @@ async function settingsSheet() {
       </section>
       <section class="set-sec b-backup">
         <h3>Sauvegarde</h3>
-        <p class="${days === null || days > 14 ? 'warn' : 'muted'}">${days === null ? 'Jamais sauvegardé' : days === 0 ? 'Sauvegardé aujourd\'hui' : `Sauvegardé il y a ${days} jour${days > 1 ? 's' : ''}`}<span class="muted"> · ${usage}</span></p>
+        <p class="${days === null || days > 14 ? 'warn' : 'muted'}">${days === null ? 'Jamais sauvegardé' : days === 0 ? 'Sauvegardé aujourd\'hui' : `Sauvegardé il y a ${days} jour${days > 1 ? 's' : ''}`}<span class="muted" data-usage></span></p>
         <div class="b-row">
           <button class="btn primary" data-set="export">${ICONS.up} Exporter</button>
           <label class="btn">${ICONS.down} Importer<input type="file" accept=".json,application/json" id="import-file" hidden></label>
@@ -2053,6 +2126,10 @@ async function settingsSheet() {
       </section>
       <p class="app-version">GoshuinDex ${APP_VERSION}</p>
     </div>`, 'settings');
+  setTimeout(() => db.getAll('photos').then(photos => {
+    const bytes = photos.reduce((s, p) => s + (p.blob?.size || 0), 0) + JSON.stringify([S.temples, S.purchases]).length;
+    $('[data-usage]', sh).textContent = ` · ${(bytes / 1048576).toFixed(1)} Mo · ${photos.length} photo${photos.length > 1 ? 's' : ''}`;
+  }).catch(() => {}), 400);
   sh.addEventListener('click', async e => {
     const b = e.target.closest('[data-set]');
     if (!b) return;
@@ -2171,7 +2248,7 @@ function renderBooks() {
   el.innerHTML = `<h1 class="page-title"><span class="seal">帳</span>Carnets</h1>
     ${bs.length ? `<div class="shelf">${bs.map(b => {
       const n = bookPages(b.id).length;
-      return `<div class="bk" data-id="${b.id}">
+      return `<div class="bk" role="link" tabindex="0" data-id="${b.id}">
         <div class="bk-3d"><div class="bk-cover${b.photoIds?.[0] ? ' has-img' : ''}" ${b.photoIds?.[0] ? `data-bg="${b.photoIds[0]}"` : ''}>${b.photoIds?.[0] ? '' : '<span>御朱印帳</span>'}</div><div class="bk-pages"></div></div>
         <b>${esc(bookTemple(b)?.name || 'Carnet')}</b>
         <span class="muted small" data-pc="${b.id}">${pagesTxt(n)}</span>
@@ -2248,6 +2325,7 @@ async function renderBook() {
   const b = S.purchases.find(p => p.id === S.detailId && p.item === 'goshuincho');
   if (bookView) { bookView.destroy(); bookView = null; }
   if (!b) { el.innerHTML = `<div class="empty"><p>Ce carnet n'existe plus.</p><button class="btn" data-go="#/books">Carnets</button></div>`; return; }
+  if (el.dataset.id !== b.id) { el.innerHTML = ''; el.dataset.id = b.id; }
   const gs = bookPages(b.id);
   const dims = await Promise.all(gs.map(g => g.photoIds?.[0] ? photoDims(g.photoIds[0]) : null));
   if (S.view !== 'book' || S.detailId !== b.id) return;
@@ -2937,6 +3015,7 @@ function route() {
   if (isBack && TAB_ROOTS.includes(prevView) && !TAB_ROOTS.includes(view) && VIEWS.includes(view)) { location.replace(`#/${prevView}`); return; }
   S.bookFocus = view === 'book' ? sub || null : null;
   S.view = VIEWS.includes(view) ? view : 'explore';
+  const from = prevView;
   prevView = S.view;
   if (S.view !== 'book' && bookView) { bookView.destroy(); bookView = null; }
   S.detailId = id || null;
@@ -2944,12 +3023,22 @@ function route() {
   if (S.view !== 'ami' && THEMES[mine] && theme !== mine) applyTheme(mine, false);
   $$('.view').forEach(v => { v.hidden = v.dataset.view !== S.view; });
   const tab = { t: 'explore', book: 'books', ami: 'social', add: 'social' }[S.view] || S.view;
-  $$('.tab[data-tab]').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
-  placeTabInd();
+  $$('.tab[data-tab]').forEach(a => { const on = a.dataset.tab === tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  placeTabInd(!!from);
   document.body.dataset.view = S.view;
   if (S.view !== 'explore') { hidePeek(); if (S.sel) { S.sel = null; paintSelBar(); } }
+  syncFx();
   render();
-  if (S.view === 't') window.scrollTo(0, 0);
+  if (S.view === 't' || (from && from !== S.view && !isBack)) window.scrollTo(0, 0);
+  if (from && from !== S.view && !isBack) enterView();
+}
+// Un onglet apparaît en fondu, une page intérieure glisse depuis la droite. Rien au retour (l'iPhone a sa propre animation)
+// ni sur la carte (vue la plus ouverte).
+function enterView() {
+  const v = $(`.view[data-view="${S.view}"]`);
+  if (!v || S.view === 'explore' || !animOn()) return;
+  const slide = !TAB_ROOTS.includes(S.view) && !lessMotion();
+  v.animate([{ opacity: 0, transform: slide ? 'translateX(28px)' : 'none' }, { opacity: 1, transform: 'none' }], { duration: slide ? 260 : 150, easing: EASE_OUT });
 }
 
 function render() {
@@ -2972,9 +3061,8 @@ function setMode(m) {
 
 /* ---------- Événements globaux ---------- */
 function blockPageZoom() {
-  const own = t => t.closest?.('#map, .picker-map, .viewer, .ed-stage, .pref-map');
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
-  document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !own(e.target)) e.preventDefault(); }, { passive: false });
+  // Android : c'est `touch-action` (style.css) qui bloque le zoom. Pas d'écouteur touchmove ici : il ralentissait tout défilement.
 }
 
 // Barre du bas : glisser le pouce sur les onglets pour passer de l'un à l'autre
@@ -3052,6 +3140,12 @@ function bind() {
     if (!g || g.closest('.tabbar') || g.closest('.sheet')) return;
     if (e.target.closest('[data-action]') && e.target.closest('[data-action]') !== g && g.contains(e.target.closest('[data-action]'))) return;
     location.hash = g.dataset.go;
+  });
+  // Clavier : Entrée ouvre une carte, Échap ferme la fenêtre du dessus
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && sheets.length && !$('.viewer, .editor')) closeSheet();
+    else if (e.key === 'Enter' && e.target.matches?.('[data-go][role=link]')) e.target.click();
+    else if (e.key === 'Enter' && e.target.matches?.('.bk')) location.hash = `#/book/${e.target.dataset.id}`;
   });
   swipeBack($('.view-detail'));
   swipeBack($('.view-ami'));
@@ -3224,7 +3318,6 @@ if (/Android/i.test(navigator.userAgent)) document.addEventListener('click', e =
 async function start() {
   bind();
   await load();
-  if (!window.maplibregl && document.readyState !== 'complete') await new Promise(res => { window.addEventListener('load', res, { once: true }); setTimeout(res, 5000); });
   route();
   // après un changement de langue, on revient directement dans les Paramètres
   if (sessionStorage.getItem('reopenSettings')) { sessionStorage.removeItem('reopenSettings'); settingsSheet(); }
@@ -3256,7 +3349,9 @@ async function start() {
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadSW || reloaded) return;
       reloaded = true;
-      location.reload();
+      // jamais pendant une saisie ou une fenêtre ouverte : on attend qu'elle soit fermée
+      const go = () => { if (sheets.length || $('.viewer, .editor') || document.activeElement?.matches('input, textarea')) setTimeout(go, 1500); else location.reload(); };
+      go();
     });
   }
 }

@@ -16,7 +16,7 @@ const D = {
   'Retirer du carnet': 'Remove from notebook', 'Zoom': 'Zoom', 'Pivoter': 'Rotate', 'Édition limitée, saisonnier…': 'Limited edition, seasonal…',
   // navigation, titres
   'Explorer': 'Explore', 'Carnets': 'Notebooks', 'Profil': 'Profile', 'Paramètres': 'Settings', 'Carte': 'Map', 'Ajouter': 'Add',
-  'Afficher la liste': 'Show list', 'Afficher la carte': 'Show map', 'Filtres': 'Filters', 'Fermer': 'Close', 'Rechercher': 'Search',
+  'Afficher la liste': 'Show list', 'Afficher la carte': 'Show map', 'Filtres': 'Filters', 'Fermer': 'Close', 'Rechercher': 'Search', 'Trier': 'Sort',
   'Retour': 'Back', 'Tout': 'All', 'Écrits': 'Written', 'Imprimés': 'Printed', 'Voir tout': 'See all', 'Tout afficher': 'Show all', 'Voir': 'See',
   'Rechercher un lieu': 'Search for a place', 'Temple, ville, préfecture': 'Temple, city, prefecture', 'Temple ou sanctuaire': 'Temple or shrine',
   // tris
@@ -114,7 +114,7 @@ const SL = {
   'Accepter': 'Sprejmi', 'Refuser': 'Zavrni', 'Ajouter un achat': 'Dodaj nakup', 'C\'est toi !': 'To si ti!', 'Déplacer': 'Premakni', 'Précédente': 'Prejšnja', 'Suivante': 'Naslednja',
   'Retirer du carnet': 'Odstrani iz zvezka', 'Zoom': 'Povečava', 'Pivoter': 'Zavrti', 'Édition limitée, saisonnier…': 'Omejena izdaja, sezonsko…',
   'Explorer': 'Razišči', 'Carnets': 'Zvezki', 'Profil': 'Profil', 'Paramètres': 'Nastavitve', 'Carte': 'Zemljevid', 'Ajouter': 'Dodaj',
-  'Afficher la liste': 'Prikaži seznam', 'Afficher la carte': 'Prikaži zemljevid', 'Filtres': 'Filtri', 'Fermer': 'Zapri', 'Rechercher': 'Išči',
+  'Afficher la liste': 'Prikaži seznam', 'Afficher la carte': 'Prikaži zemljevid', 'Filtres': 'Filtri', 'Fermer': 'Zapri', 'Rechercher': 'Išči', 'Trier': 'Razvrsti',
   'Retour': 'Nazaj', 'Tout': 'Vse', 'Écrits': 'Pisani', 'Imprimés': 'Tiskani', 'Voir tout': 'Prikaži vse', 'Tout afficher': 'Prikaži vse', 'Voir': 'Poglej',
   'Rechercher un lieu': 'Poišči kraj', 'Temple, ville, préfecture': 'Tempelj, mesto, prefektura', 'Temple ou sanctuaire': 'Tempelj ali svetišče',
   'Date décroissante': 'Najnovejše najprej', 'Date croissante': 'Najstarejše najprej', 'Note décroissante': 'Najvišja ocena', 'Note croissante': 'Najnižja ocena',

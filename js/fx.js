@@ -10,7 +10,8 @@ function newEmber(anywhere) {
   return { x: rand(0, W), y: anywhere ? rand(0, H) : H + rand(5, 40), r: rand(1.2, 3.2), vy: rand(14, 38), sw: rand(0.6, 1.8), ph: rand(0, 6.3), c: pick(EMBER_COLORS), tw: rand(2, 5) };
 }
 
-function resize() {
+function resize() { if (innerWidth !== W || innerHeight !== H) setup(); }
+function setup() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
   W = innerWidth; H = innerHeight;
   cv.width = W * dpr; cv.height = H * dpr;
@@ -38,7 +39,7 @@ function star(x, y, r) {
 }
 
 function spawn(x, y) {
-  if (!on || bursts.length > 7) return;
+  if (!on || paused || bursts.length > 7) return;
   const kind = pick(['chrysantheme', 'chrysantheme', 'pivoine', 'saule', 'anneau']);
   const c1 = pick(COLORS), c2 = pick(COLORS);
   const R = rand(Math.min(W, H) * 0.18, Math.min(W, H) * 0.34);
@@ -54,6 +55,19 @@ function spawn(x, y) {
   if (!raf) raf = requestAnimationFrame(frame);
 }
 
+// Braise et son halo, dessinés une fois par couleur (l'ombre floutée coûte cher à chaque image)
+const glows = new Map();
+function glow(c) {
+  if (!glows.has(c)) {
+    const k = document.createElement('canvas'), x = k.getContext('2d');
+    k.width = k.height = 48; x.scale(2, 2);
+    x.fillStyle = x.shadowColor = c; x.shadowBlur = 16;
+    x.beginPath(); x.arc(12, 12, 2.2, 0, 7); x.fill();
+    glows.set(c, k);
+  }
+  return glows.get(c);
+}
+
 // Braises qui montent doucement, en continu
 function drawEmbers(now, dt) {
   if (embers.length < 34) embers.push(newEmber(embers.length < 20));
@@ -63,17 +77,20 @@ function drawEmbers(now, dt) {
     if (e.y < -10) Object.assign(e, newEmber(false));
     const a = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(now / 1000 * e.tw + e.ph));
     g.globalAlpha = a * Math.min(1, e.y / (H * 0.25));
-    g.fillStyle = e.c;
-    g.shadowColor = e.c; g.shadowBlur = 8;
-    g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill();
+    const s = 12 * e.r / 2.2;
+    g.drawImage(glow(e.c), e.x - s, e.y - s, s * 2, s * 2);
   }
-  g.shadowBlur = 0; g.globalAlpha = 1;
+  g.globalAlpha = 1;
 }
 
 const easeOut = t => 1 - Math.pow(1 - t, 3);
 
+let paused = false;   // fond entièrement caché (carte, carnet ouvert, photo plein écran)
+export function pauseFireworks(p) { paused = p; wake(); }
 function frame(now) {
   raf = 0;
+  // écrans 120 Hz : une image sur deux suffit pour un fond
+  if (lastT && now - lastT < 10) { raf = requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now;
   g.clearRect(0, 0, W, H);
   drawEmbers(now, dt);
@@ -131,7 +148,7 @@ function frame(now) {
     if (u < 0.3) { g.globalAlpha = 1 - u / 0.3; g.strokeStyle = '#fff6dc'; g.lineWidth = 2; star(b.x, b.y, 8 * (1 - u / 0.3) + 3); }
   }
   g.globalAlpha = 1;
-  if (on && !document.hidden) raf = requestAnimationFrame(frame);
+  if (on && !paused && !document.hidden) raf = requestAnimationFrame(frame);
 }
 
 function onScroll() {
@@ -150,7 +167,7 @@ export function setFireworks(enable) {
   on = enable;
   if (on) {
     g = cv.getContext('2d');
-    resize();
+    setup();
     addEventListener('resize', resize);
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
     idle = setInterval(() => { if (!document.hidden) { spawn(); if (Math.random() < 0.35) setTimeout(() => spawn(), 260); } }, 3200);
@@ -172,4 +189,4 @@ export function setFireworks(enable) {
 }
 
 export const firework = () => spawn();
-function wake() { if (on && !document.hidden && !raf) { lastT = 0; raf = requestAnimationFrame(frame); } }
+function wake() { if (on && !paused && !document.hidden && !raf) { lastT = 0; raf = requestAnimationFrame(frame); } }

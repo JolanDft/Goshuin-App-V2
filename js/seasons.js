@@ -10,13 +10,28 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 
 let cv, g, W = 0, H = 0, dpr = 1, raf = 0, scene = null, parts = [], lastT = 0, gust = 0, gustT = 0, decor = null, visitor = null, nextVisit = 0, clouds = [];
 
-function resize() {
+function resize() { if (innerWidth !== W || innerHeight !== H) setup(); }
+function setup() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
   W = innerWidth; H = innerHeight;
   cv.width = W * dpr; cv.height = H * dpr;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   caches.clear();
   decor = scene?.decor ? makeDecor(scene.decor) : null;
+}
+
+const flakes = new Map();
+function flake(r) {
+  r = Math.round(r * 2) / 2;
+  const key = r + '@' + dpr;
+  if (!flakes.has(key)) {
+    const s = r + 5, c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = c.height = Math.ceil(s * 2 * dpr); x.scale(dpr, dpr);
+    x.fillStyle = '#ffffff'; x.shadowColor = 'rgba(70,110,170,.8)'; x.shadowBlur = 4;
+    x.beginPath(); x.arc(s, s, r, 0, 7); x.fill();
+    flakes.set(key, c);
+  }
+  return flakes.get(key);
 }
 
 /* ---------- Décor dessiné une fois (branche en haut à droite) ---------- */
@@ -191,9 +206,9 @@ const SCENES = {
         }
         g.restore();
       } else {
-        g.fillStyle = '#ffffff';
-        g.shadowColor = 'rgba(70,110,170,.8)'; g.shadowBlur = 4;
-        g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill();
+        // flocon dessiné une fois (l'ombre floutée coûte cher à chaque image)
+        const s = p.r + 5;
+        g.drawImage(flake(p.r), p.x - s, p.y - s, s * 2, s * 2);
       }
       g.shadowBlur = 0;
     },
@@ -1484,9 +1499,13 @@ function visit(dt, now) {
   if (v.x < -320 || v.x > W + 320) { visitor = null; nextVisit = now + rand(8, 16) * 1000; }
 }
 
+let paused = false;   // fond entièrement caché (carte, carnet ouvert, photo plein écran)
+export function pauseSeason(p) { paused = p; wake(); }
 function frame(now) {
   raf = 0;
   if (!scene) return;
+  // écrans 120 Hz : une image sur deux suffit pour un fond
+  if (lastT && now - lastT < 10) { raf = requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now;
   const t = now / 1000;
   // le vent monte et retombe en douceur (jamais d'à-coup)
@@ -1510,7 +1529,7 @@ function frame(now) {
   for (const p of parts) scene.draw(p);
   g.globalAlpha = 1;
   visit(dt, now);
-  if (!document.hidden) raf = requestAnimationFrame(frame);
+  if (!document.hidden && !paused) raf = requestAnimationFrame(frame);
 }
 
 let lastScroll = 0;
@@ -1521,7 +1540,7 @@ function onScroll() {
   gustT = Math.min(0.8, gustT + 0.12);
 }
 function onTap(e) { if (scene?.tap && !e.target.closest?.('button, a, input, textarea, select, .card, .sheet, nav, header')) scene.tap(e.clientX, e.clientY, performance.now() / 1000); }
-function wake() { if (scene && !document.hidden && !raf) { lastT = 0; raf = requestAnimationFrame(frame); } }
+function wake() { if (scene && !paused && !document.hidden && !raf) { lastT = 0; raf = requestAnimationFrame(frame); } }
 
 export function setSeason(name) {
   cv = cv || document.getElementById('fx');
@@ -1534,7 +1553,7 @@ export function setSeason(name) {
   parts = []; clouds = []; gust = 0; gustT = 0; visitor = null; nextVisit = 0;
   if (scene) {
     g = cv.getContext('2d');
-    resize();
+    setup();
     for (let i = 0; i < scene.max; i++) parts.push(scene.spawn({}, true));
     addEventListener('resize', resize);
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
