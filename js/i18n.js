@@ -56,7 +56,7 @@ const D = {
   'Prénom non enregistré : il manque la ligne SQL dans Supabase': 'Name not saved: the SQL line is missing in Supabase', 'est toi !': 'is you!',
   'Synchronisé': 'Synced', 'Synchronisation…': 'Syncing…', 'Hors ligne': 'Offline', 'Erreur de synchronisation': 'Sync error', 'Collection sauvegardée en ligne ✓': 'Collection saved online ✓',
   // paramètres
-  'Saisons': 'Seasons', 'Spéciaux': 'Specials', 'Paysages': 'Landscapes', 'Nuits': 'Nights', 'Fêtes': 'Festivals', 'actif': 'active',
+  'Saisons': 'Seasons', 'Spéciaux': 'Specials', 'Collection': 'Collection', 'Paysages': 'Landscapes', 'Nuits': 'Nights', 'Fêtes': 'Festivals', 'actif': 'active',
   'Nouveau style': 'New style', 'mars – mai': 'Mar – May', 'juin – aout': 'Jun – Aug', 'sept. – nov.': 'Sep – Nov', 'déc. – févr.': 'Dec – Feb',
   'Style': 'Style', 'Animations': 'Animations', 'Langue': 'Language', 'Train': 'Train', 'Molette': 'Dial', 'Sauvegarde': 'Backup', 'Données': 'Data', 'Exporter': 'Export', 'Importer': 'Import',
   'Tout effacer': 'Erase everything', 'Tout effacer ?': 'Erase everything?', 'Tous les lieux, goshuins et photos seront supprimés de ce téléphone.': 'All places, goshuins and photos will be deleted from this phone.',
@@ -149,7 +149,7 @@ const SL = {
   '3 car. min.': 'najmanj 3 znaki', '✓ libre': '✓ prosto', '✕ pris': '✕ zasedeno', 'Changer de compte': 'Zamenjaj račun', 'Compte': 'Račun',
   'Prénom non enregistré : il manque la ligne SQL dans Supabase': 'Ime ni shranjeno: v Supabase manjka vrstica SQL', 'est toi !': 'si ti!',
   'Synchronisé': 'Sinhronizirano', 'Synchronisation…': 'Sinhronizacija…', 'Hors ligne': 'Brez povezave', 'Erreur de synchronisation': 'Napaka pri sinhronizaciji', 'Collection sauvegardée en ligne ✓': 'Zbirka shranjena na spletu ✓',
-  'Saisons': 'Letni časi', 'Spéciaux': 'Posebni', 'Paysages': 'Pokrajine', 'Nuits': 'Noči', 'Fêtes': 'Praznovanja', 'actif': 'aktivno',
+  'Saisons': 'Letni časi', 'Spéciaux': 'Posebni', 'Collection': 'Zbirka', 'Paysages': 'Pokrajine', 'Nuits': 'Noči', 'Fêtes': 'Praznovanja', 'actif': 'aktivno',
   'Nouveau style': 'Nov slog', 'mars – mai': 'mar. – maj', 'juin – aout': 'jun. – avg.', 'sept. – nov.': 'sep. – nov.', 'déc. – févr.': 'dec. – feb.',
   'Style': 'Slog', 'Animations': 'Animacije', 'Langue': 'Jezik', 'Train': 'Vlak', 'Molette': 'Kolo', 'Sauvegarde': 'Varnostna kopija', 'Données': 'Podatki', 'Exporter': 'Izvozi', 'Importer': 'Uvozi',
   'Tout effacer': 'Izbriši vse', 'Tout effacer ?': 'Izbrišem vse?', 'Tous les lieux, goshuins et photos seront supprimés de ce téléphone.': 'Vsi kraji, goshuini in fotografije bodo izbrisani s tega telefona.',
