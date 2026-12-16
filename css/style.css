@@ -1104,8 +1104,8 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 
 .acc-group { margin-bottom: 12px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); overflow: hidden; }
 .acc-group .acc-card { margin: 0; border: 0; border-radius: 0; background: none; }
-.b-style.theme-swatch { width: 100%; flex-direction: row; gap: 12px; padding: 10px 14px; border: 0; border-top: 1px solid var(--line); border-radius: 0; text-align: left; font: inherit; }
-.b-style.theme-swatch i { width: 40px; height: 40px; flex: none; border-radius: 10px; }
+.b-style.theme-swatch { width: calc(100% - 28px); margin: 0 14px 14px; flex-direction: row; gap: 12px; padding: 10px 12px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--ink) 6%, transparent); text-align: left; font: inherit; }
+.b-style.theme-swatch i { width: 36px; height: 36px; flex: none; border-radius: 10px; }
 .b-style > span:first-of-type { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .b-style small { color: var(--ink-2); font-size: .85rem; }
 .b-style em { font-style: normal; font-weight: 700; color: var(--ink-2); font-size: .9rem; }

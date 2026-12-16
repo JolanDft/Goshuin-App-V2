@@ -49,10 +49,10 @@ const FX_THEMES = Object.keys(THEMES);
 // Styles à débloquer : un goshuin (écrit ou imprimé) daté de la saison. Les autres styles sont ouverts pour l'instant.
 const UNLOCK = { sakura: [3, 4, 5], natsu: [6, 7, 8], aki: [9, 10, 11], fuyu: [12, 1, 2] };
 const UNLOCK_TXT = { sakura: 'mars – mai', natsu: 'juin – aout', aki: 'sept. – nov.', fuyu: 'déc. – févr.' };
-// le style utilisé reste toujours ouvert (sinon un nouveau compte n'en aurait aucun de saison)
+// un style fermé déjà utilisé reste affiché, mais il compte comme fermé
 function unlockedThemes() {
   const ms = new Set(S.purchases.filter(p => (p.item === 'ecrit' || p.item === 'imprime') && p.date).map(p => +p.date.slice(5, 7)));
-  return new Set(Object.keys(THEMES).filter(k => !UNLOCK[k] || UNLOCK[k].some(m => ms.has(m)) || k === theme));
+  return new Set(Object.keys(THEMES).filter(k => !UNLOCK[k] || UNLOCK[k].some(m => ms.has(m))));
 }
 const LOCK_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const swatchHTML = (k, on, attr, open) => `<button type="button" class="theme-swatch t-${k}${on ? ' on' : ''}${open ? '' : ' locked'}" ${attr}="${k}"${open ? '' : ' aria-disabled="true"'}><i></i><b>${THEMES[k].name}</b>${open ? '' : `<small>${LOCK_SVG}${UNLOCK_TXT[k]}</small>`}</button>`;
@@ -1756,7 +1756,7 @@ function profileSheet(first = false) {
         <label class="at-in"><span>@</span><input name="u" required minlength="3" maxlength="20" placeholder="pseudo" value="${esc(suggest)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><em class="u-state"></em></label>
         <button type="button" class="set-toggle pf-private" data-private role="switch" aria-checked="${isPrivate()}"><span>Profil privé</span><i class="sw${isPrivate() ? ' on' : ''}"></i></button>
         <label class="pf-lab">Thème du profil</label>
-        <div class="set-seasons pf-themes">${(u => FX_THEMES.map(k => swatchHTML(k, profileTheme() === k, 'data-ptheme', u.has(k) || k === profileTheme())).join(''))(unlockedThemes())}</div>
+        <div class="set-seasons pf-themes">${(u => FX_THEMES.map(k => swatchHTML(k, profileTheme() === k, 'data-ptheme', u.has(k))).join(''))(unlockedThemes())}</div>
         <button class="btn primary wide">Enregistrer</button>
       </form>
       ${first ? '' : `<div class="pf-more">
