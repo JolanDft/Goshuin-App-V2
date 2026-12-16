@@ -54,6 +54,7 @@ function unlockedThemes() {
   const ms = new Set(S.purchases.filter(p => (p.item === 'ecrit' || p.item === 'imprime') && p.date).map(p => +p.date.slice(5, 7)));
   return new Set(Object.keys(THEMES).filter(k => !UNLOCK[k] || UNLOCK[k].some(m => ms.has(m))));
 }
+const STYLE_CATS = [['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Paysages', ['okinawa', 'fujisan', 'sumie', 'ajisai', 'koi']], ['Nuits', ['hotaru', 'neo', 'tsukimi', 'tanabata', 'yuyake']], ['Fêtes', ['pachinko', 'matsuri']]];
 const LOCK_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const swatchHTML = (k, on, attr, open) => `<button type="button" class="theme-swatch t-${k}${on ? ' on' : ''}${open ? '' : ' locked'}" ${attr}="${k}"${open ? '' : ' aria-disabled="true"'}><i></i><b>${THEMES[k].name}</b>${open ? '' : `<small>${LOCK_SVG}${UNLOCK_TXT[k]}</small>`}</button>`;
 const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
@@ -1972,15 +1973,27 @@ function paintFriend(el, id, d) {
 function stylesSheet() {
   const sh = openSheet(`
     <header class="sheet-head"><h2>Style</h2></header>
-    <div class="sheet-body"><div class="set-seasons">
-      ${(u => FX_THEMES.map(k => swatchHTML(k, theme === k, 'data-theme-pick', u.has(k))).join(''))(unlockedThemes())}
-    </div></div>`, 'settings');
+    <div class="sheet-body">${(u => STYLE_CATS.map(([cat, ks]) => `
+      <h3 class="st-h">${cat}<span>${ks.filter(k => u.has(k)).length} / ${ks.length}</span></h3>
+      <div class="st-grid">${[...ks.filter(k => u.has(k)), ...ks.filter(k => !u.has(k))].map(k => `
+        <button type="button" class="st-card theme-swatch t-${k}${theme === k ? ' on' : ''}${u.has(k) ? '' : ' locked'}" data-theme-pick="${k}"${u.has(k) ? '' : ' aria-disabled="true"'}>
+          <i></i>${theme === k ? '<em class="st-mark">✓</em>' : u.has(k) ? '' : `<em class="st-mark">${LOCK_SVG}</em>`}
+          <b>${THEMES[k].name}</b><span>${theme === k ? 'actif' : u.has(k) ? THEMES[k].sub : UNLOCK_TXT[k]}</span>
+        </button>`).join('')}</div>`).join(''))(unlockedThemes())}
+    </div>`, 'settings');
   sh.addEventListener('click', e => {
     const tp = e.target.closest('[data-theme-pick]');
     if (!tp) return;
     if (tp.classList.contains('locked')) return shake(tp);
     applyTheme(tp.dataset.themePick);
-    $$('[data-theme-pick]', sh).forEach(b => b.classList.toggle('on', b === tp));
+    $$('[data-theme-pick]', sh).forEach(b => {
+      const on = b === tp, k = b.dataset.themePick;
+      b.classList.toggle('on', on);
+      if (b.classList.contains('locked')) return;
+      $('span', b).textContent = on ? 'actif' : THEMES[k].sub;
+      $('.st-mark', b)?.remove();
+      if (on) $('i', b).insertAdjacentHTML('afterend', '<em class="st-mark">✓</em>');
+    });
     if (S.view === 'bilan') renderBilan();
   });
 }
