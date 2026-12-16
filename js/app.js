@@ -74,6 +74,10 @@ const swatchHTML = (k, on, attr, open) => `<button type="button" class="theme-sw
 const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
 // Un style vient d'être débloqué (après un nouveau goshuin) : petit message. Au premier lancement, on note sans rien dire.
 function checkUnlocks() {
+  // un style qui n'est plus débloqué (règles changées, goshuin supprimé…) : retour au style de base
+  const open = unlockedThemes();
+  if (!open.has(localStorage.getItem('theme') || theme)) { applyTheme('sumie'); if (S.view === 'bilan') renderBilan(); }
+  if (localStorage.getItem('profileTheme') && !open.has(localStorage.getItem('profileTheme'))) localStorage.removeItem('profileTheme');
   const now = [...unlockedThemes()].filter(k => UNLOCK[k]);
   const seen = JSON.parse(localStorage.getItem('stylesSeen') || 'null');
   if (seen) { const n = now.filter(k => !seen.includes(k)); if (n.length) toast(`Nouveau style · ${n.map(k => THEMES[k].name).join(' · ')}`); }
@@ -1990,9 +1994,9 @@ function stylesSheet() {
     <div class="sheet-body">${(u => STYLE_CATS.map(([cat, ks]) => `
       <h3 class="st-h">${cat}<span>${ks.filter(k => u.has(k)).length} / ${ks.length}</span></h3>
       <div class="st-grid">${[...ks.filter(k => u.has(k)), ...ks.filter(k => !u.has(k))].map(k => `
-        <button type="button" class="st-card theme-swatch t-${k}${theme === k ? ' on' : ''}${u.has(k) ? '' : ' locked'}" data-theme-pick="${k}"${u.has(k) ? '' : ' aria-disabled="true"'}>
-          <i></i>${theme === k ? '<em class="st-mark">✓</em>' : u.has(k) ? '' : `<em class="st-mark">${LOCK_SVG}</em>`}
-          <b>${THEMES[k].name}</b><span>${theme === k ? 'actif' : u.has(k) ? THEMES[k].sub : lockTxt(k)}</span>
+        <button type="button" class="st-card theme-swatch t-${k}${theme === k && u.has(k) ? ' on' : ''}${u.has(k) ? '' : ' locked'}" data-theme-pick="${k}"${u.has(k) ? '' : ' aria-disabled="true"'}>
+          <i></i>${theme === k && u.has(k) ? '<em class="st-mark">✓</em>' : u.has(k) ? '' : `<em class="st-mark">${LOCK_SVG}</em>`}
+          <b>${THEMES[k].name}</b><span>${theme === k && u.has(k) ? 'actif' : u.has(k) ? THEMES[k].sub : lockTxt(k)}</span>
         </button>`).join('')}</div>`).join(''))(unlockedThemes())}
     </div>`, 'settings');
   sh.addEventListener('click', e => {
