@@ -54,7 +54,7 @@ const UNLOCK = {
   sumie: { gos: 0 }, ajisai: { gos: 5 }, tsukimi: { gos: 10 }, koi: { gos: 20 }, hotaru: { gos: 35 }, yuyake: { gos: 50 }, tanabata: { gos: 75 }, matsuri: { gos: 100 },
   pachinko: { yen: 100000 },
 };
-const STYLE_CATS = [['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Préfectures', ['neo', 'fujisan', 'okinawa']], ['Collection', ['sumie', 'ajisai', 'tsukimi', 'koi', 'hotaru', 'yuyake', 'tanabata', 'matsuri']], ['Spéciaux', ['pachinko']]];
+const STYLE_CATS = [['Collection', ['sumie', 'ajisai', 'tsukimi', 'koi', 'hotaru', 'yuyake', 'tanabata', 'matsuri']], ['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Préfectures', ['neo', 'fujisan', 'okinawa']], ['Spéciaux', ['pachinko']]];
 function progress() {
   const gos = S.purchases.filter(p => p.item === 'ecrit' || p.item === 'imprime');
   const prefOf = new Map(S.temples.map(t => [t.id, t.prefecture]));
@@ -70,14 +70,12 @@ function unlockedThemes() { const g = progress(); return new Set(Object.keys(THE
 // texte sous un style fermé : ce qu'il faut pour l'ouvrir
 const lockTxt = (k, g = progress()) => { const u = UNLOCK[k]; return u.txt || (u.pref && PREFECTURES.find(x => x.fr === u.pref)?.ja) || (u.gos != null ? `${g.gos} / ${u.gos} goshuins` : yen(u.yen)); };
 const LOCK_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-const swatchHTML = (k, on, attr, open) => `<button type="button" class="theme-swatch t-${k}${on ? ' on' : ''}${open ? '' : ' locked'}" ${attr}="${k}"${open ? '' : ' aria-disabled="true"'}><i></i><b>${THEMES[k].name}</b>${open ? '' : `<small>${LOCK_SVG}${lockTxt(k)}</small>`}</button>`;
 const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
 // Un style vient d'être débloqué (après un nouveau goshuin) : petit message. Au premier lancement, on note sans rien dire.
 function checkUnlocks() {
   // un style qui n'est plus débloqué (règles changées, goshuin supprimé…) : retour au style de base
   const open = unlockedThemes();
   if (!open.has(localStorage.getItem('theme') || theme)) { applyTheme('sumie'); if (S.view === 'bilan') renderBilan(); }
-  if (localStorage.getItem('profileTheme') && !open.has(localStorage.getItem('profileTheme'))) localStorage.removeItem('profileTheme');
   const now = [...unlockedThemes()].filter(k => UNLOCK[k]);
   const seen = JSON.parse(localStorage.getItem('stylesSeen') || 'null');
   if (seen) { const n = now.filter(k => !seen.includes(k)); if (n.length) toast(`Nouveau style · ${n.map(k => THEMES[k].name).join(' · ')}`); }
@@ -1409,10 +1407,8 @@ const avatarHTML = (p, cls = '') => /^(https?:|blob:)/.test(p?.avatar || '')
   : `<span class="avatar ${cls}" style="--av:${avColor(p?.id)}">${esc((p?.username || '?').slice(0, 1).toUpperCase())}</span>`;
 const SYNC_LABEL = { ok: 'Synchronisé', syncing: 'Synchronisation…', offline: 'Hors ligne', error: 'Erreur de synchronisation', off: '' };
 
-// Thème que voient les amis sur mon profil (par défaut : mon style actuel)
 // Profil privé : dans le classement « Tous », les autres le voient « Anonyme » (sans photo, sans lien)
 const isPrivate = () => !!localStorage.getItem('profilePrivate');
-const profileTheme = () => THEMES[localStorage.getItem('profileTheme')] ? localStorage.getItem('profileTheme') : theme;
 
 function computeStats(temples = S.temples, purchases = S.purchases) {
   return {
@@ -1774,8 +1770,6 @@ function profileSheet(first = false) {
         <label class="pf-lab">Pseudo</label>
         <label class="at-in"><span>@</span><input name="u" required minlength="3" maxlength="20" placeholder="pseudo" value="${esc(suggest)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><em class="u-state"></em></label>
         <button type="button" class="set-toggle pf-private" data-private role="switch" aria-checked="${isPrivate()}"><span>Profil privé</span><i class="sw${isPrivate() ? ' on' : ''}"></i></button>
-        <label class="pf-lab">Thème du profil</label>
-        <div class="set-seasons pf-themes">${(u => FX_THEMES.map(k => swatchHTML(k, profileTheme() === k, 'data-ptheme', u.has(k))).join(''))(unlockedThemes())}</div>
         <button class="btn primary wide">Enregistrer</button>
       </form>
       ${first ? '' : `<div class="pf-more">
@@ -1800,9 +1794,8 @@ function profileSheet(first = false) {
     crop(f);
   });
   sh.addEventListener('click', e => { if (e.target.closest('[data-pic-crop]')) crop(original || preview); });
-  let ptheme = profileTheme(), priv = isPrivate();
+  let priv = isPrivate();
   sh.addEventListener('click', e => { const b = e.target.closest('[data-private]'); if (!b) return; priv = !priv; b.setAttribute('aria-checked', priv); $('.sw', b).classList.toggle('on', priv); });
-  sh.addEventListener('click', e => { const b = e.target.closest('[data-ptheme]'); if (!b) return; if (b.classList.contains('locked')) return shake(b); ptheme = b.dataset.ptheme; $$('[data-ptheme]', sh).forEach(x => x.classList.toggle('on', x === b)); });
   // Pseudo libre ou pris, vérifié pendant la saisie
   const uIn = $('input[name=u]', sh), uSt = $('.u-state', sh);
   let ut = 0, okName = true;
@@ -1843,7 +1836,6 @@ function profileSheet(first = false) {
       if (file) avatar = await cloud.uploadAvatar(file);
       else if (!removed && !avatar && /^https?:/.test(preview)) avatar = preview;   // photo du compte Google
       await cloud.saveProfile({ username, avatar, display_name: e.target.n.value.trim() || null });
-      localStorage.setItem('profileTheme', ptheme);
       if (priv) localStorage.setItem('profilePrivate', '1'); else localStorage.removeItem('profilePrivate');
       await closeSheet();
       if (cloud.state.noDisplayName && e.target.n.value.trim()) toast('Prénom non enregistré : il manque la ligne SQL dans Supabase');
@@ -2013,6 +2005,7 @@ function stylesSheet() {
       if (on) $('i', b).insertAdjacentHTML('afterend', '<em class="st-mark">✓</em>');
     });
     if (S.view === 'bilan') renderBilan();
+    if (cloud.state.user) cloud.sync();
   });
 }
 
@@ -3223,7 +3216,7 @@ async function start() {
   route();
   // après un changement de langue, on revient directement dans les Paramètres
   if (sessionStorage.getItem('reopenSettings')) { sessionStorage.removeItem('reopenSettings'); settingsSheet(); }
-  cloud.setStatsSource(() => ({ ...computeStats(), theme: profileTheme(), ...(isPrivate() ? { private: true } : {}) }));
+  cloud.setStatsSource(() => ({ ...computeStats(), theme, ...(isPrivate() ? { private: true } : {}) }));
   cloud.onRemoteChange(async () => { await load(); render(); });
   cloud.onState(() => refreshAccount());
   let lastUser = null;
