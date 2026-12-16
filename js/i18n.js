@@ -47,6 +47,7 @@ const D = {
   'Amis': 'Friends', 'En attente': 'Pending', 'Ajouter en ami': 'Add as a friend', 'Ajouter un ami': 'Add a friend', 'Ami ajouté': 'Friend added', 'Demande envoyée': 'Request sent', 'Lien copié': 'Link copied', 'Pseudo copié': 'Username copied',
   '· en attente': '· pending', 'à l\'instant': 'just now', 'Envoi impossible': 'Could not send', 'Ajouter à ma collection': 'Add to my collection',
   // compte
+  'Supprimer mon compte': 'Delete my account', 'Supprimer mon compte ?': 'Delete my account?', 'Ton profil, tes amis et ta sauvegarde en ligne seront supprimés. Ta collection reste sur ce téléphone.': 'Your profile, friends and online backup will be deleted. Your collection stays on this phone.', 'Supprimer pour toujours': 'Delete forever', 'Supprimer pour toujours ?': 'Delete forever?', 'Impossible de revenir en arrière.': 'This cannot be undone.', 'Suppression en cours': 'Deleting', 'Compte supprimé': 'Account deleted', 'Suppression indisponible pour le moment': 'Deletion unavailable right now', 'Photos non supprimées, réessaie': 'Photos not deleted, try again', 'Pas de connexion': 'No connection',
   'Connexion': 'Sign in', 'Se connecter': 'Sign in', 'Se déconnecter': 'Sign out', 'Se déconnecter ?': 'Sign out?', 'Ta collection reste sur ce téléphone.': 'Your collection stays on this phone.',
   'Continuer avec Google': 'Continue with Google', 'ou': 'or', 'Recevoir un code': 'Get a code', 'Changer d\'e-mail': 'Change e-mail', 'E-mail': 'E-mail', 'Code': 'Code',
   'Code incorrect ou expiré': 'Wrong or expired code', 'Connexion Google impossible': 'Google sign-in failed', 'Trop d\'essais, réessaie dans un moment': 'Too many attempts, try again later',
@@ -66,7 +67,7 @@ const D = {
   // styles
   'Printemps': 'Spring', 'Été': 'Summer', 'Automne': 'Autumn', 'Hiver': 'Winter', 'Cerisiers en fleurs': 'Cherry blossoms', 'Plaine verdoyante': 'Green meadow', 'Érables rouges': 'Red maples',
   'Neige & tsubaki': 'Snow & camellias', 'Mer turquoise': 'Turquoise sea', 'Fuji au matin': 'Fuji at dawn', 'Encre & bambou': 'Ink & bamboo', 'Paravent d\'or': 'Golden screen', 'Lucioles': 'Fireflies',
-  'Néons sous la pluie': 'Neon in the rain', 'Lune & lapin': 'Moon & rabbit', 'Cerisiers la nuit': 'Cherry blossoms at night', 'Lanternes sur la mer': 'Lanterns on the sea', 'Tunnel de glycines': 'Wisteria tunnel', 'Renard à neuf queues': 'Nine-tailed fox', 'Voie lactée': 'Milky Way', 'Coucher de soleil': 'Sunset', 'Bassin de carpes': 'Koi pond', 'Billes & néons': 'Balls & neon',
+  'Néons sous la pluie': 'Neon in the rain', 'Pluie de juin': 'June rain', 'Cerisiers la nuit': 'Cherry blossoms at night', 'Lanternes sur la mer': 'Lanterns on the sea', 'Tunnel de glycines': 'Wisteria tunnel', 'Renard à neuf queues': 'Nine-tailed fox', 'Voie lactée': 'Milky Way', 'Coucher de soleil': 'Sunset', 'Bassin de carpes': 'Koi pond', 'Billes & néons': 'Balls & neon',
   'Fête & feux d\'artifice': 'Festival & fireworks', 'Descendre ici': 'Get off here',
 };
 const NUM = (n, one, many) => `${n} ${+n > 1 ? many : one}`;
@@ -141,6 +142,7 @@ const SL = {
   'préf. en commun': 'skupnih prefektur', 'lieux en commun': 'skupnih krajev', 'Retirer des amis': 'Odstrani iz prijateljev', 'Retirer cet ami ?': 'Odstranim tega prijatelja?',
   'Amis': 'Prijatelji', 'En attente': 'Na čakanju', 'Ajouter en ami': 'Dodaj med prijatelje', 'Ajouter un ami': 'Dodaj prijatelja', 'Ami ajouté': 'Prijatelj dodan', 'Demande envoyée': 'Prošnja poslana', 'Lien copié': 'Povezava kopirana', 'Pseudo copié': 'Uporabniško ime kopirano',
   '· en attente': '· na čakanju', 'à l\'instant': 'pravkar', 'Envoi impossible': 'Pošiljanje ni uspelo', 'Ajouter à ma collection': 'Dodaj v mojo zbirko',
+  'Supprimer mon compte': 'Izbriši moj račun', 'Supprimer mon compte ?': 'Izbrišem moj račun?', 'Ton profil, tes amis et ta sauvegarde en ligne seront supprimés. Ta collection reste sur ce téléphone.': 'Tvoj profil, prijatelji in spletna varnostna kopija bodo izbrisani. Tvoja zbirka ostane na tem telefonu.', 'Supprimer pour toujours': 'Izbriši za vedno', 'Supprimer pour toujours ?': 'Izbrišem za vedno?', 'Impossible de revenir en arrière.': 'Tega ni mogoče razveljaviti.', 'Suppression en cours': 'Brisanje poteka', 'Compte supprimé': 'Račun izbrisan', 'Suppression indisponible pour le moment': 'Brisanje trenutno ni na voljo', 'Photos non supprimées, réessaie': 'Fotografije niso izbrisane, poskusi znova', 'Pas de connexion': 'Ni povezave',
   'Connexion': 'Prijava', 'Se connecter': 'Prijava', 'Se déconnecter': 'Odjava', 'Se déconnecter ?': 'Se odjavim?', 'Ta collection reste sur ce téléphone.': 'Tvoja zbirka ostane na tem telefonu.',
   'Continuer avec Google': 'Nadaljuj z Googlom', 'ou': 'ali', 'Recevoir un code': 'Pošlji kodo', 'Changer d\'e-mail': 'Spremeni e-pošto', 'E-mail': 'E-pošta', 'Code': 'Koda',
   'Code incorrect ou expiré': 'Napačna ali potekla koda', 'Connexion Google impossible': 'Prijava z Googlom ni uspela', 'Trop d\'essais, réessaie dans un moment': 'Preveč poskusov, poskusi čez nekaj časa',
@@ -158,7 +160,7 @@ const SL = {
   'Remplacer toute ma collection': 'Zamenjaj celotno zbirko', 'Ce fichier n\'est pas une sauvegarde Goshuin': 'Ta datoteka ni varnostna kopija Goshuin', 'Ce fichier n\'est pas une sauvegarde valide': 'Ta datoteka ni veljavna varnostna kopija',
   'Printemps': 'Pomlad', 'Été': 'Poletje', 'Automne': 'Jesen', 'Hiver': 'Zima', 'Cerisiers en fleurs': 'Cvetoče češnje', 'Plaine verdoyante': 'Zelena ravnica', 'Érables rouges': 'Rdeči javorji',
   'Neige & tsubaki': 'Sneg in kamelije', 'Mer turquoise': 'Turkizno morje', 'Fuji au matin': 'Fuji ob zori', 'Encre & bambou': 'Črnilo in bambus', 'Paravent d\'or': 'Zlati paravan', 'Lucioles': 'Kresnice',
-  'Néons sous la pluie': 'Neoni v dežju', 'Lune & lapin': 'Luna in zajec', 'Cerisiers la nuit': 'Nočne češnje', 'Lanternes sur la mer': 'Lampijoni na morju', 'Tunnel de glycines': 'Tunel glicinij', 'Renard à neuf queues': 'Lisica z devetimi repi', 'Voie lactée': 'Rimska cesta', 'Coucher de soleil': 'Sončni zahod', 'Bassin de carpes': 'Ribnik s krapi', 'Billes & néons': 'Kroglice in neoni',
+  'Néons sous la pluie': 'Neoni v dežju', 'Pluie de juin': 'Junijski dež', 'Cerisiers la nuit': 'Nočne češnje', 'Lanternes sur la mer': 'Lampijoni na morju', 'Tunnel de glycines': 'Tunel glicinij', 'Renard à neuf queues': 'Lisica z devetimi repi', 'Voie lactée': 'Rimska cesta', 'Coucher de soleil': 'Sončni zahod', 'Bassin de carpes': 'Ribnik s krapi', 'Billes & néons': 'Kroglice in neoni',
   'Fête & feux d\'artifice': 'Praznik in ognjemet', 'Descendre ici': 'Izstopi tukaj',
 };
 const SLR = [

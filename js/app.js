@@ -33,10 +33,10 @@ const THEMES = {
   okinawa: { name: 'Okinawa', sub: 'Mer turquoise' },
   fujisan: { name: 'Yamanashi', sub: 'Fuji au matin' },
   sumie: { name: 'Sumi-e', sub: 'Encre & bambou' },
+  ajisai: { name: 'Ajisai', sub: 'Pluie de juin' },
   kinpaku: { name: 'Kinpaku', sub: 'Paravent d\'or' },
   hotaru: { name: 'Hotaru', sub: 'Lucioles', dark: 1 },
   neo: { name: 'Tokyo', sub: 'Néons sous la pluie', dark: 1 },
-  tsukimi: { name: 'Tsukimi', sub: 'Lune & lapin', dark: 1 },
   tanabata: { name: 'Tanabata', sub: 'Voie lactée', dark: 1 },
   yuyake: { name: 'Yuyake', sub: 'Coucher de soleil', dark: 1 },
   koi: { name: 'Koi', sub: 'Bassin de carpes' },
@@ -48,18 +48,18 @@ const THEMES = {
   kitsune: { name: 'Kitsune', sub: 'Renard à neuf queues', dark: 1 },
 };
 // anciens styles remplacés : un ami pas encore à jour peut encore envoyer leur nom
-const OLD_THEMES = { ajisai: 'kinpaku', unkai: 'toro', ryujin: 'kitsune' };
-const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', kinpaku: '#f3d48a', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', pachinko: '#1a0e36', matsuri: '#1a0b2e', yozakura: '#0d0a24', fujidana: '#f8f2fc', toro: '#0b1030', kitsune: '#0a1032' };
+const OLD_THEMES = { tsukimi: 'ajisai', unkai: 'toro', ryujin: 'kitsune' };
+const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', kinpaku: '#f3d48a', hotaru: '#071a1c', neo: '#0a0a16', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', pachinko: '#1a0e36', matsuri: '#1a0b2e', yozakura: '#0d0a24', fujidana: '#f8f2fc', toro: '#0b1030', kitsune: '#0a1032' };
 const FX_THEMES = Object.keys(THEMES);
 // Styles à débloquer. Sumi-e (0 goshuin) est le style de base.
 const UNLOCK = {
   sakura: { months: [3, 4, 5], txt: 'mars – mai' }, natsu: { months: [6, 7, 8], txt: 'juin – aout' },
   aki: { months: [9, 10, 11], txt: 'sept. – nov.' }, fuyu: { months: [12, 1, 2], txt: 'déc. – févr.' },
   neo: { pref: 'Tokyo' }, fujisan: { pref: 'Yamanashi' }, okinawa: { pref: 'Okinawa' },
-  sumie: { gos: 0 }, kinpaku: { gos: 5 }, tsukimi: { gos: 10 }, koi: { gos: 20 }, hotaru: { gos: 35 }, yuyake: { gos: 50 }, tanabata: { gos: 75 }, matsuri: { gos: 100 }, yozakura: { gos: 110 }, fujidana: { gos: 120 }, toro: { gos: 135 }, kitsune: { gos: 150 },
+  sumie: { gos: 0 }, hotaru: { gos: 5 }, ajisai: { gos: 10 }, yuyake: { gos: 20 }, koi: { gos: 35 }, matsuri: { gos: 50 }, kinpaku: { gos: 75 }, tanabata: { gos: 100 }, fujidana: { gos: 110 }, toro: { gos: 120 }, yozakura: { gos: 135 }, kitsune: { gos: 150 },
   pachinko: { yen: 100000 },
 };
-const STYLE_CATS = [['Collection', ['sumie', 'kinpaku', 'tsukimi', 'koi', 'hotaru', 'yuyake', 'tanabata', 'matsuri', 'yozakura', 'fujidana', 'toro', 'kitsune']], ['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Préfectures', ['neo', 'fujisan', 'okinawa']], ['Spéciaux', ['pachinko']]];
+const STYLE_CATS = [['Collection', ['sumie', 'hotaru', 'ajisai', 'yuyake', 'koi', 'matsuri', 'kinpaku', 'tanabata', 'fujidana', 'toro', 'yozakura', 'kitsune']], ['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Préfectures', ['neo', 'fujisan', 'okinawa']], ['Spéciaux', ['pachinko']]];
 function progress() {
   const gos = S.purchases.filter(p => p.item === 'ecrit' || p.item === 'imprime');
   const prefOf = new Map(S.temples.map(t => [t.id, t.prefecture]));
@@ -155,6 +155,8 @@ const ICONS = {
   cloud: svg('<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18z"/>'),
   camera: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
+  addUser: svg('<circle cx="10" cy="8" r="3.8"/><path d="M3.2 20c.5-3.9 3.2-6 6.8-6 1.5 0 2.8.35 3.9 1M18 14.5v6M15 17.5h6"/>'),
+  tick: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   edit: svg('<path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/>'),
   pin: svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
@@ -847,13 +849,13 @@ const MAP_PAL = {
     label: '#1c2a3c', halo: 'rgba(255,255,255,.92)', shadow: '#5f7186', light: '#ffffff', accent: '#b0bfcf', relief: [0.4, 0.34, 0.12] },
   sumie: { bg: '#f3eee3', water: '#d9dcd8', wood: '#e1e0d4', grass: '#e9e7dc', res: '#efeadf', mw: '#d8d0c0', mwc: '#a8a090', road: '#fbf8f1', roadc: '#dcd4c4',
     label: '#1b1916', halo: 'rgba(250,247,240,.95)', shadow: '#6d665c', light: '#ffffff', accent: '#bdb4a4', relief: [0.3, 0.26, 0.1] },
-  fujidana: { bg: '#eef0f8', water: '#b8c6ee', wood: '#d2e2cc', grass: '#e0ebd8', res: '#eceef8', mw: '#b89ae8', mwc: '#7a5cc8', road: '#ffffff', roadc: '#d9ddf2',
+  ajisai: { bg: '#eef0f8', water: '#b8c6ee', wood: '#d2e2cc', grass: '#e0ebd8', res: '#eceef8', mw: '#c9b6f0', mwc: '#8f7bff', road: '#ffffff', roadc: '#d9ddf2',
     label: '#24283f', halo: 'rgba(255,255,255,.92)', shadow: '#6a6f92', light: '#ffffff', accent: '#b4b9d8', relief: [0.4, 0.34, 0.12] },
   hotaru: { bg: '#0a1f1f', water: '#061414', wood: '#102a20', grass: '#123022', res: '#0f2424', mw: '#6f9a3a', mwc: '#3a5a20', road: '#1d3a36', roadc: '#0f2826',
     label: '#d8f2c8', halo: 'rgba(7,26,28,.9)', shadow: '#000000', light: '#2a4a40', accent: '#142a28', relief: [0.5, 0.42, 0.15] },
   neo: { bg: '#0e0c1c', water: '#090818', wood: '#14122a', grass: '#15132c', res: '#141228', mw: '#ff3da8', mwc: '#8a1f5c', road: '#2c2752', roadc: '#1a1834',
     label: '#f3eaff', halo: 'rgba(10,10,22,.9)', shadow: '#000000', light: '#3a3070', accent: '#1a1830', relief: [0.5, 0.42, 0.15] },
-  tsukimi: { bg: '#0f1a38', water: '#0a1230', wood: '#152448', grass: '#17284c', res: '#142040', mw: '#c9a24a', mwc: '#7a6230', road: '#26355e', roadc: '#18264a',
+  kitsune: { bg: '#0f1a38', water: '#0a1230', wood: '#152448', grass: '#17284c', res: '#142040', mw: '#8fd0ff', mwc: '#3a6aa8', road: '#26355e', roadc: '#18264a',
     label: '#f2f0e4', halo: 'rgba(11,20,48,.9)', shadow: '#000000', light: '#33447a', accent: '#1a2850', relief: [0.5, 0.42, 0.15] },
   yuyake: { bg: '#241c48', water: '#1a1440', wood: '#2c2050', grass: '#2e2252', res: '#2a1e4a', mw: '#ff8a5a', mwc: '#a04a3a', road: '#4a3a6a', roadc: '#2e2450',
     label: '#fff0e0', halo: 'rgba(30,24,68,.9)', shadow: '#000000', light: '#5a4a8a', accent: '#2e2452', relief: [0.5, 0.42, 0.15] },
@@ -883,7 +885,7 @@ const MAP_PAL = {
 MAP_PAL.yozakura = { ...MAP_PAL.tanabata, mw: '#ff9ec4', mwc: '#a04a70' };
 MAP_PAL.kinpaku = { ...MAP_PAL.washi, water: '#9cc6c8', mw: '#e8806a', mwc: '#c9242f' };
 MAP_PAL.toro = { ...MAP_PAL.yuyake, mw: '#ffb765' };
-MAP_PAL.kitsune = { ...MAP_PAL.tsukimi, mw: '#8fd0ff', mwc: '#3a6aa8' };
+MAP_PAL.fujidana = { ...MAP_PAL.ajisai, mw: '#b89ae8', mwc: '#7a5cc8' };
 
 function softenStyle(st, P) {
   const drop = /building-3d|highway-shield|road_shield|one_way|hatching|highway-name-path|poi_r20|poi_r7/;
@@ -1569,8 +1571,8 @@ function frBtnHTML(p, label = false) {
   const f = soc.friends.find(x => x.id === p.id), cls = label ? 'fr-pill' : 'icon-btn small fr-plus';
   if (f?.status === 'accepted') return '';
   if (f && !f.incoming) return label ? '<span class="fr-pill is-sent">En attente</span>' : '';
-  return f ? `<button type="button" class="${cls} fr-yes" data-fr-accept="${p.id}" aria-label="Accepter">✓${label ? ' <span>Accepter</span>' : ''}</button>`
-    : `<button type="button" class="${cls} fr-yes" data-fr-add="${esc(p.username)}" aria-label="Ajouter en ami">＋${label ? ' <span>Ajouter</span>' : ''}</button>`;
+  return f ? `<button type="button" class="${cls} fr-yes" data-fr-accept="${p.id}" aria-label="Accepter">${ICONS.tick}${label ? ' <span>Accepter</span>' : ''}</button>`
+    : `<button type="button" class="${cls}${label ? ' fr-yes' : ''}" data-fr-add="${esc(p.username)}" aria-label="Ajouter en ami">${ICONS.addUser}${label ? ' <span>Ajouter</span>' : ''}</button>`;
 }
 function boardHTML() {
   const me = { id: cloud.state.user.id, ...(cloud.state.profile || {}), stats: computeStats() };
@@ -1603,7 +1605,7 @@ function paintSocial() {
       <div class="lb-metrics">${Object.entries(METRICS).map(([k, [v]]) => `<button type="button" class="fchip" data-lb-metric="${k}">${v}</button>`).join('')}</div>
       <ol class="lb-list"></ol>
     </section>
-    <section class="friends-slot"><div class="fr-head"><h2>Amis</h2><button type="button" class="icon-btn" data-action="add-friend" aria-label="Ajouter un ami">＋</button></div><div class="fr-list"></div></section>
+    <section class="friends-slot"><div class="fr-head"><h2>Amis</h2><button type="button" class="icon-btn" data-action="add-friend" aria-label="Ajouter un ami">${ICONS.addUser}</button></div><div class="fr-list"></div></section>
     <div class="spacer"></div>`;
   $$('[data-lb-scope]', el).forEach(b => b.classList.toggle('on', b.dataset.lbScope === lbScope));
   $$('[data-lb-metric]', el).forEach(b => b.classList.toggle('on', b.dataset.lbMetric === lbMetric));
@@ -1880,6 +1882,7 @@ function profileSheet(first = false) {
       </form>
       ${first ? '' : `<div class="pf-more">
         <button type="button" class="btn ghost small" data-pf="logout">Se déconnecter</button>
+        <button type="button" class="btn ghost small pf-del" data-pf="delete">Supprimer mon compte</button>
       </div>`}
     </div>`, 'profile-sheet');
   const repaint = () => { $('.prof-pic', sh).innerHTML = pic(); $('[data-pic-remove]', sh).hidden = $('[data-pic-crop]', sh).hidden = removed || !preview; };
@@ -1930,6 +1933,7 @@ function profileSheet(first = false) {
       const ok = await ask('Se déconnecter ?', 'Ta collection reste sur ce téléphone.', [{ label: 'Se déconnecter', value: true }]);
       if (ok) { await closeSheet(); await cloud.signOut(); render(); }
     }
+    else if (b.dataset.pf === 'delete') deleteAccount(b);
   });
   $('.pf', sh).addEventListener('submit', async e => {
     e.preventDefault();
@@ -1950,6 +1954,17 @@ function profileSheet(first = false) {
     } catch (err) { toast(err.message || 'Erreur'); }
     btn.disabled = false;
   });
+}
+
+// Suppression définitive du compte en ligne (deux confirmations). La collection du téléphone n'est pas touchée.
+async function deleteAccount(btn) {
+  if (!await ask('Supprimer mon compte ?', 'Ton profil, tes amis et ta sauvegarde en ligne seront supprimés. Ta collection reste sur ce téléphone.', [{ label: 'Supprimer mon compte', value: true, cls: 'danger' }])) return;
+  if (!await ask('Supprimer pour toujours ?', 'Impossible de revenir en arrière.', [{ label: 'Supprimer pour toujours', value: true, cls: 'danger' }])) return;
+  btn.disabled = true; btn.textContent = 'Suppression en cours';
+  try {
+    await cloud.deleteAccount();
+    await closeSheet(); toast('Compte supprimé'); render();
+  } catch (err) { toast(err.message || 'Erreur'); btn.disabled = false; btn.textContent = 'Supprimer mon compte'; }
 }
 
 function accountSheet() {

@@ -75,6 +75,39 @@ export async function signOut() {
   setStatus('off');
 }
 
+// Supprime le compte et tout ce qu'il a en ligne. On vérifie d'abord que la fonction existe (update-5.sql) :
+// sans elle, rien n'est touché. Les photos partent avant le compte, sinon plus personne ne pourrait les effacer.
+let closing = false;
+async function emptyFolder(c, bucket, uid) {
+  const box = c.storage.from(bucket);
+  for (;;) {
+    const { data, error } = await box.list(uid, { limit: 1000 });
+    if (error) throw error;
+    if (!data.length) return;
+    const r = await box.remove(data.map(f => `${uid}/${f.name}`));
+    if (r.error) throw r.error;
+    if (!r.data?.length) throw new Error('Photos non supprimées, réessaie');
+  }
+}
+export async function deleteAccount() {
+  if (!navigator.onLine) throw new Error('Pas de connexion');
+  const c = await client(), uid = state.user.id;
+  const ready = await c.rpc('delete_account', { sure: false });
+  if (ready.error || ready.data !== 'ok') throw new Error('Suppression indisponible pour le moment');
+  closing = true; clearTimeout(pushTimer);
+  try {
+    await running;   // une synchronisation en cours pourrait renvoyer des photos
+    await emptyFolder(c, 'photos', uid);
+    await emptyFolder(c, 'avatars', uid);
+    const { error } = await c.rpc('delete_account', { sure: true });
+    if (error) throw error;
+    await c.auth.signOut({ scope: 'local' });
+    state.user = null; state.profile = null; lastStats = ''; tried.clear();
+    [PULLKEY, USERKEY, QKEY, 'socialCache', 'pushOn', 'syncSaved', 'syncLast', 'profilePrivate'].forEach(k => localStorage.removeItem(k));
+    state.lastSync = 0; setStatus('off');
+  } finally { closing = false; }
+}
+
 /* ---------- Profil ---------- */
 export async function loadProfile() {
   if (!state.user) return null;
@@ -167,7 +200,7 @@ export const onSaved = fn => { onSavedCb = fn; };
 export const onRemoteChange = fn => { onPulled = fn; };
 
 export function sync() {
-  if (!state.user) return Promise.resolve();
+  if (!state.user || closing) return Promise.resolve();
   if (running) { again = true; return running; }
   running = (async () => {
     do {
@@ -195,7 +228,7 @@ export function sync() {
         setStatus('error', e?.message || String(e));
         break;
       }
-    } while (again);
+    } while (again && !closing);
   })().finally(() => { running = null; });
   return running;
 }

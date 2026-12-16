@@ -526,6 +526,35 @@ const SCENES2 = {
       enso(W * 0.16, H * 0.36, Math.min(46, W * 0.12), 17, 8, 2.2);
     },
   },
+  /* ---------- Ajisai : pluie de juin, hortensias ---------- */
+  ajisai: {
+    max: 70,
+    spawn: (p, first) => Object.assign(p, { x: rand(-20, W + 20), y: first ? rand(0, H) : rand(-40, -5), l: rand(10, 18), v: rand(280, 420), a: rand(0.25, 0.5) }),
+    update: (p, dt) => { p.y += p.v * dt; p.x -= (p.v * 0.15 + gust * 60) * dt; return p.y < H + 20; },
+    draw: p => { g.globalAlpha = p.a; g.strokeStyle = '#7f8fd0'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.l * 0.15, p.y + p.l); g.stroke(); g.globalAlpha = 1; },
+    back: t => {
+      // hortensias en bas (fixes) qui oscillent un peu sous la pluie
+      const cl = cached('aji' + W + 'x' + H, x => {
+        const cluster = (cx, cy, r, cols) => { for (let i = 0; i < 90; i++) { const a = Math.random() * 6.3, d = Math.sqrt(Math.random()) * r, px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d * 0.85; x.fillStyle = cols[i % cols.length]; for (let k = 0; k < 4; k++) { const b = k * Math.PI / 2 + 0.4; x.beginPath(); x.ellipse(px + Math.cos(b) * 3.4, py + Math.sin(b) * 3.4, 3.6, 2.5, b, 0, 7); x.fill(); } x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.arc(px, py, 0.9, 0, 7); x.fill(); } };
+        for (let i = 0; i < 9; i++) inkLeaf(x, Math.random() * W, H - 60 - Math.random() * 140, 50 + Math.random() * 20, -Math.PI / 2 + (Math.random() - 0.5) * 2.4, `rgba(${80 + Math.random() * 20},${140 + Math.random() * 20},${80},.95)`);
+        cluster(W * 0.15, H - 190, 54, ['#7d8df0', '#9aa6ff', '#6b6fd6', '#b4bbff']);
+        cluster(W * 0.45, H - 140, 44, ['#c08ae8', '#a35ad1', '#d8b4f4']);
+        cluster(W * 0.85, H - 210, 50, ['#f2a6c8', '#e58ab4', '#ffc8df']);
+        cluster(W * 0.68, H - 110, 36, ['#8fb2ff', '#a9c4ff', '#7d8df0']);
+      });
+      g.save(); g.translate(0, Math.sin(t * 1.4) * 1.2); g.drawImage(cl, 0, 0, W, H); g.restore();
+      // gouttes posées sur la vitre, qui glissent de temps en temps
+      if (!clouds.length) for (let i = 0; i < 16; i++) clouds.push({ x: rand(0, W), y: rand(0, H * 0.8), r: rand(3, 7), v: 0 });
+      for (const d of clouds) {
+        if (!d.v && Math.random() < 0.002) d.v = rand(30, 80);
+        if (d.v) { d.y += d.v / 60; if (d.y > H) { d.y = rand(0, H * 0.4); d.x = rand(0, W); d.v = 0; } }
+        g.fillStyle = 'rgba(170,185,235,.3)'; g.beginPath(); g.ellipse(d.x, d.y, d.r, d.r * 1.15, 0, 0, 7); g.fill();
+        g.strokeStyle = 'rgba(110,125,200,.35)'; g.lineWidth = 1; g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(d.x - d.r * 0.35, d.y - d.r * 0.4, d.r * 0.25, 0, 7); g.fill();
+        if (d.v) { g.strokeStyle = 'rgba(170,185,235,.25)'; g.lineWidth = d.r * 0.6; g.beginPath(); g.moveTo(d.x, d.y - d.r); g.lineTo(d.x, d.y - d.r - 30); g.stroke(); }
+      }
+    },
+  },
   /* ---------- Hotaru : lucioles au bord de la rivière ---------- */
   hotaru: {
     max: 44,
@@ -597,27 +626,6 @@ const SCENES2 = {
         g.restore();
       }
       g.textAlign = 'start';
-    },
-  },
-  /* ---------- Tsukimi : grande lune et lapin, susuki ---------- */
-  tsukimi: {
-    max: 14,
-    spawn: (p, first) => Object.assign(p, { x: first ? rand(0, W) : rand(-20, -5), y: rand(H * 0.4, H * 0.9), vx: rand(10, 22), r: rand(2, 3.5), ph: rand(0, 6.3), a: rand(0.4, 0.8) }),
-    update: (p, dt, t) => { p.x += (p.vx + gust * 80) * dt; p.y += Math.sin(t + p.ph) * 6 * dt; return p.x < W + 20; },
-    draw: p => { g.globalAlpha = p.a; g.strokeStyle = 'rgba(230,230,240,.9)'; g.lineWidth = 0.8; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + Math.cos(a) * p.r * 2, p.y + Math.sin(a) * p.r * 2); g.stroke(); } g.globalAlpha = 1; },
-    back: t => {
-      blit(cached('stars' + W + 'x' + H, x => { for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.6})`; x.fillRect(Math.random() * W, Math.random() * H * 0.6, 1.4, 1.4); } }));
-      // la lune monte très lentement (un tour toutes les 3 minutes)
-      const k = (t % 180) / 180, mx = W * 0.64, my = H * (0.5 - 0.12 * Math.sin(k * Math.PI)), R = Math.min(W * 0.3, 120);
-      glowAt(mx, my, R * 2.6, 'rgba(255,236,180,.55)', 0.75);
-      g.fillStyle = '#f7e7b8'; g.beginPath(); g.arc(mx, my, R, 0, 7); g.fill();
-      g.fillStyle = 'rgba(200,170,110,.3)'; [[-0.33, -0.22, 0.22], [0.26, 0.2, 0.28], [-0.1, 0.45, 0.13]].forEach(([a, b, r]) => { g.beginPath(); g.arc(mx + a * R, my + b * R, r * R, 0, 7); g.fill(); });
-      // herbes susuki argentées qui ondulent
-      for (let i = 0; i < 26; i++) {
-        const x0 = (i * 41.3) % (W + 30) - 10, h0 = H * 0.2 + (i * 37) % (H * 0.15), sw = Math.sin(t * 0.9 + i * 0.7) * 10 + gust * 24;
-        g.strokeStyle = '#0a1024'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, H); g.quadraticCurveTo(x0 + sw * 0.3, H - h0 * 0.6, x0 + sw, H - h0); g.stroke();
-        g.strokeStyle = 'rgba(225,225,235,.55)'; g.lineWidth = 1; g.beginPath(); for (let k = 0; k < 6; k++) { const yy = H - h0 + k * 5; g.moveTo(x0 + sw, yy); g.lineTo(x0 + sw + 11, yy - 7 + Math.sin(t * 2 + i) * 2); } g.stroke();
-      }
     },
   },
   /* ---------- Tanabata : Voie lactée, bambou et vœux ---------- */
@@ -1114,6 +1122,7 @@ const V2 = {
   },
   // escargot qui avance (lentement) en bas
   // grenouille qui saute de feuille en feuille
+  snail: v => { const y = H - 64, s = Math.sin(v.t * 2) * 1.5; g.save(); g.translate(v.x, y); g.fillStyle = '#c9b49a'; g.beginPath(); g.moveTo(-16, 6); g.lineTo(18 + s, 6); g.quadraticCurveTo(24 + s, 4, 22 + s, -2); g.lineTo(-10, 2); g.fill(); g.strokeStyle = '#c9b49a'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(18 + s, -1); g.lineTo(22 + s, -12); g.moveTo(16 + s, -1); g.lineTo(16 + s, -11); g.stroke(); g.fillStyle = '#9b7a5a'; g.beginPath(); g.arc(-2, -4, 11, 0, 7); g.fill(); g.strokeStyle = '#6b4a2a'; g.lineWidth = 1.5; g.beginPath(); g.arc(-2, -4, 7, 0, 5); g.stroke(); g.beginPath(); g.arc(-2, -4, 3.5, 0, 5); g.stroke(); g.restore(); },
   frog: v => { const hop = Math.max(0, Math.sin(v.t * 3)), y = H - (v.gk || 120) - hop * 40; g.save(); g.translate(v.x, y); g.fillStyle = v.col || '#5aa84a'; g.beginPath(); g.ellipse(0, 0, 11, 8, 0, 0, 7); g.fill(); g.beginPath(); g.arc(-5, -7, 3.6, 0, 7); g.arc(5, -7, 3.6, 0, 7); g.fill(); g.fillStyle = v.eye || '#fff'; g.beginPath(); g.arc(-5, -7, 1.8, 0, 7); g.arc(5, -7, 1.8, 0, 7); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(-5, -7, 0.9, 0, 7); g.arc(5, -7, 0.9, 0, 7); g.fill(); g.strokeStyle = v.col || '#5aa84a'; g.lineWidth = 3; g.beginPath(); g.moveTo(-8, 4); g.lineTo(-14 - hop * 6, 8 + hop * 6); g.moveTo(8, 4); g.lineTo(14 + hop * 6, 8 + hop * 6); g.stroke(); g.restore(); v.speed = hop > 0.05 ? 1.6 : 0.05; },
   // nuée : toutes les lucioles s'allument ensemble
   swarm: v => { if (v.done) return; v.done = true; for (let i = 0; i < 26; i++) { const p = scene.spawn({}, false); p.x = rand(W * 0.2, W * 0.8); p.y = rand(H * 0.35, H * 0.75); p.t = 0; p.ph = 0; p.per = 3.2; parts.push(p); } v.x = 1e6; },
@@ -1124,7 +1133,6 @@ const V2 = {
   // éclair de néon : tout flashe un instant
   flash: v => { if (v.t > 0.5) { v.x = 1e6; return; } g.globalAlpha = 0.18 * (1 - v.t / 0.5); g.fillStyle = '#ff3da8'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; },
   // chauves-souris
-  bats: v => { for (let i = 0; i < 4; i++) { const x = v.x - i * 26, y = v.y + Math.sin(v.t * 4 + i * 2) * 14 + (i % 2) * 18, f = Math.sin(v.t * 18 + i); g.save(); g.translate(x, y); g.fillStyle = '#05081a'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-7, -8 * f, -15, -3 * f); g.quadraticCurveTo(-8, 0, 0, 3); g.quadraticCurveTo(8, 0, 15, -3 * f); g.quadraticCurveTo(7, -8 * f, 0, 0); g.fill(); g.restore(); } },
   // un nuage passe devant la lune
   veil: v => { const R = Math.min(W * 0.3, 120); g.save(); g.globalAlpha = 0.75; g.fillStyle = '#1a2650'; const x = v.x, y = H * 0.44; [[-50, 6, 26], [-14, -6, 34], [26, 2, 28], [56, 8, 18]].forEach(([a, b, r]) => { g.beginPath(); g.arc(x + a, y + b, r, 0, 7); g.fill(); }); g.fillRect(x - 70, y + 8, 140, 22); g.restore(); },
   // étoile filante
@@ -1139,8 +1147,8 @@ const V2 = {
   magpies: v => { for (let i = 0; i < 8; i++) { const f = i / 7, x = v.x - i * 20, y = v.y - Math.sin(f * Math.PI) * 30; bird(x, y, 0.9, v.t * 8 + i * 0.5, '#0b0a1e', { wing: '#dfe6ff', beak: '#0b0a1e' }); } },
 };
 Object.assign(VISITORS, V2);
-const SPEED2 = { crows: 70, plane: 60, petal: 0, fox: 70, omikuji: 50, turtle: 26, fishes: 55, crab: 30, shinkansen: 300, boat: 16, inkcrane: 40, inkdrop: 0, frog: 30, swarm: 0, train: 420, cat: 34, flash: 0, bats: 90, veil: 22, shooting: 0, magpies: 60 };
-const Y2 = { crows: [0.15, 0.4], plane: [0.06, 0.18], fishes: [0.4, 0.75], turtle: [0.4, 0.75], inkcrane: [0.15, 0.4], bats: [0.12, 0.35], magpies: [0.3, 0.45] };
+const SPEED2 = { crows: 70, plane: 60, petal: 0, fox: 70, omikuji: 50, turtle: 26, fishes: 55, crab: 30, shinkansen: 300, boat: 16, inkcrane: 40, inkdrop: 0, snail: 9, frog: 30, swarm: 0, train: 420, cat: 34, flash: 0, veil: 22, shooting: 0, magpies: 60 };
+const Y2 = { crows: [0.15, 0.4], plane: [0.06, 0.18], fishes: [0.4, 0.75], turtle: [0.4, 0.75], inkcrane: [0.15, 0.4], magpies: [0.3, 0.45] };
 const NOFLIP = new Set(['petal', 'drop', 'whirl', 'moon', 'inkdrop', 'swarm', 'flash', 'shooting', 'veil', 'dragonfly']);
 
 const SCENE_VISITORS = {
@@ -1151,9 +1159,9 @@ const SCENE_VISITORS = {
   okinawa: [['turtle', {}], ['fishes', {}], ['crab', {}], ['turtle', {}], ['fishes', {}]],
   fujisan: [['shinkansen', {}], ['crane', {}], ['boat', {}], ['bird', { col: '#3b4a5a' }], ['shinkansen', {}]],
   sumie: [['inkcrane', {}], ['inkdrop', {}], ['inkcrane', {}], ['whirl', {}], ['inkdrop', {}]],
+  ajisai: [['snail', {}], ['butterfly', { col: '#c8d0ff' }], ['snail', {}]],
   hotaru: [['swarm', {}], ['frog', { col: '#0a1a14', eye: '#c8ff9a', gk: 40 }], ['swarm', {}], ['shooting', {}]],
   neo: [['train', {}], ['cat', {}], ['flash', {}], ['train', {}], ['cat', {}]],
-  tsukimi: [['bats', {}], ['shooting', {}], ['bats', {}]],
   tanabata: [['shooting', {}], ['magpies', {}], ['shooting', {}], ['shooting', {}]],
   yuyake: [['crows', {}], ['plane', {}], ['crows', {}]],
   yozakura: [['shooting', {}], ['petal', {}]],
