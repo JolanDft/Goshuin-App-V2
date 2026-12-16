@@ -66,7 +66,7 @@ const D = {
   // styles
   'Printemps': 'Spring', 'Été': 'Summer', 'Automne': 'Autumn', 'Hiver': 'Winter', 'Cerisiers en fleurs': 'Cherry blossoms', 'Plaine verdoyante': 'Green meadow', 'Érables rouges': 'Red maples',
   'Neige & tsubaki': 'Snow & camellias', 'Mer turquoise': 'Turquoise sea', 'Fuji au matin': 'Fuji at dawn', 'Encre & bambou': 'Ink & bamboo', 'Pluie de juin': 'June rain', 'Lucioles': 'Fireflies',
-  'Néons sous la pluie': 'Neon in the rain', 'Lune & lapin': 'Moon & rabbit', 'Voie lactée': 'Milky Way', 'Coucher de soleil': 'Sunset', 'Bassin de carpes': 'Koi pond', 'Billes & néons': 'Balls & neon',
+  'Néons sous la pluie': 'Neon in the rain', 'Lune & lapin': 'Moon & rabbit', 'Cerisiers la nuit': 'Cherry blossoms at night', 'Mer de nuages': 'Sea of clouds', 'Dragon d\'or': 'Golden dragon', 'Voie lactée': 'Milky Way', 'Coucher de soleil': 'Sunset', 'Bassin de carpes': 'Koi pond', 'Billes & néons': 'Balls & neon',
   'Fête & feux d\'artifice': 'Festival & fireworks', 'Descendre ici': 'Get off here',
 };
 const NUM = (n, one, many) => `${n} ${+n > 1 ? many : one}`;
@@ -158,7 +158,7 @@ const SL = {
   'Remplacer toute ma collection': 'Zamenjaj celotno zbirko', 'Ce fichier n\'est pas une sauvegarde Goshuin': 'Ta datoteka ni varnostna kopija Goshuin', 'Ce fichier n\'est pas une sauvegarde valide': 'Ta datoteka ni veljavna varnostna kopija',
   'Printemps': 'Pomlad', 'Été': 'Poletje', 'Automne': 'Jesen', 'Hiver': 'Zima', 'Cerisiers en fleurs': 'Cvetoče češnje', 'Plaine verdoyante': 'Zelena ravnica', 'Érables rouges': 'Rdeči javorji',
   'Neige & tsubaki': 'Sneg in kamelije', 'Mer turquoise': 'Turkizno morje', 'Fuji au matin': 'Fuji ob zori', 'Encre & bambou': 'Črnilo in bambus', 'Pluie de juin': 'Junijski dež', 'Lucioles': 'Kresnice',
-  'Néons sous la pluie': 'Neoni v dežju', 'Lune & lapin': 'Luna in zajec', 'Voie lactée': 'Rimska cesta', 'Coucher de soleil': 'Sončni zahod', 'Bassin de carpes': 'Ribnik s krapi', 'Billes & néons': 'Kroglice in neoni',
+  'Néons sous la pluie': 'Neoni v dežju', 'Lune & lapin': 'Luna in zajec', 'Cerisiers la nuit': 'Nočne češnje', 'Mer de nuages': 'Morje oblakov', 'Dragon d\'or': 'Zlati zmaj', 'Voie lactée': 'Rimska cesta', 'Coucher de soleil': 'Sončni zahod', 'Bassin de carpes': 'Ribnik s krapi', 'Billes & néons': 'Kroglice in neoni',
   'Fête & feux d\'artifice': 'Praznik in ognjemet', 'Descendre ici': 'Izstopi tukaj',
 };
 const SLR = [

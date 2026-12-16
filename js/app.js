@@ -43,18 +43,21 @@ const THEMES = {
   koi: { name: 'Koi', sub: 'Bassin de carpes' },
   pachinko: { name: 'Pachinko', sub: 'Billes & néons', dark: 1 },
   matsuri: { name: 'Matsuri', sub: 'Fête & feux d\'artifice', dark: 1 },
+  yozakura: { name: 'Yozakura', sub: 'Cerisiers la nuit', dark: 1 },
+  unkai: { name: 'Unkai', sub: 'Mer de nuages', dark: 1 },
+  ryujin: { name: 'Ryujin', sub: 'Dragon d\'or', dark: 1 },
 };
-const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', pachinko: '#1a0e36', matsuri: '#1a0b2e' };
+const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', pachinko: '#1a0e36', matsuri: '#1a0b2e', yozakura: '#0d0a24', unkai: '#1b1540', ryujin: '#070b22' };
 const FX_THEMES = Object.keys(THEMES);
 // Styles à débloquer. Sumi-e (0 goshuin) est le style de base.
 const UNLOCK = {
   sakura: { months: [3, 4, 5], txt: 'mars – mai' }, natsu: { months: [6, 7, 8], txt: 'juin – aout' },
   aki: { months: [9, 10, 11], txt: 'sept. – nov.' }, fuyu: { months: [12, 1, 2], txt: 'déc. – févr.' },
   neo: { pref: 'Tokyo' }, fujisan: { pref: 'Yamanashi' }, okinawa: { pref: 'Okinawa' },
-  sumie: { gos: 0 }, ajisai: { gos: 5 }, tsukimi: { gos: 10 }, koi: { gos: 20 }, hotaru: { gos: 35 }, yuyake: { gos: 50 }, tanabata: { gos: 75 }, matsuri: { gos: 100 },
+  sumie: { gos: 0 }, ajisai: { gos: 5 }, tsukimi: { gos: 10 }, koi: { gos: 20 }, hotaru: { gos: 35 }, yuyake: { gos: 50 }, tanabata: { gos: 75 }, matsuri: { gos: 100 }, yozakura: { gos: 110 }, unkai: { gos: 130 }, ryujin: { gos: 150 },
   pachinko: { yen: 100000 },
 };
-const STYLE_CATS = [['Collection', ['sumie', 'ajisai', 'tsukimi', 'koi', 'hotaru', 'yuyake', 'tanabata', 'matsuri']], ['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Préfectures', ['neo', 'fujisan', 'okinawa']], ['Spéciaux', ['pachinko']]];
+const STYLE_CATS = [['Collection', ['sumie', 'ajisai', 'tsukimi', 'koi', 'hotaru', 'yuyake', 'tanabata', 'matsuri', 'yozakura', 'unkai', 'ryujin']], ['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Préfectures', ['neo', 'fujisan', 'okinawa']], ['Spéciaux', ['pachinko']]];
 function progress() {
   const gos = S.purchases.filter(p => p.item === 'ecrit' || p.item === 'imprime');
   const prefOf = new Map(S.temples.map(t => [t.id, t.prefecture]));
@@ -806,6 +809,10 @@ const MAP_PAL = {
   fuyu: { bg: '#f1f5fa', water: '#b9cfe4', wood: '#e8eef4', grass: '#f0f4f8', res: '#eaeff5', mw: '#d6dfea', mwc: '#b8c6d6', road: '#ffffff', roadc: '#d6e0ea',
     label: '#2c3e52', halo: 'rgba(255,255,255,.95)', shadow: '#6b7f94', light: '#ffffff', accent: '#b4c2d2', relief: [0.4, 0.34, 0.12] },
 };
+// paliers 110 à 150 : cartes reprises des thèmes de nuit voisins
+MAP_PAL.yozakura = { ...MAP_PAL.tanabata, mw: '#ff9ec4', mwc: '#a04a70' };
+MAP_PAL.unkai = { ...MAP_PAL.yuyake, mw: '#ffb48a' };
+MAP_PAL.ryujin = { ...MAP_PAL.tsukimi, mw: '#e8b84a', mwc: '#8a5a12' };
 
 function softenStyle(st, P) {
   const drop = /building-3d|highway-shield|road_shield|one_way|hatching|highway-name-path|poi_r20|poi_r7/;
