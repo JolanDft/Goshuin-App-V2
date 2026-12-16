@@ -6,7 +6,6 @@ import { mountAccordion } from './book3d.js';
 import { setFireworks } from './fx.js';
 import { setSeason } from './seasons.js';
 import * as cloud from './cloud.js';
-import { openTrain, openDial } from './pickers.js';
 import { startI18n, LOC, LANG } from './i18n.js';
 startI18n();
 
@@ -70,7 +69,10 @@ function progress() {
   };
 }
 const isOpen = (k, g) => { const u = UNLOCK[k]; return !u || (u.months ? u.months.some(m => g.months.has(m)) : u.pref ? g.prefs.has(u.pref) : u.gos != null ? g.gos >= u.gos : g.yen >= u.yen); };
-function unlockedThemes() { const g = progress(); return new Set(Object.keys(THEMES).filter(k => isOpen(k, g))); }
+// Mode développeur (compte @decoullanges seulement) : tous les styles ouverts pour les tester
+const isDev = () => cloud.state.profile?.username === 'decoullanges';
+const devOn = () => !!localStorage.getItem('devMode');
+function unlockedThemes() { if (devOn()) return new Set(Object.keys(THEMES)); const g = progress(); return new Set(Object.keys(THEMES).filter(k => isOpen(k, g))); }
 // texte sous un style fermé : ce qu'il faut pour l'ouvrir
 const lockTxt = (k, g = progress()) => { const u = UNLOCK[k]; return u.txt || (u.pref && PREFECTURES.find(x => x.fr === u.pref)?.ja) || (u.gos != null ? `${g.gos} / ${u.gos} goshuins` : yen(u.yen)); };
 const LOCK_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -83,7 +85,7 @@ function checkUnlocks() {
   const now = [...unlockedThemes()].filter(k => UNLOCK[k]);
   const seen = JSON.parse(localStorage.getItem('stylesSeen') || 'null');
   if (seen) { const n = now.filter(k => !seen.includes(k)); if (n.length) toast(`Nouveau style · ${n.map(k => THEMES[k].name).join(' · ')}`); }
-  localStorage.setItem('stylesSeen', JSON.stringify([...new Set([...(seen || []), ...now])]));
+  if (!devOn()) localStorage.setItem('stylesSeen', JSON.stringify([...new Set([...(seen || []), ...now])]));
 }
 const APP_VERSION = '2.4';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
@@ -2032,10 +2034,9 @@ async function settingsSheet() {
     <header class="sheet-head"><h2>Paramètres</h2></header>
     <div class="sheet-body">
       <section class="set-sec">
-        <h3>Style</h3>
-        <div class="pick-modes"><button type="button" data-set="train"><i>駅</i>Train</button><button type="button" data-set="dial"><i>輪</i>Molette</button></div>
         <button type="button" class="set-toggle" data-set="anim" role="switch" aria-checked="${animOn()}"><span>Animations</span><i class="sw${animOn() ? ' on' : ''}"></i></button>
         ${pushToggleHTML()}
+        ${isDev() ? `<button type="button" class="set-toggle" data-set="dev" role="switch" aria-checked="${devOn()}"><span>Mode développeur</span><i class="sw${devOn() ? ' on' : ''}"></i></button>` : ''}
         <div class="set-lang"><span>Langue</span><div class="lang-seg">${[['fr', '🇫🇷', 'Français'], ['en', '🇬🇧', 'English'], ['sl', '🇸🇮', 'Slovenščina']].map(([k, f, v]) => `<button type="button" data-set="lang" data-lang="${k}" class="${LANG === k ? 'on' : ''}" aria-label="${v}" data-notr>${f}</button>`).join('')}</div></div>
       </section>
       <section class="set-sec b-backup">
@@ -2068,10 +2069,12 @@ async function settingsSheet() {
       return;
     }
     if (b.dataset.lang) { if (b.dataset.lang !== LANG) { localStorage.setItem('lang', b.dataset.lang); sessionStorage.setItem('reopenSettings', '1'); location.reload(); } return; }
-    if (b.dataset.set === 'train' || b.dataset.set === 'dial') {
-      await closeSheet();
-      const ctx = { themes: (u => Object.fromEntries(Object.entries(THEMES).filter(([k]) => u.has(k))))(unlockedThemes()), get: () => theme, apply: t => { applyTheme(t); if (S.view === 'bilan') renderBilan(); }, statusBar: setThemeColor, onClose: () => statusColor() };
-      (b.dataset.set === 'train' ? openTrain : openDial)(ctx);
+    if (b.dataset.set === 'dev') {
+      if (devOn()) localStorage.removeItem('devMode'); else localStorage.setItem('devMode', '1');
+      b.setAttribute('aria-checked', devOn());
+      $('.sw', b).classList.toggle('on', devOn());
+      if (!devOn()) checkUnlocks();
+      if (S.view === 'bilan') renderBilan();
       return;
     }
     if (b.dataset.set === 'login') { await closeSheet(); loginSheet(); return; }
@@ -3229,7 +3232,7 @@ async function start() {
   cloud.onRemoteChange(async () => { await load(); render(); });
   cloud.onState(() => refreshAccount());
   let lastUser = null;
-  cloud.onState(st => { const u = st.user?.id || null; if (u !== lastUser) { lastUser = u; if (S.view === 'bilan') renderBilan(); } });
+  cloud.onState(st => { if (devOn() && st.profile && !isDev()) { localStorage.removeItem('devMode'); checkUnlocks(); } const u = st.user?.id || null; if (u !== lastUser) { lastUser = u; if (S.view === 'bilan') renderBilan(); } });
   cloud.onLogin(st => {
     if (!st.profile || !cloud.PSEUDO_RE.test(st.profile.username || '')) profileSheet(!st.profile);
     const code = localStorage.getItem('pendingFriend');
