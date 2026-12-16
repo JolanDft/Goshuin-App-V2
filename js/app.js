@@ -46,6 +46,24 @@ const THEMES = {
 };
 const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', hotaru: '#071a1c', neo: '#0a0a16', tsukimi: '#0b1430', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', pachinko: '#1a0e36', matsuri: '#1a0b2e' };
 const FX_THEMES = Object.keys(THEMES);
+// Styles à débloquer : un goshuin (écrit ou imprimé) daté de la saison. Les autres styles sont ouverts pour l'instant.
+const UNLOCK = { sakura: [3, 4, 5], natsu: [6, 7, 8], aki: [9, 10, 11], fuyu: [12, 1, 2] };
+const UNLOCK_TXT = { sakura: 'mars – mai', natsu: 'juin – aout', aki: 'sept. – nov.', fuyu: 'déc. – févr.' };
+// le style utilisé reste toujours ouvert (sinon un nouveau compte n'en aurait aucun de saison)
+function unlockedThemes() {
+  const ms = new Set(S.purchases.filter(p => (p.item === 'ecrit' || p.item === 'imprime') && p.date).map(p => +p.date.slice(5, 7)));
+  return new Set(Object.keys(THEMES).filter(k => !UNLOCK[k] || UNLOCK[k].some(m => ms.has(m)) || k === theme));
+}
+const LOCK_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const swatchHTML = (k, on, attr, open) => `<button type="button" class="theme-swatch t-${k}${on ? ' on' : ''}${open ? '' : ' locked'}" ${attr}="${k}"${open ? '' : ' aria-disabled="true"'}><i></i><b>${THEMES[k].name}</b>${open ? '' : `<small>${LOCK_SVG}${UNLOCK_TXT[k]}</small>`}</button>`;
+const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
+// Un style vient d'être débloqué (après un nouveau goshuin) : petit message. Au premier lancement, on note sans rien dire.
+function checkUnlocks() {
+  const now = [...unlockedThemes()].filter(k => UNLOCK[k]);
+  const seen = JSON.parse(localStorage.getItem('stylesSeen') || 'null');
+  if (seen) { const n = now.filter(k => !seen.includes(k)); if (n.length) toast(`Nouveau style · ${n.map(k => THEMES[k].name).join(' · ')}`); }
+  localStorage.setItem('stylesSeen', JSON.stringify([...new Set([...(seen || []), ...now])]));
+}
 const APP_VERSION = '2.4';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
@@ -183,6 +201,7 @@ async function load() {
     if (ch) await db.put('temples', t);
   }
   if (await autoAssignBooks()) S.purchases = await db.getAll('purchases');
+  checkUnlocks();
 }
 
 function info(t) {
@@ -1340,8 +1359,8 @@ async function renderBilan() {
   const prefs = new Set(S.temples.map(t => t.prefecture).filter(Boolean));
   el.innerHTML = `
     <h1 class="page-title with-action"><span class="seal">私</span>Profil<button type="button" class="icon-btn head-gear" data-action="settings" aria-label="Paramètres">${ICONS.gear}</button></h1>
-    <div class="acc-slot">${accountCard()}</div>
-    <button type="button" class="b-style theme-swatch t-${theme}" data-action="styles"><i></i><span><b>Style</b><small>${THEMES[theme].name}</small></span><span class="acc-go">›</span></button>
+    <div class="acc-group"><div class="acc-slot">${accountCard()}</div>
+    <button type="button" class="b-style theme-swatch t-${theme}" data-action="styles"><i></i><span><b>Style</b><small>${THEMES[theme].name}</small></span><em>${unlockedThemes().size} / ${FX_THEMES.length}</em><span class="acc-go">›</span></button></div>
     <button type="button" class="b-money" data-action="toggle-currency"><span>dépensés</span><b>${money(total)}</b></button>
     <div class="b-stats">
       <div><b>${S.temples.length}</b><span>lieux</span></div>
@@ -1737,7 +1756,7 @@ function profileSheet(first = false) {
         <label class="at-in"><span>@</span><input name="u" required minlength="3" maxlength="20" placeholder="pseudo" value="${esc(suggest)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><em class="u-state"></em></label>
         <button type="button" class="set-toggle pf-private" data-private role="switch" aria-checked="${isPrivate()}"><span>Profil privé</span><i class="sw${isPrivate() ? ' on' : ''}"></i></button>
         <label class="pf-lab">Thème du profil</label>
-        <div class="set-seasons pf-themes">${Object.entries(THEMES).map(([k, v]) => `<button type="button" class="theme-swatch t-${k}${profileTheme() === k ? ' on' : ''}" data-ptheme="${k}"><i></i><b>${v.name}</b></button>`).join('')}</div>
+        <div class="set-seasons pf-themes">${(u => FX_THEMES.map(k => swatchHTML(k, profileTheme() === k, 'data-ptheme', u.has(k) || k === profileTheme())).join(''))(unlockedThemes())}</div>
         <button class="btn primary wide">Enregistrer</button>
       </form>
       ${first ? '' : `<div class="pf-more">
@@ -1764,7 +1783,7 @@ function profileSheet(first = false) {
   sh.addEventListener('click', e => { if (e.target.closest('[data-pic-crop]')) crop(original || preview); });
   let ptheme = profileTheme(), priv = isPrivate();
   sh.addEventListener('click', e => { const b = e.target.closest('[data-private]'); if (!b) return; priv = !priv; b.setAttribute('aria-checked', priv); $('.sw', b).classList.toggle('on', priv); });
-  sh.addEventListener('click', e => { const b = e.target.closest('[data-ptheme]'); if (!b) return; ptheme = b.dataset.ptheme; $$('[data-ptheme]', sh).forEach(x => x.classList.toggle('on', x === b)); });
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-ptheme]'); if (!b) return; if (b.classList.contains('locked')) return shake(b); ptheme = b.dataset.ptheme; $$('[data-ptheme]', sh).forEach(x => x.classList.toggle('on', x === b)); });
   // Pseudo libre ou pris, vérifié pendant la saisie
   const uIn = $('input[name=u]', sh), uSt = $('.u-state', sh);
   let ut = 0, okName = true;
@@ -1954,11 +1973,12 @@ function stylesSheet() {
   const sh = openSheet(`
     <header class="sheet-head"><h2>Style</h2></header>
     <div class="sheet-body"><div class="set-seasons">
-      ${Object.entries(THEMES).map(([k, v]) => `<button class="theme-swatch t-${k}${theme === k ? ' on' : ''}" data-theme-pick="${k}"><i></i><b>${v.name}</b></button>`).join('')}
+      ${(u => FX_THEMES.map(k => swatchHTML(k, theme === k, 'data-theme-pick', u.has(k))).join(''))(unlockedThemes())}
     </div></div>`, 'settings');
   sh.addEventListener('click', e => {
     const tp = e.target.closest('[data-theme-pick]');
     if (!tp) return;
+    if (tp.classList.contains('locked')) return shake(tp);
     applyTheme(tp.dataset.themePick);
     $$('[data-theme-pick]', sh).forEach(b => b.classList.toggle('on', b === tp));
     if (S.view === 'bilan') renderBilan();
@@ -2017,7 +2037,7 @@ async function settingsSheet() {
     if (b.dataset.lang) { if (b.dataset.lang !== LANG) { localStorage.setItem('lang', b.dataset.lang); sessionStorage.setItem('reopenSettings', '1'); location.reload(); } return; }
     if (b.dataset.set === 'train' || b.dataset.set === 'dial') {
       await closeSheet();
-      const ctx = { themes: THEMES, get: () => theme, apply: t => { applyTheme(t); if (S.view === 'bilan') renderBilan(); }, statusBar: setThemeColor, onClose: () => statusColor() };
+      const ctx = { themes: (u => Object.fromEntries(Object.entries(THEMES).filter(([k]) => u.has(k))))(unlockedThemes()), get: () => theme, apply: t => { applyTheme(t); if (S.view === 'bilan') renderBilan(); }, statusBar: setThemeColor, onClose: () => statusColor() };
       (b.dataset.set === 'train' ? openTrain : openDial)(ctx);
       return;
     }

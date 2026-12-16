@@ -1102,7 +1102,15 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 .lb-row.anon { cursor: default; }
 .lb-row.anon b { font-style: italic; color: var(--ink-2); }
 
-.b-style.theme-swatch { width: 100%; flex-direction: row; gap: 12px; padding: 10px 14px; margin-bottom: 12px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); text-align: left; font: inherit; }
-.b-style.theme-swatch i { width: 44px; height: 44px; flex: none; border-radius: 12px; }
+.acc-group { margin-bottom: 12px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+.acc-group .acc-card { margin: 0; border: 0; border-radius: 0; background: none; }
+.b-style.theme-swatch { width: 100%; flex-direction: row; gap: 12px; padding: 10px 14px; border: 0; border-top: 1px solid var(--line); border-radius: 0; text-align: left; font: inherit; }
+.b-style.theme-swatch i { width: 40px; height: 40px; flex: none; border-radius: 10px; }
 .b-style > span:first-of-type { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .b-style small { color: var(--ink-2); font-size: .85rem; }
+.b-style em { font-style: normal; font-weight: 700; color: var(--ink-2); font-size: .9rem; }
+.theme-swatch.locked i { filter: grayscale(1) brightness(.85); opacity: .45; }
+.theme-swatch.locked b { opacity: .55; }
+.theme-swatch small { display: flex; align-items: center; gap: 3px; margin-top: -5px; font-size: .68rem; color: var(--ink-2); white-space: nowrap; }
+.theme-swatch.shake { animation: sw-shake .35s; }
+@keyframes sw-shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
