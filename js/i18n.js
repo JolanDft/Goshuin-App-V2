@@ -44,7 +44,7 @@ const D = {
   // profil, stats
   'dépensés': 'spent', 'lieux': 'places', 'lieu': 'place', 'goshuins': 'goshuins', 'carnets': 'notebooks', 'goshuins écrits': 'written goshuins', 'goshuins imprimés': 'printed goshuins',
   'préf. en commun': 'prefectures in common', 'lieux en commun': 'places in common', 'Retirer des amis': 'Remove friend', 'Retirer cet ami ?': 'Remove this friend?',
-  'Amis': 'Friends', 'Ajouter un ami': 'Add a friend', 'Ami ajouté': 'Friend added', 'Demande envoyée': 'Request sent', 'Lien copié': 'Link copied', 'Pseudo copié': 'Username copied',
+  'Amis': 'Friends', 'En attente': 'Pending', 'Ajouter en ami': 'Add as a friend', 'Ajouter un ami': 'Add a friend', 'Ami ajouté': 'Friend added', 'Demande envoyée': 'Request sent', 'Lien copié': 'Link copied', 'Pseudo copié': 'Username copied',
   '· en attente': '· pending', 'à l\'instant': 'just now', 'Envoi impossible': 'Could not send', 'Ajouter à ma collection': 'Add to my collection',
   // compte
   'Connexion': 'Sign in', 'Se connecter': 'Sign in', 'Se déconnecter': 'Sign out', 'Se déconnecter ?': 'Sign out?', 'Ta collection reste sur ce téléphone.': 'Your collection stays on this phone.',
@@ -139,7 +139,7 @@ const SL = {
   'Préfectures visitées': 'Obiskane prefekture', 'Temple of all time': 'Temple of all time', 'auteur inconnu': 'neznan avtor',
   'dépensés': 'porabljeno', 'lieux': 'krajev', 'lieu': 'kraj', 'goshuins': 'goshuinov', 'carnets': 'zvezkov', 'goshuins écrits': 'pisanih goshuinov', 'goshuins imprimés': 'tiskanih goshuinov',
   'préf. en commun': 'skupnih prefektur', 'lieux en commun': 'skupnih krajev', 'Retirer des amis': 'Odstrani iz prijateljev', 'Retirer cet ami ?': 'Odstranim tega prijatelja?',
-  'Amis': 'Prijatelji', 'Ajouter un ami': 'Dodaj prijatelja', 'Ami ajouté': 'Prijatelj dodan', 'Demande envoyée': 'Prošnja poslana', 'Lien copié': 'Povezava kopirana', 'Pseudo copié': 'Uporabniško ime kopirano',
+  'Amis': 'Prijatelji', 'En attente': 'Na čakanju', 'Ajouter en ami': 'Dodaj med prijatelje', 'Ajouter un ami': 'Dodaj prijatelja', 'Ami ajouté': 'Prijatelj dodan', 'Demande envoyée': 'Prošnja poslana', 'Lien copié': 'Povezava kopirana', 'Pseudo copié': 'Uporabniško ime kopirano',
   '· en attente': '· na čakanju', 'à l\'instant': 'pravkar', 'Envoi impossible': 'Pošiljanje ni uspelo', 'Ajouter à ma collection': 'Dodaj v mojo zbirko',
   'Connexion': 'Prijava', 'Se connecter': 'Prijava', 'Se déconnecter': 'Odjava', 'Se déconnecter ?': 'Se odjavim?', 'Ta collection reste sur ce téléphone.': 'Tvoja zbirka ostane na tem telefonu.',
   'Continuer avec Google': 'Nadaljuj z Googlom', 'ou': 'ali', 'Recevoir un code': 'Pošlji kodo', 'Changer d\'e-mail': 'Spremeni e-pošto', 'E-mail': 'E-pošta', 'Code': 'Koda',

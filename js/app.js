@@ -1561,6 +1561,15 @@ function friendsHTML(list) {
     ...outgoing.map(f => `<div class="fr-card is-wait">${avatarHTML(f.profile)}<div class="fr-txt"><b>${esc(dispName(f.profile))}</b><span>@${esc(f.profile.username || '?')} · en attente</span></div><button type="button" class="icon-btn" data-fr-remove="${f.id}" aria-label="Annuler">✕</button></div>`),
   ].join('') || `<button type="button" class="fr-card fr-add" data-action="add-friend"><span class="avatar">＋</span><b>Ajouter un ami</b></button>`;
 }
+// Bouton d'ajout (profil et classement) : rien pour moi, pour un ami ou tant que la liste d'amis n'est pas connue
+function frBtnHTML(p, label = false) {
+  if (!cloud.state.user || !soc.friends || !p.username || p.id === cloud.state.user.id) return '';
+  const f = soc.friends.find(x => x.id === p.id), cls = label ? 'fr-pill' : 'icon-btn small fr-plus';
+  if (f?.status === 'accepted') return '';
+  if (f && !f.incoming) return label ? '<span class="fr-pill is-sent">En attente</span>' : '';
+  return f ? `<button type="button" class="${cls} fr-yes" data-fr-accept="${p.id}" aria-label="Accepter">✓${label ? ' <span>Accepter</span>' : ''}</button>`
+    : `<button type="button" class="${cls} fr-yes" data-fr-add="${esc(p.username)}" aria-label="Ajouter en ami">＋${label ? ' <span>Ajouter</span>' : ''}</button>`;
+}
 function boardHTML() {
   const me = { id: cloud.state.user.id, ...(cloud.state.profile || {}), stats: computeStats() };
   const src = lbScope === 'friends' ? soc.friends?.filter(f => f.status === 'accepted').map(f => f.profile) : soc.all;
@@ -1572,7 +1581,7 @@ function boardHTML() {
   rows.sort((a, b) => val(b.stats || {}) - val(a.stats || {}) || dispName(a).localeCompare(dispName(b)));
   const myRank = rows.findIndex(r => r.id === me.id);
   const row = (p, i) => `<li class="lb-row${p.id === me.id ? ' me' : ''}${p.anon ? ' anon' : ''}${i < 3 ? ' top' + (i + 1) : ''}" ${p.id !== me.id && !p.anon ? `data-go="#/ami/${p.id}"` : ''}>
-      <span class="lb-rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>${avatarHTML(p)}<b>${esc(dispName(p))}</b><span class="lb-val">${val(p.stats || {})}</span></li>`;
+      <span class="lb-rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>${avatarHTML(p)}<b>${esc(dispName(p))}</b>${p.anon ? '' : frBtnHTML(p)}<span class="lb-val">${val(p.stats || {})}</span></li>`;
   const top = rows.slice(0, 50).map(row);
   if (myRank >= 50) top.push(`<li class="lb-gap">⋯</li>`, row(me, myRank));
   return top.join('');
@@ -1611,12 +1620,14 @@ async function renderSocial() {
 }
 
 async function friendAction(e) {
-  const a = e.target.closest('[data-fr-accept], [data-fr-remove]');
-  if (!a) return false;
+  const a = e.target.closest('[data-fr-accept], [data-fr-remove], [data-fr-add]');
+  if (!a || a.disabled) return false;
+  a.disabled = true;
   try {
     if (a.dataset.frAccept) { await cloud.acceptFriend(a.dataset.frAccept); toast('Ami ajouté'); }
+    else if (a.dataset.frAdd) { await cloud.addFriend(a.dataset.frAdd); toast('Demande envoyée'); }
     else await cloud.removeFriend(a.dataset.frRemove);
-  } catch (err) { toast(err.message || 'Erreur'); }
+  } catch (err) { toast(err.message || 'Erreur'); a.disabled = false; }
   $('.fr-notif')?.remove();
   if (S.view === 'social') renderSocial(); else checkFriends();
   return true;
@@ -1659,12 +1670,15 @@ function refreshPush() {
 
 // Demandes d'ami : vérifiées toutes les 30 s et au retour dans l'app, sans relancer
 let frKnown = null;
+const isFriend = id => !!soc.friends?.some(f => f.id === id && f.status === 'accepted');
 async function checkFriends() {
   if (!cloud.state.user || document.hidden) return;
   refreshPush();
   let list;
   try { list = await cloud.friends(); } catch { return; }
+  const was = isFriend(S.detailId);
   soc.friends = list; saveSoc(); paintSocial();
+  if (S.view === 'ami') { if (isFriend(S.detailId) !== was) renderFriend(S.detailId); else paintFrBtn(); }
   $('.tab[data-tab=social]')?.classList.toggle('has-req', list.some(f => f.status === 'pending' && f.incoming));
   const prev = frKnown;
   frKnown = new Map(list.map(f => [f.id, f.status]));
@@ -2030,6 +2044,12 @@ async function renderFriend(id) {
   friendCache.set(id, d);
   if (S.view === 'ami' && S.detailId === id) paintFriend(el, id, d);
 }
+// le bouton du profil suit l'état de la demande sans redessiner la page
+function paintFrBtn() {
+  const n = $('.view-ami .fr-act'), id = S.detailId;
+  const p = friendCache.get(id)?.profile || soc.all?.find(x => x.id === id) || soc.friends?.find(f => f.id === id)?.profile;
+  if (n && p) n.innerHTML = frBtnHTML(p, true);
+}
 function paintFriend(el, id, d) {
   const p = d.profile || { id };
   // la page de l'ami s'affiche dans le thème qu'il a choisi (sans changer le mien)
@@ -2046,7 +2066,7 @@ function paintFriend(el, id, d) {
   const toats = full ? d.temples.filter(t => t.toat) : (ps.toat || []).map(name => ({ name }));
   const scroll = window.scrollY;
   el.innerHTML = `
-    <header class="fr-top"><button type="button" class="icon-btn" data-action="friend-back" aria-label="Retour">${ICONS.back}</button></header>
+    <header class="fr-top"><button type="button" class="icon-btn" data-action="friend-back" aria-label="Retour">${ICONS.back}</button><span class="fr-act">${frBtnHTML(p, true)}</span></header>
     <div class="fr-hero">${avatarHTML(p, 'xl')}<h1>${esc(dispName(p))}</h1><span class="acc-at">@${esc(p.username || '?')}</span></div>
     <div class="b-stats">
       <div><b>${st.places}</b><span>lieux</span></div>
@@ -2063,7 +2083,7 @@ function paintFriend(el, id, d) {
       <div class="pref-tip" hidden></div>
     </section>
     ${toats.length ? `<h2 class="fr-h">✦ TOAT</h2><div class="fr-toats">${toats.map(t => `<div class="fr-toat"><b>${esc(t.name)}</b><span>${esc(t.city || t.prefecture || '')}</span></div>`).join('')}</div>` : ''}
-    ${soc.friends?.some(f => f.id === id && f.status === 'accepted') ? `<button type="button" class="btn ghost wide fr-remove" data-fr-unfriend="${id}">Retirer des amis</button>` : ''}
+    ${isFriend(id) ? `<button type="button" class="btn ghost wide fr-remove" data-fr-unfriend="${id}">Retirer des amis</button>` : ''}
     <div class="spacer"></div>`;
   if (!friendTouched) toTop(); else window.scrollTo(0, scroll);   // pas encore touchée : en haut ; sinon on ne bouge pas
   setupPrefMap($('.pref-map', el), full ? d : { temples: [], purchases: [] });
@@ -3137,7 +3157,7 @@ function bind() {
   });
   document.addEventListener('click', e => {
     const g = e.target.closest('[data-go]');
-    if (!g || g.closest('.tabbar') || g.closest('.sheet')) return;
+    if (!g || g.closest('.tabbar') || g.closest('.sheet') || e.target.closest('[data-fr-add], [data-fr-accept]')) return;
     if (e.target.closest('[data-action]') && e.target.closest('[data-action]') !== g && g.contains(e.target.closest('[data-action]'))) return;
     location.hash = g.dataset.go;
   });

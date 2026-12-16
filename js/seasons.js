@@ -5,6 +5,8 @@
    fuyu   : neige sur trois profondeurs + branche enneigée et tsubaki rouges
    Faire défiler la page donne un coup de vent.
    De temps en temps, un visiteur traverse : oiseau, papillon, libellule, vol d'oies, grue… */
+import { ryujin } from './ryujin.js';
+export { g, W, H, gust, caches, cached, sprite };
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -984,161 +986,6 @@ function fjRaceme(x, L, s, a) {
   }
 }
 
-// Dragon d'or : corps en ruban continu couvert d'écailles, ventre annelé, crinière de flammes, tête sculptée.
-// pts[0] = tête, puis le corps jusqu'à la queue (un point tous les 6 px)
-function drawDragon(pts, t) {
-  const N = pts.length;
-  if (N < 8) return;
-  // repère local : a = direction vers la tête, (nx, ny) = côté du dos
-  const F = pts.map((p, i) => {
-    const [x0, y0] = pts[Math.max(0, i - 1)], [x1, y1] = pts[Math.min(N - 1, i + 1)];
-    const a = Math.atan2(y0 - y1, x0 - x1), k = i / (N - 1);
-    const w = (5 + 16 * Math.pow(1 - k, 0.7)) * (i < 7 ? 0.7 + 0.3 * i / 7 : 1);
-    return { x: p[0], y: p[1] + Math.sin(t * 2.4 - i * 0.28) * 1.6, a, nx: Math.sin(a), ny: -Math.cos(a), w };
-  });
-  const side = (f, s, out = 0) => [f.x + f.nx * (f.w + out) * s, f.y + f.ny * (f.w + out) * s];
-  const flame = (bx, by, tx, ty, wd, c0, c1, a = 1) => {
-    const mx = (bx + tx) / 2, my = (by + ty) / 2, dx = tx - bx, dy = ty - by, l = Math.hypot(dx, dy) || 1, px = -dy / l, py = dx / l;
-    const gr = g.createLinearGradient(bx, by, tx, ty); gr.addColorStop(0, c0); gr.addColorStop(1, c1);
-    g.globalAlpha = a; g.fillStyle = gr; g.beginPath(); g.moveTo(bx - px * wd, by - py * wd);
-    g.quadraticCurveTo(mx + px * wd * 1.6, my + py * wd * 1.6, tx, ty);
-    g.quadraticCurveTo(mx + px * wd * 0.2, my + py * wd * 0.2, bx + px * wd, by + py * wd); g.fill(); g.globalAlpha = 1;
-  };
-
-  // aura dorée
-  g.save(); g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < N; i += 6) glowAt(F[i].x, F[i].y, F[i].w * 3.2, 'rgba(255,190,80,.16)', 0.8);
-  g.restore();
-  // ombre portée
-  g.save(); g.fillStyle = 'rgba(0,0,0,.28)'; g.filter = 'blur(6px)'; g.beginPath();
-  F.forEach((f, i) => { const [x, y] = side(f, 1); i ? g.lineTo(x + 6, y + 12) : g.moveTo(x + 6, y + 12); });
-  for (let i = N - 1; i >= 0; i--) { const [x, y] = side(F[i], -1); g.lineTo(x + 6, y + 12); }
-  g.fill(); g.restore();
-
-  // crinière dorsale : flammes rouges qui ondulent, derrière le corps
-  for (let i = 5; i < N - 8; i += 2) {
-    const f = F[i], wv = Math.sin(t * 3.2 - i * 0.4), len = (11 + 7 * (1 - i / N)) * (1 + 0.2 * wv);
-    const [bx, by] = side(f, 1, -2), tx = bx + f.nx * len - Math.cos(f.a) * (12 + 4 * wv), ty = by + f.ny * len - Math.sin(f.a) * (12 + 4 * wv);
-    flame(bx, by, tx, ty, 4.5, '#c0281c', 'rgba(255,140,50,.85)');
-  }
-  // pattes (côté opposé, plus sombres) puis corps
-  const leg = (i, s, dark) => {
-    const f = F[i]; if (!f) return;
-    const st = Math.sin(t * 2.2 + i * 0.5 + (s > 0 ? 0 : 2)), ca = Math.cos(f.a), sa = Math.sin(f.a);
-    const [hx, hy] = side(f, -s * 0.2);
-    const kx = hx - f.nx * s * (f.w + 14) - ca * (8 - st * 5), ky = hy - f.ny * s * (f.w + 14) - sa * (8 - st * 5);
-    const wx = kx + ca * (14 + st * 4) - f.nx * s * 6, wy = ky + sa * (14 + st * 4) - f.ny * s * 6;
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    // cuisse épaisse et bombée, avant-bras plus fin
-    const bx = (hx + kx) / 2 - ca * 5, by = (hy + ky) / 2 - sa * 5;
-    for (const [col, w1, w2] of [['#4a2a04', 13, 8], [dark ? '#a8721c' : '#dca236', 10, 6], [dark ? '#c99838' : '#f3cc6a', 4, 2.4]]) {
-      g.strokeStyle = col; g.lineWidth = w1; g.beginPath(); g.moveTo(hx, hy); g.quadraticCurveTo(bx, by, kx, ky); g.stroke();
-      g.lineWidth = w2; g.beginPath(); g.moveTo(kx, ky); g.quadraticCurveTo((kx + wx) / 2 + f.nx * s * 3, (ky + wy) / 2 + f.ny * s * 3, wx, wy); g.stroke();
-    }
-    flame(kx, ky, kx - ca * 14 - f.nx * s * 4, ky - sa * 14 - f.ny * s * 4, 3, '#c0281c', 'rgba(255,140,50,.8)');
-    for (const c of [-0.7, -0.2, 0.3, 0.8]) {   // griffes recourbées
-      const a = f.a + c + st * 0.2, ex = wx + Math.cos(a) * 9, ey = wy + Math.sin(a) * 9;
-      g.strokeStyle = '#3a2204'; g.lineWidth = 3.2; g.beginPath(); g.moveTo(wx, wy); g.quadraticCurveTo(wx + Math.cos(a) * 7, wy + Math.sin(a) * 7, ex - f.nx * s * 3, ey - f.ny * s * 3); g.stroke();
-      g.strokeStyle = '#f6eed6'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(wx, wy); g.quadraticCurveTo(wx + Math.cos(a) * 7, wy + Math.sin(a) * 7, ex - f.nx * s * 3, ey - f.ny * s * 3); g.stroke();
-    }
-  };
-  leg(14, -1, true); leg(40, -1, true);
-  // silhouette du corps
-  g.beginPath();
-  F.forEach((f, i) => { const [x, y] = side(f, 1); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-  for (let i = N - 1; i >= 0; i--) { const [x, y] = side(F[i], -1); g.lineTo(x, y); }
-  g.closePath(); g.fillStyle = '#8a560e'; g.fill(); g.strokeStyle = '#4a2a04'; g.lineWidth = 2; g.stroke();
-  // ventre annelé (côté opposé au dos)
-  g.beginPath();
-  F.forEach((f, i) => { const [x, y] = side(f, -1, -1); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-  for (let i = N - 1; i >= 0; i--) { const f = F[i]; g.lineTo(f.x - f.nx * f.w * 0.5, f.y - f.ny * f.w * 0.5); }
-  g.closePath(); g.fillStyle = '#f2dc9e'; g.fill();
-  g.strokeStyle = 'rgba(150,100,30,.7)'; g.lineWidth = 1;
-  for (let i = 2; i < N - 1; i += 2) { const f = F[i], [x0, y0] = side(f, -1, -1); g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(f.x - f.nx * f.w * 0.75 - Math.cos(f.a) * 3, f.y - f.ny * f.w * 0.75 - Math.sin(f.a) * 3, f.x - f.nx * f.w * 0.5, f.y - f.ny * f.w * 0.5); g.stroke(); }
-  // écailles en quinconce, de la queue vers la tête pour qu'elles se recouvrent
-  for (let i = N - 2; i >= 2; i--) {
-    const f = F[i], ca = Math.cos(f.a), sa = Math.sin(f.a), r = f.w * 0.36;
-    for (let j = 0; j < 4; j++) {
-      const o = -0.42 + j * 0.34 + (i % 2) * 0.17;
-      if (o > 0.95) continue;
-      const cx = f.x + f.nx * f.w * o, cy = f.y + f.ny * f.w * o;
-      const lit = Math.max(0, 0.45 + 0.55 * o);
-      g.fillStyle = `rgb(${190 + 65 * lit | 0},${118 + 110 * lit | 0},${24 + 90 * lit | 0})`;
-      g.beginPath(); g.moveTo(cx + f.nx * r, cy + f.ny * r);
-      g.quadraticCurveTo(cx - ca * r * 2.1, cy - sa * r * 2.1, cx - f.nx * r, cy - f.ny * r); g.closePath(); g.fill();
-      g.strokeStyle = 'rgba(90,50,6,.8)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(cx + f.nx * r, cy + f.ny * r);
-      g.quadraticCurveTo(cx - ca * r * 2.1, cy - sa * r * 2.1, cx - f.nx * r, cy - f.ny * r); g.stroke();
-    }
-  }
-  // reflet qui court le long du dos
-  g.save(); g.globalCompositeOperation = 'lighter';
-  const gi = Math.floor((t * 22) % (N + 30));
-  for (let i = Math.max(0, gi - 8); i < Math.min(N, gi); i++) { const f = F[i], [x, y] = side(f, 1, -f.w * 0.35); glowAt(x, y, f.w * 1.1, 'rgba(255,250,220,.5)', 1 - (gi - i) / 8); }
-  g.strokeStyle = 'rgba(255,244,200,.55)'; g.lineWidth = 1.6; g.beginPath();
-  F.forEach((f, i) => { const [x, y] = side(f, 1, -f.w * 0.3); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
-  g.restore();
-  // pattes du côté visible
-  leg(12, 1, false); leg(38, 1, false);
-  // queue : grande nageoire de flammes
-  { const f = F[N - 1], ca = Math.cos(f.a), sa = Math.sin(f.a);
-    for (const [o, l] of [[-0.9, 26], [-0.35, 36], [0.2, 32], [0.75, 22]]) { const wv = Math.sin(t * 3.5 + o * 3) * 0.25, a = f.a + Math.PI + o + wv; flame(f.x, f.y, f.x + Math.cos(a) * l, f.y + Math.sin(a) * l, 5, '#c0281c', 'rgba(255,170,60,.75)'); }
-    g.fillStyle = '#e4ad3c'; g.beginPath(); g.arc(f.x, f.y, f.w * 0.9, 0, 7); g.fill(); void ca; void sa; }
-
-  // ---------- tête ----------
-  const h = F[0], ha = Math.atan2(pts[0][1] - pts[3][1], pts[0][0] - pts[3][0]);
-  g.save(); g.translate(h.x, h.y); g.rotate(ha); g.scale(1.25, 1.25);
-  const jaw = 0.12 + 0.1 * Math.sin(t * 0.9);
-  // crinière derrière la tête
-  for (let k = 0; k < 9; k++) { const wv = Math.sin(t * 3 + k), a = Math.PI + (k - 4) * 0.22; flame(-6, -2 + (k - 4) * 2, -6 + Math.cos(a) * (30 + k % 3 * 8) + wv * 3, -2 + Math.sin(a) * (30 + k % 3 * 8) - 10 + wv * 4, 4.5, '#a81e14', 'rgba(255,120,40,.85)'); }
-  // bois (cornes de cerf)
-  g.lineCap = 'round';
-  for (const [dy, s] of [[-1, 1], [-0.6, 0.8]]) {
-    g.strokeStyle = s === 1 ? '#efe0b6' : '#c9b48a'; g.lineWidth = 4 * s;
-    g.beginPath(); g.moveTo(0, -12 * dy * -1 * -1); g.moveTo(2, -12); g.bezierCurveTo(-8, -26 * s, -22, -30 * s, -40 * s, -26 * s + dy * 4); g.stroke();
-    g.lineWidth = 2.6 * s; g.beginPath(); g.moveTo(-14 * s, -24 * s); g.quadraticCurveTo(-14 * s, -34 * s, -8 * s, -40 * s); g.moveTo(-28 * s, -28 * s); g.quadraticCurveTo(-30 * s, -38 * s, -24 * s, -44 * s); g.stroke();
-  }
-  // mâchoire inférieure (s'ouvre doucement), langue, crocs
-  g.save(); g.rotate(jaw);
-  g.fillStyle = '#7a1410'; g.beginPath(); g.moveTo(4, 2); g.lineTo(40, 4); g.lineTo(36, 9); g.lineTo(6, 10); g.fill();
-  const jg = g.createLinearGradient(0, 4, 0, 16); jg.addColorStop(0, '#f0c35a'); jg.addColorStop(1, '#9a6514');
-  g.fillStyle = jg; g.beginPath(); g.moveTo(-4, 6); g.quadraticCurveTo(14, 18, 40, 8); g.lineTo(42, 11); g.quadraticCurveTo(20, 22, -6, 14); g.closePath(); g.fill();
-  g.strokeStyle = '#4a2a04'; g.lineWidth = 1; g.stroke();
-  g.fillStyle = '#fffaf0'; for (const x of [12, 20, 28, 35]) { g.beginPath(); g.moveTo(x, 8); g.lineTo(x + 2, 3); g.lineTo(x + 4, 8); g.fill(); }
-  for (let k = 0; k < 5; k++) flame(4 + k * 6, 16, -2 + k * 5, 30 + (k % 2) * 6 + Math.sin(t * 3 + k) * 2, 2.5, '#efe0b6', 'rgba(239,224,182,.2)');   // barbiche
-  g.restore();
-  // crâne et museau
-  const hg = g.createLinearGradient(0, -18, 0, 8); hg.addColorStop(0, '#fff2c0'); hg.addColorStop(0.45, '#eab84a'); hg.addColorStop(1, '#94600f');
-  g.fillStyle = hg; g.beginPath();
-  g.moveTo(-14, 8); g.quadraticCurveTo(-18, -8, -6, -14); g.quadraticCurveTo(4, -20, 14, -14);
-  g.quadraticCurveTo(26, -12, 36, -9); g.quadraticCurveTo(46, -10, 49, -3); g.quadraticCurveTo(50, 3, 44, 4);
-  g.lineTo(6, 4); g.quadraticCurveTo(-4, 10, -14, 8); g.closePath(); g.fill();
-  g.strokeStyle = '#4a2a04'; g.lineWidth = 1.2; g.stroke();
-  // crocs du haut
-  g.fillStyle = '#fffaf0'; g.beginPath(); g.moveTo(40, 3); g.lineTo(42, 11); g.lineTo(44, 3); g.fill(); g.beginPath(); g.moveTo(14, 4); g.lineTo(16, 10); g.lineTo(18, 4); g.fill();
-  // arête et écailles du museau
-  g.strokeStyle = 'rgba(120,70,8,.6)'; g.lineWidth = 0.9;
-  for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(22 + k * 6, -8, 3, 0.3, Math.PI - 0.3); g.stroke(); }
-  g.strokeStyle = 'rgba(255,250,220,.8)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-4, -14); g.quadraticCurveTo(20, -15, 44, -7); g.stroke();
-  // naseau
-  g.fillStyle = '#3a1e04'; g.beginPath(); g.ellipse(44, -5, 2.6, 1.6, -0.4, 0, 7); g.fill();
-  // sourcil en flammes et œil
-  flame(2, -12, -16, -24 + Math.sin(t * 4) * 2, 4, '#c0281c', 'rgba(255,140,50,.9)');
-  flame(8, -13, -6, -28 + Math.sin(t * 4 + 1) * 2, 3.5, '#d8361e', 'rgba(255,170,60,.8)');
-  glowAt(10, -6, 14, 'rgba(255,80,40,.6)', 0.6 + 0.4 * Math.sin(t * 2));
-  g.fillStyle = '#fff6d8'; g.beginPath(); g.moveTo(3, -6); g.quadraticCurveTo(10, -12, 17, -6); g.quadraticCurveTo(10, -2, 3, -6); g.fill();
-  g.fillStyle = '#d0201a'; g.beginPath(); g.arc(10.5, -6.5, 3, 0, 7); g.fill();
-  g.fillStyle = '#1a0804'; g.beginPath(); g.ellipse(10.5, -6.5, 0.9, 2.6, 0, 0, 7); g.fill();
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(11.6, -7.8, 0.8, 0, 7); g.fill();
-  // longues moustaches
-  g.lineCap = 'round';
-  for (const [y0, s] of [[-4, -1], [1, 1]]) {
-    const wv = Math.sin(t * 2 + s) * 14, gr = g.createLinearGradient(46, y0, 120, y0 + s * 40); gr.addColorStop(0, 'rgba(255,236,170,1)'); gr.addColorStop(1, 'rgba(255,236,170,0)');
-    g.strokeStyle = gr; g.lineWidth = 1.8; g.beginPath(); g.moveTo(45, y0);
-    g.bezierCurveTo(70, y0 + s * 6 + wv, 80, y0 + s * 40 - wv, 120, y0 + s * 36 + wv * 0.6); g.stroke();
-  }
-  g.restore();
-}
-
 const SCENES3 = {
   /* ---------- Fujidana : tunnel de glycines en pleine lumière ---------- */
   fujidana: {
@@ -1322,60 +1169,7 @@ const SCENES3 = {
     },
   },
 
-  /* ---------- Ryujin : dragon d'or qui nage dans les nuages et suit le doigt ---------- */
-  ryujin: {
-    max: 22,
-    // paillettes d'or qui montent
-    spawn: (p, first) => Object.assign(p, { x: rand(0, W), y: first ? rand(0, H) : H + 10, r: rand(0.6, 1.8), v: rand(8, 22), ph: rand(0, 6.3), a: rand(0.4, 0.9) }),
-    update: (p, dt, t) => { p.y -= p.v * dt; p.x += (Math.sin(t + p.ph) * 8 + gust * 60) * dt; return p.y > -10; },
-    draw: p => { glowAt(p.x, p.y, p.r * 5, 'rgba(255,210,110,.45)', p.a); g.fillStyle = '#ffe9a8'; g.globalAlpha = p.a; g.fillRect(p.x, p.y, p.r, p.r); g.globalAlpha = 1; },
-    st: null,
-    tap(x, y, t) { if (this.st) { this.st.tgt = [x, y]; this.st.tgtT = t + 5; } },
-    // la tête avance et tourne vers son but ; le corps suit exactement le chemin de la tête
-    step(s, dt, t) {
-      const [tx, ty] = t < s.tgtT ? s.tgt : [W * (0.5 + 0.36 * Math.sin(t * 0.21)), H * (0.6 + 0.2 * Math.sin(t * 0.33 + 1))];
-      let da = Math.atan2(ty - s.y, tx - s.x) - s.a;
-      da = Math.atan2(Math.sin(da), Math.cos(da));
-      s.a += Math.max(-0.85 * dt, Math.min(0.85 * dt, da)) + Math.sin(t * 1.7) * 0.25 * dt;
-      const v = 52 + (t < s.tgtT ? 30 : 0) + gust * 60;
-      s.x += Math.cos(s.a) * v * dt; s.y += Math.sin(s.a) * v * dt;
-      const last = s.hist[s.hist.length - 1];
-      if (Math.hypot(s.x - last[0], s.y - last[1]) > 2) { s.hist.push([s.x, s.y]); if (s.hist.length > 600) s.hist.shift(); }
-    },
-    back(t) {
-      const dt = Math.min(0.05, t - (this.lt ?? t)); this.lt = t;
-      if (!this.st) {
-        this.st = { x: W * 0.2, y: H * 0.8, a: -0.5, hist: [[W * 0.2, H * 0.8]], tgt: null, tgtT: -1e9 };
-        for (let i = 0; i < 300; i++) this.step(this.st, 1 / 30, t - 10 + i / 30);
-      }
-      const s = this.st; this.step(s, dt, t);
-      blit(cached('rjS' + W + 'x' + H, x => {
-        const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#04061a'); gr.addColorStop(0.45, '#0c1838'); gr.addColorStop(1, '#132a46');
-        x.fillStyle = gr; x.fillRect(0, 0, W, H);
-        for (let i = 0; i < 140; i++) { x.fillStyle = `rgba(255,240,200,${Math.random() * 0.6})`; x.fillRect(Math.random() * W, Math.random() * H, 1, 1); }
-      }));
-      glowAt(W * 0.7, H * 0.55, W * 0.8, 'rgba(255,200,90,.16)', 0.8 + 0.2 * Math.sin(t * 0.4));
-      const cl = sprite('rjC' + dpr, 200, 90, x => zuiun(x, 1, 'rgba(240,198,100,.85)'));
-      const cloudAt = (i, sp, y, sc) => { const span = W + 260, xx = ((i * 157 + t * sp) % span + span) % span - 220; g.drawImage(cl, xx, y, 200 * sc, 90 * sc); };
-      cloudAt(0, 6, H * 0.14, 0.8); cloudAt(1, 4, H * 0.3, 0.6); cloudAt(2, 9, H * 0.48, 0.9);
-      // corps : points pris tous les 6 px en remontant le chemin de la tête
-      const pts = [[s.x, s.y]]; let acc = 0;
-      for (let i = s.hist.length - 1; i > 0 && pts.length < 80; i--) {
-        const [ax, ay] = s.hist[i], [bx, by] = s.hist[i - 1]; acc += Math.hypot(ax - bx, ay - by);
-        if (acc >= 7) { acc = 0; pts.push([bx, by]); }
-      }
-      drawDragon(pts, t);
-      const [px, py] = pts[Math.min(3, pts.length - 1)];
-      // perle sacrée qui flotte devant lui
-      const pa = Math.atan2(s.y - py, s.x - px), qx = s.x + Math.cos(pa) * 70 + Math.sin(t * 1.3) * 8, qy = s.y + Math.sin(pa) * 70 + Math.cos(t * 1.1) * 8;
-      glowAt(qx, qy, 70 + 10 * Math.sin(t * 2), 'rgba(255,240,190,.75)', 0.9);
-      for (let k = 0; k < 6; k++) { const a = t * 1.5 + k * 1.047, l = 22 + 4 * Math.sin(t * 5 + k); g.save(); g.translate(qx, qy); g.rotate(a); const fg = g.createLinearGradient(12, 0, l, 0); fg.addColorStop(0, 'rgba(255,200,120,.8)'); fg.addColorStop(1, 'rgba(255,120,60,0)'); g.fillStyle = fg; g.beginPath(); g.moveTo(12, -4); g.quadraticCurveTo(l * 0.8, -6, l, 0); g.quadraticCurveTo(l * 0.8, 4, 12, 4); g.fill(); g.restore(); }
-      const pg = g.createRadialGradient(qx - 5, qy - 5, 0, qx, qy, 15); pg.addColorStop(0, '#ffffff'); pg.addColorStop(0.6, '#fff1c4'); pg.addColorStop(1, '#e8b84a');
-      g.fillStyle = pg; g.beginPath(); g.arc(qx, qy, 13, 0, 7); g.fill();
-      // nuages devant
-      cloudAt(3, 12, H * 0.7, 1.1); cloudAt(4, 7, H * 0.86, 1.2);
-    },
-  },
+  ryujin,
 };
 Object.assign(SCENES, SCENES3);
 
