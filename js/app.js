@@ -103,7 +103,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.5';
+const APP_VERSION = '2.6';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -1070,6 +1070,9 @@ function createMap(el, opts = {}) {
   m.touchZoomRotate.disableRotation();
   m.keyboard.disableRotation?.();
   m.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+  // Crédit fermé au départ : MapLibre ne l'ouvre tout seul que si « maplibregl-compact » manque
+  const credit = $('.maplibregl-ctrl-attrib', m.getContainer());
+  credit.classList.add('maplibregl-compact'); credit.classList.remove('maplibregl-compact-show'); credit.removeAttribute('open');
   liveMaps.add(m);
   m.on('remove', () => liveMaps.delete(m));
   getStyle().then(style => m.setStyle(style || FALLBACK_STYLE));
