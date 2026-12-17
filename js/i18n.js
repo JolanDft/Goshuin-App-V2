@@ -70,7 +70,7 @@ const D = {
   'Néons sous la pluie': 'Neon in the rain', 'Pluie de juin': 'June rain', 'Cerisiers la nuit': 'Cherry blossoms at night', 'Lanternes sur la mer': 'Lanterns on the sea', 'Tunnel de glycines': 'Wisteria tunnel', 'Renard à neuf queues': 'Nine-tailed fox', 'Voie lactée': 'Milky Way', 'Coucher de soleil': 'Sunset', 'Bassin de carpes': 'Koi pond', 'Billes & néons': 'Balls & neon',
   'Fête & feux d\'artifice': 'Festival & fireworks', 'Descendre ici': 'Get off here',
 };
-const NUM = (n, one, many) => `${n} ${+n > 1 ? many : one}`;
+const NUM = (n, one, many) => `${n} ${+n === 1 ? one : many}`;
 const R = [
   [/^(\d+) pages?$/, (_, n) => NUM(n, 'page', 'pages')],
   [/^(\d+) lieux?$/, (_, n) => NUM(n, 'place', 'places')],
@@ -99,7 +99,9 @@ const R = [
   [/^Déjà visité : (.+)$/, (_, w) => `Already visited: ${w}`],
   [/^Erreur : (.+)$/, (_, w) => `Error: ${w}`],
 ];
-const SUBS = [['Prochain arrêt :', 'Next stop:'], ['Carnet ', 'Notebook ']];
+// Lieux écrits en français par OpenStreetMap : « Arrondissement de Taito », « Préfecture d'Osaka »…
+const ARR = /Arrondissement (?:de |d['’])/g, DIS = /District (?:de |d['’])([^,·]+)/g, PRE = /Préfecture (?:de |d['’])([^,·]+)/g;
+const SUBS = [['Prochain arrêt :', 'Next stop:'], ['Carnet ', 'Notebook '], [ARR, ''], [DIS, '$1 District'], [PRE, '$1 Prefecture'], [/, Japon$/, ', Japan'], [', exporté le ', ', exported on ']];
 
 /* ---- slovène ---- */
 // pluriel slovène : 1, 2 (duel), 3-4, 5 et plus
@@ -191,7 +193,7 @@ const SLR = [
   [/^Déjà visité : (.+)$/, (_, w) => `Že obiskano: ${w}`],
   [/^Erreur : (.+)$/, (_, w) => `Napaka: ${w}`],
 ];
-const SLSUBS = [['Prochain arrêt :', 'Naslednja postaja:'], ['Carnet ', 'Zvezek ']];
+const SLSUBS = [['Prochain arrêt :', 'Naslednja postaja:'], ['Carnet ', 'Zvezek '], [ARR, ''], [DIS, 'okrožje $1'], [PRE, 'prefektura $1'], [/, Japon$/, ', Japonska'], [', exporté le ', ', izvoženo ']];
 const PACK = { en: [D, R, SUBS], sl: [SL, SLR, SLSUBS] }[LANG];
 export function tr(s) {
   if (!PACK || !s) return s;
@@ -203,7 +205,8 @@ export function tr(s) {
     if (t.includes('·')) out = t.replace(/[^·]+/g, seg => tr(seg));
     else for (const [re, f] of Rx) if (re.test(t)) { out = t.replace(re, f); break; }
   }
-  if (out == null) { out = t; for (const [a, b] of Sx) if (out.includes(a)) out = out.replace(a, b); }
+  if (out == null) out = t;
+  for (const [a, b] of Sx) out = out.replace(a, b);
   return out === t ? s : s.replace(t, out);
 }
 

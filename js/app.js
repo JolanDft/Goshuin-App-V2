@@ -6,7 +6,7 @@ import { mountAccordion } from './book3d.js';
 import { setFireworks, pauseFireworks } from './fx.js';
 import { setSeason, pauseSeason } from './seasons.js';
 import * as cloud from './cloud.js';
-import { startI18n, LOC, LANG } from './i18n.js';
+import { startI18n, LOC, LANG, tr } from './i18n.js';
 startI18n();
 
 /* ---------- État ---------- */
@@ -79,15 +79,29 @@ function unlockedThemes() { if (devOn()) return new Set(Object.keys(THEMES)); co
 const lockTxt = (k, g = progress()) => { const u = UNLOCK[k]; return u.txt || (u.pref && PREFECTURES.find(x => x.fr === u.pref)?.ja) || (u.gos != null ? `${g.gos} / ${u.gos} goshuins` : yen(u.yen)); };
 const LOCK_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
-// Un style vient d'être débloqué (après un nouveau goshuin) : petit message. Au premier lancement, on note sans rien dire.
-function checkUnlocks() {
+// Un style vient d'être débloqué (après un nouveau goshuin) : bannière, une seule fois. `quiet` (synchro, mode développeur) : on note sans rien dire.
+function checkUnlocks(quiet = false) {
   // un style qui n'est plus débloqué (règles changées, goshuin supprimé…) : retour au style de base
   const open = unlockedThemes();
   if (!open.has(localStorage.getItem('theme') || theme)) { applyTheme('sumie'); if (S.view === 'bilan') renderBilan(); }
-  const now = [...unlockedThemes()].filter(k => UNLOCK[k]);
+  if (devOn()) return;
+  const now = [...open].filter(k => UNLOCK[k]);
   const seen = JSON.parse(localStorage.getItem('stylesSeen') || 'null');
-  if (seen) { const n = now.filter(k => !seen.includes(k)); if (n.length) toast(`Nouveau style · ${n.map(k => THEMES[k].name).join(' · ')}`); }
-  if (!devOn()) localStorage.setItem('stylesSeen', JSON.stringify([...new Set([...(seen || []), ...now])]));
+  localStorage.setItem('stylesSeen', JSON.stringify([...new Set([...(seen || []), ...now])]));
+  const n = seen && !quiet ? now.filter(k => !seen.includes(k)) : [];
+  if (n.length) styleBanner(n);
+}
+function styleBanner(ks) {
+  $('.st-notif')?.remove();
+  const n = document.createElement('button');
+  n.type = 'button';
+  n.className = `fr-notif st-notif theme-swatch t-${ks[0]}`;
+  n.innerHTML = `<i></i><span role="status"><small>Nouveau style</small><b>${ks.map(k => `<span>${THEMES[k].name}</span>`).join(' · ')}</b></span>`;
+  const hide = () => { n.classList.remove('show'); setTimeout(() => n.remove(), 300); };
+  n.addEventListener('click', () => { hide(); if (!sheets.length) stylesSheet(); });
+  document.body.appendChild(n);
+  reveal(n, 'show');
+  setTimeout(hide, 5000);
 }
 const APP_VERSION = '2.4';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
@@ -122,8 +136,8 @@ function applyTheme(t, save = true) {
   theme = t;
   if (save) localStorage.setItem('theme', t);
   document.documentElement.dataset.theme = t;
-  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   statusColor();
+  resampleTop();
   restyleMaps();
   updateFx();
 }
@@ -137,6 +151,27 @@ function statusColor() {
   const r = mix(n >> 16 & 255, 10), g = mix(n >> 8 & 255, 8), b = mix(n & 255, 6);
   setThemeColor('#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1));
 }
+// iOS garde la couleur du haut tant que la même fenêtre « fixed » est ouverte : on la sort un instant de cet état, sans rien bouger à l'écran
+function resampleTop() {
+  const bd = sheets.at(-1);
+  if (!bd) return;
+  Object.assign(bd.style, { position: 'absolute', top: `${scrollY}px`, bottom: 'auto', height: `${bd.offsetHeight}px` });
+  clearTimeout(resampleTop.t);
+  resampleTop.t = setTimeout(() => Object.assign(bd.style, { position: '', top: '', bottom: '', height: '' }), 120);
+}
+// iOS laisse parfois tout ce qui est « fixed » décalé de la hauteur du clavier après sa fermeture : un micro-défilement le recale
+function settleViewport() {
+  const v = window.visualViewport;
+  if (!v || v.offsetTop < 2 || v.scale > 1.01) { settleViewport.n = 0; return; }
+  if (document.activeElement?.matches('input, textarea, select') || (settleViewport.n = (settleViewport.n || 0) + 1) > 3) return;
+  const y = scrollY;
+  window.scrollTo(0, y > 0 ? y - 1 : 1);
+  requestAnimationFrame(() => window.scrollTo(0, y));
+}
+const settleSoon = () => { clearTimeout(settleSoon.t); settleSoon.t = setTimeout(settleViewport, 400); };
+document.addEventListener('focusout', settleSoon);
+window.addEventListener('scroll', settleSoon, { passive: true });
+window.visualViewport?.addEventListener('resize', settleSoon);
 // iOS ne relit pas toujours une balise modifiée : on la remplace par une nouvelle
 function setThemeColor(c) {
   document.querySelectorAll('meta[name=theme-color]').forEach(m => m.remove());
@@ -230,7 +265,7 @@ const money = n => localStorage.getItem('currency') === 'eur'
   : (n ? yen(n) : '¥0');
 
 /* ---------- Données ---------- */
-async function load() {
+async function load(quiet = false) {
   [S.temples, S.purchases] = await Promise.all([db.getAll('temples'), db.getAll('purchases')]);
   // Noms enregistrés avec des lettres à macron (ō, ū…) : on les remplace une fois pour toutes
   for (const t of S.temples) {
@@ -242,7 +277,7 @@ async function load() {
     if (ch) await db.put('temples', t);
   }
   if (await autoAssignBooks()) S.purchases = await db.getAll('purchases');
-  checkUnlocks();
+  checkUnlocks(quiet);
 }
 
 function info(t) {
@@ -2187,7 +2222,7 @@ function settingsSheet() {
       if (devOn()) localStorage.removeItem('devMode'); else localStorage.setItem('devMode', '1');
       b.setAttribute('aria-checked', devOn());
       $('.sw', b).classList.toggle('on', devOn());
-      if (!devOn()) checkUnlocks();
+      if (!devOn()) checkUnlocks(true);
       if (S.view === 'bilan') renderBilan();
       return;
     }
@@ -2651,7 +2686,7 @@ function templeForm(existing, preset = null) {
   F('name').value = t.name || '';
   F('nameJp').value = t.nameJp || '';
   F('prefecture').value = t.prefecture || '';
-  F('city').value = t.city || '';
+  F('city').value = tr(t.city || '');
   F('comment').value = t.comment || '';
   F('toat').checked = !!t.toat;
   const syncToat = () => { const r = $('.toat-replace', sh); if (r) r.hidden = !F('toat').checked; };
@@ -2708,7 +2743,7 @@ function templeForm(existing, preset = null) {
     set('name', p.name || (overwrite ? p.label : ''));
     set('nameJp', p.nameJp);
     set('prefecture', p.prefecture);
-    set('city', p.city);
+    if (p.city && (overwrite || !F('city').value)) { t.city = deMacron(p.city); F('city').value = tr(t.city); }
     if (p.kind && (overwrite || isNew)) { t.kind = p.kind; paintKind(); }
     paintLoc();
   };
@@ -2798,7 +2833,8 @@ function templeForm(existing, preset = null) {
     if (!t.name) { F('name').focus(); toast('Il manque le nom'); return; }
     t.nameJp = F('nameJp').value.trim();
     t.prefecture = F('prefecture').value;
-    t.city = F('city').value.trim();
+    const city = F('city').value.trim();
+    if (city !== tr(t.city || '')) t.city = city;   // ville non modifiée : on garde la forme d'origine, pas la traduction
     t.comment = F('comment').value.trim();
     const wasToat = !!existing?.toat;
     t.toat = F('toat').checked;
@@ -3027,7 +3063,7 @@ async function importData(file) {
   }
   if (mode === 'replace') { await db.clearAll(); urlCache.clear(); }
   await db.bulkPut({ temples: data.temples, purchases: data.purchases || [], photos });
-  await load();
+  await load(true);
   fitted = false;
   setTimeout(autoFillPhotos, 500);
   const n = S.temples.filter(t => t.toat).length;
@@ -3058,6 +3094,8 @@ function route() {
   S.detailId = id || null;
   const mine = localStorage.getItem('theme');
   if (S.view !== 'ami' && THEMES[mine] && theme !== mine) applyTheme(mine, false);
+  // clavier fermé avant de cacher la page de son champ, sinon iOS garde l'écran décalé
+  if (from && from !== S.view && document.activeElement?.matches('input, textarea')) document.activeElement.blur();
   $$('.view').forEach(v => { v.hidden = v.dataset.view !== S.view; });
   const tab = { t: 'explore', book: 'books', ami: 'social', add: 'social' }[S.view] || S.view;
   $$('.tab[data-tab]').forEach(a => { const on = a.dataset.tab === tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -3359,10 +3397,10 @@ async function start() {
   // après un changement de langue, on revient directement dans les Paramètres
   if (sessionStorage.getItem('reopenSettings')) { sessionStorage.removeItem('reopenSettings'); settingsSheet(); }
   cloud.setStatsSource(() => ({ ...computeStats(), theme, ...(isPrivate() ? { private: true } : {}) }));
-  cloud.onRemoteChange(async () => { await load(); render(); });
+  cloud.onRemoteChange(async () => { await load(true); render(); });
   cloud.onState(() => refreshAccount());
   let lastUser = null;
-  cloud.onState(st => { if (devOn() && st.profile && !isDev()) { localStorage.removeItem('devMode'); checkUnlocks(); } const u = st.user?.id || null; if (u !== lastUser) { lastUser = u; if (S.view === 'bilan') renderBilan(); } });
+  cloud.onState(st => { if (devOn() && st.profile && !isDev()) { localStorage.removeItem('devMode'); checkUnlocks(true); } const u = st.user?.id || null; if (u !== lastUser) { lastUser = u; if (S.view === 'bilan') renderBilan(); } });
   cloud.onLogin(st => {
     if (!st.profile || !cloud.PSEUDO_RE.test(st.profile.username || '')) profileSheet(!st.profile);
     const code = localStorage.getItem('pendingFriend');

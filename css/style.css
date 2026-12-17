@@ -557,8 +557,8 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; app
 /* ---------- Barre du bas : pastille qui suit le pouce ---------- */
 .tabbar { touch-action: none; }
 .tab-ind { position: absolute; left: 0; top: 6px; width: calc(100% / 3); height: calc(var(--tabbar) - 12px); pointer-events: none; transition: transform .28s cubic-bezier(.2, .9, .25, 1.15), opacity .2s; }
-.tab-ind::before { content: ""; position: absolute; inset: 0 22%; border-radius: 16px; background: var(--accent-soft); opacity: .75; transition: transform .2s var(--ease-out), opacity .2s; }
-.tabbar.sliding .tab-ind::before { transform: scale(1.28, 1.08); opacity: 1; }
+.tab-ind::before { content: ""; position: absolute; inset: 0 5%; border-radius: 16px; background: var(--accent-soft); opacity: .75; transition: transform .2s var(--ease-out), opacity .2s; }
+.tabbar.sliding .tab-ind::before { transform: scale(1.06, 1.08); opacity: 1; }
 .tab { z-index: 1; transition: transform .15s, color .15s; }
 .tab.hov { transform: translateY(-3px) scale(1.08); color: var(--accent); }
 .tabbar.sliding .tab.on:not(.hov) { color: var(--ink-2); }
@@ -1056,6 +1056,11 @@ html[data-fx="1"] .d-hero.is-empty { background: linear-gradient(color-mix(in sr
   transform: translateY(-140%); transition: transform .3s var(--ease-out); color: var(--ink); }
 .fr-notif.show { transform: none; }
 .fr-notif .icon-btn { width: 38px; height: 38px; flex: none; }
+.st-notif.theme-swatch { flex-direction: row; gap: 14px; max-width: 420px; margin-inline: auto; padding: 10px 16px 10px 10px; border: 1px solid var(--line); border-radius: 22px; background: linear-gradient(var(--card), var(--card)), var(--bg); text-align: left; font: inherit; transition: transform .38s var(--ease-drawer); }
+.st-notif.theme-swatch i { flex: none; width: 76px; height: 52px; border: 0; border-radius: 14px; }
+.st-notif small { display: block; margin: 0; font-size: .74rem; font-weight: 700; color: var(--accent); }
+.st-notif b { display: block; font-family: var(--title); font-size: 1.15rem; line-height: 1.3; }
+.st-notif b span { white-space: nowrap; }
 
 .fold-field { margin: 0 0 14px; }
 button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
@@ -1195,7 +1200,4 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 :is([data-theme="toro"], [data-theme="kitsune"]) :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { color: var(--ink); text-shadow: 0 1px 3px #0b0c2c, 0 0 12px #0b0c2c; }
 [data-theme="kinpaku"] :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { color: var(--ink); text-shadow: 0 0 4px #fbe9b4, 0 0 12px #fbe9b4; }
 :is([data-theme="toro"], [data-theme="kitsune"]) .page-title .seal::after { box-shadow: 0 0 18px var(--accent); }
-/* Carnets : le titre passe devant la lune, le soleil ou les lanternes, il a donc sa propre plaque */
-:is([data-theme="kinpaku"], [data-theme="toro"], [data-theme="kitsune"]) .bk { position: relative; isolation: isolate; }
-:is([data-theme="kinpaku"], [data-theme="toro"], [data-theme="kitsune"]) .bk::after { content: ""; position: absolute; z-index: -1; inset: 169px 0 -6px; border-radius: 12px; background: var(--card); }
 :is([data-theme="kinpaku"], [data-theme="toro"], [data-theme="kitsune"]) .fr-hero .acc-at { width: fit-content; margin-inline: auto; padding: 2px 12px; border-radius: 99px; background: var(--card); text-shadow: none; }
