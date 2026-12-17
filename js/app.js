@@ -36,16 +36,16 @@ const THEMES = {
   ajisai: { name: 'Ajisai', sub: 'Pluie de juin' },
   kinpaku: { name: 'Kinpaku', sub: 'Paravent d\'or' },
   hotaru: { name: 'Hotaru', sub: 'Lucioles', dark: 1 },
-  neo: { name: 'Tokyo', sub: 'Néons sous la pluie', dark: 1 },
+  neo: { name: 'Tokyo', sub: 'Néons et pluie', dark: 1 },
   tanabata: { name: 'Tanabata', sub: 'Voie lactée', dark: 1 },
   yuyake: { name: 'Yuyake', sub: 'Coucher de soleil', dark: 1 },
   koi: { name: 'Koi', sub: 'Bassin de carpes' },
   pachinko: { name: 'Pachinko', sub: 'Billes & néons', dark: 1 },
-  matsuri: { name: 'Matsuri', sub: 'Fête & feux d\'artifice', dark: 1 },
+  matsuri: { name: 'Matsuri', sub: 'Feux d\'artifice', dark: 1 },
   yozakura: { name: 'Yozakura', sub: 'Cerisiers la nuit', dark: 1 },
   fujidana: { name: 'Fujidana', sub: 'Tunnel de glycines' },
-  toro: { name: 'Toro', sub: 'Lanternes sur la mer', dark: 1 },
-  kitsune: { name: 'Kitsune', sub: 'Renard à neuf queues', dark: 1 },
+  toro: { name: 'Toro', sub: 'Lanternes en mer', dark: 1 },
+  kitsune: { name: 'Kitsune', sub: 'Renard sacré', dark: 1 },
 };
 // anciens styles remplacés : un ami pas encore à jour peut encore envoyer leur nom
 const OLD_THEMES = { tsukimi: 'ajisai', unkai: 'toro', ryujin: 'kitsune' };
@@ -103,7 +103,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.4 · 99';   // le numéro après le point = VERSION de sw.js
+const APP_VERSION = '2.41';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -1527,6 +1527,7 @@ function renderDetail() {
       </div>
     </div>
     <div class="d-body">
+      <div class="d-info">
       <div class="d-kicker"><span class="seal">${k.mark}</span>${k.label} ${k.sub}${t.toat ? toatBadge() : ''}</div>
       <h1 class="d-title">${esc(t.name)}</h1>
       ${t.nameJp ? `<div class="jp d-jp">${esc(t.nameJp)}</div>` : ''}
@@ -1534,6 +1535,7 @@ function renderDetail() {
       <div class="d-meta">
         ${where ? `<button class="d-place" data-action="show-map" ${hasLL(t) ? '' : 'disabled'}>${ICONS.pin}${esc(where)}</button>` : ''}
         ${i.ps.length ? `<span>${i.ps.length} achat${i.ps.length > 1 ? 's' : ''}${i.total ? ` · ${yen(i.total)}` : ''}${i.firstDate ? ` · ${fmtShort(i.firstDate)}` : ''}</span>` : ''}
+      </div>
       </div>
       ${t.comment ? `<p class="d-comment">${esc(t.comment).replace(/\n/g, '<br>')}</p>` : ''}
       <div class="purchases">
@@ -2392,9 +2394,9 @@ function renderBooks() {
       const n = bookPages(b.id).length;
       return `<div class="bk" role="link" tabindex="0" data-id="${b.id}">
         <div class="bk-3d"><div class="bk-cover${b.photoIds?.[0] ? ' has-img' : ''}" ${b.photoIds?.[0] ? `data-bg="${b.photoIds[0]}"` : ''}>${b.photoIds?.[0] ? '' : '<span>御朱印帳</span>'}</div><div class="bk-pages"></div></div>
-        <b>${esc(bookTemple(b)?.name || 'Carnet')}</b>
+        <div class="bk-txt"><b>${esc(bookTemple(b)?.name || 'Carnet')}</b>
         <span class="muted small" data-pc="${b.id}">${pagesTxt(n)}</span>
-        ${bookValue(b) ? `<span class="bk-value">${money(bookValue(b))}</span>` : ''}
+        ${bookValue(b) ? `<span class="bk-value">${money(bookValue(b))}</span>` : ''}</div>
       </div>`;
     }).join('')}</div>`
     : `<div class="empty"><div class="empty-seal">御朱印帳</div><p>Aucun carnet.</p></div>`}

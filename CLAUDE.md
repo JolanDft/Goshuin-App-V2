@@ -3,7 +3,7 @@
 Je suis Jolan (GitHub **JolanDft**). Réponds-moi toujours **en français**, court et clair.
 
 ## Après chaque modification
-1. Incrémenter `VERSION` dans `sw.js` (`'gv2-NN'` → `'gv2-NN+1'`) et mettre le même numéro dans `APP_VERSION` (`js/app.js`, affiché en bas des Paramètres). Me donner ce numéro à la fin du message.
+1. Incrémenter `VERSION` dans `sw.js` (`'gv2-NN'` → `'gv2-NN+1'`) et monter `APP_VERSION` (`js/app.js`, affiché en bas des Paramètres) : numéro simple (2.41, 2.5, 2.6…), jamais le numéro du cache. Me donner `APP_VERSION` à la fin du message.
 2. Commit puis push sur `main` (GitHub Pages publie tout seul).
 3. Me dire de **fermer puis rouvrir l'app deux fois** sur l'iPhone.
 

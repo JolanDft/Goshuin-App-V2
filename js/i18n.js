@@ -67,8 +67,8 @@ const D = {
   // styles
   'Printemps': 'Spring', 'Été': 'Summer', 'Automne': 'Autumn', 'Hiver': 'Winter', 'Cerisiers en fleurs': 'Cherry blossoms', 'Plaine verdoyante': 'Green meadow', 'Érables rouges': 'Red maples',
   'Neige & tsubaki': 'Snow & camellias', 'Mer turquoise': 'Turquoise sea', 'Fuji au matin': 'Fuji at dawn', 'Encre & bambou': 'Ink & bamboo', 'Paravent d\'or': 'Golden screen', 'Lucioles': 'Fireflies',
-  'Néons sous la pluie': 'Neon in the rain', 'Pluie de juin': 'June rain', 'Cerisiers la nuit': 'Cherry blossoms at night', 'Lanternes sur la mer': 'Lanterns on the sea', 'Tunnel de glycines': 'Wisteria tunnel', 'Renard à neuf queues': 'Nine-tailed fox', 'Voie lactée': 'Milky Way', 'Coucher de soleil': 'Sunset', 'Bassin de carpes': 'Koi pond', 'Billes & néons': 'Balls & neon',
-  'Fête & feux d\'artifice': 'Festival & fireworks', 'Descendre ici': 'Get off here',
+  'Néons et pluie': 'Neon in the rain', 'Pluie de juin': 'June rain', 'Cerisiers la nuit': 'Night blossoms', 'Lanternes en mer': 'Sea lanterns', 'Tunnel de glycines': 'Wisteria tunnel', 'Renard sacré': 'Sacred fox', 'Voie lactée': 'Milky Way', 'Coucher de soleil': 'Sunset', 'Bassin de carpes': 'Koi pond', 'Billes & néons': 'Balls & neon',
+  'Feux d\'artifice': 'Fireworks', 'Descendre ici': 'Get off here',
 };
 const NUM = (n, one, many) => `${n} ${+n === 1 ? one : many}`;
 const R = [
@@ -162,8 +162,8 @@ const SL = {
   'Remplacer toute ma collection': 'Zamenjaj celotno zbirko', 'Ce fichier n\'est pas une sauvegarde Goshuin': 'Ta datoteka ni varnostna kopija Goshuin', 'Ce fichier n\'est pas une sauvegarde valide': 'Ta datoteka ni veljavna varnostna kopija',
   'Printemps': 'Pomlad', 'Été': 'Poletje', 'Automne': 'Jesen', 'Hiver': 'Zima', 'Cerisiers en fleurs': 'Cvetoče češnje', 'Plaine verdoyante': 'Zelena ravnica', 'Érables rouges': 'Rdeči javorji',
   'Neige & tsubaki': 'Sneg in kamelije', 'Mer turquoise': 'Turkizno morje', 'Fuji au matin': 'Fuji ob zori', 'Encre & bambou': 'Črnilo in bambus', 'Paravent d\'or': 'Zlati paravan', 'Lucioles': 'Kresnice',
-  'Néons sous la pluie': 'Neoni v dežju', 'Pluie de juin': 'Junijski dež', 'Cerisiers la nuit': 'Nočne češnje', 'Lanternes sur la mer': 'Lampijoni na morju', 'Tunnel de glycines': 'Tunel glicinij', 'Renard à neuf queues': 'Lisica z devetimi repi', 'Voie lactée': 'Rimska cesta', 'Coucher de soleil': 'Sončni zahod', 'Bassin de carpes': 'Ribnik s krapi', 'Billes & néons': 'Kroglice in neoni',
-  'Fête & feux d\'artifice': 'Praznik in ognjemet', 'Descendre ici': 'Izstopi tukaj',
+  'Néons et pluie': 'Neoni v dežju', 'Pluie de juin': 'Junijski dež', 'Cerisiers la nuit': 'Nočne češnje', 'Lanternes en mer': 'Morski lampijoni', 'Tunnel de glycines': 'Tunel glicinij', 'Renard sacré': 'Sveta lisica', 'Voie lactée': 'Rimska cesta', 'Coucher de soleil': 'Sončni zahod', 'Bassin de carpes': 'Ribnik s krapi', 'Billes & néons': 'Kroglice in neoni',
+  'Feux d\'artifice': 'Ognjemet', 'Descendre ici': 'Izstopi tukaj',
 };
 const SLR = [
   [/^(\d+) pages?$/, (_, n) => SLN(+n, ['stran', 'strani', 'strani', 'strani'])],
@@ -176,7 +176,7 @@ const SLR = [
   [/^Voir (\d+) lieux?$/, (_, n) => `Prikaži ${SLN(+n, ['kraj', 'kraja', 'kraje', 'krajev'])}`],
   [/^(\d+) sélectionnés?$/, (_, n) => `Izbrano: ${n}`],
   [/^(\d+) goshuins? rangés?$/, (_, n) => `V zvezku: ${n}`],
-  [/^(\d+) \/ (\d+) goshuins$/, (_, a, b) => `${a} / ${b} goshuinov`],
+  [/^(\d+) \/ (\d+) goshuins$/, (_, a, b) => `${a}/${b} goshuinov`],
   [/^(\d+) (lieux?|achats?|goshuins?|carnets?) supprimés?$/, (_, n) => `Izbrisano: ${n}`],
   [/^Supprimer (\d+) (.+) \?$/, (_, n, w) => `Izbrišem ${n} ${tr(w)}?`],
   [/^Supprimer (.+) \?$/, (_, w) => `Izbrišem ${w}?`],
