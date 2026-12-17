@@ -1,8 +1,9 @@
 /* Langue de l'app. L'app est écrite en français ; en anglais ou en slovène, chaque texte affiché
    est traduit au moment où il apparaît à l'écran (textes, placeholder, aria-label, title).
    shortcut: traduction par dictionnaire des textes affichés ; un texte nouveau non listé reste en français, l'ajouter ici. */
-export const LANG = ['en', 'sl'].includes(localStorage.getItem('lang')) ? localStorage.getItem('lang') : 'fr';
-export const LOC = { en: 'en-GB', sl: 'sl-SI' }[LANG] || 'fr-FR';
+export let LANG = ['en', 'sl'].includes(localStorage.getItem('lang')) ? localStorage.getItem('lang') : 'fr';
+const locOf = l => ({ en: 'en-GB', sl: 'sl-SI' }[l] || 'fr-FR');
+export let LOC = locOf(LANG);
 
 const D = {
   'Profil privé': 'Private profile', 'Anonyme': 'Anonymous',
@@ -194,7 +195,8 @@ const SLR = [
   [/^Erreur : (.+)$/, (_, w) => `Napaka: ${w}`],
 ];
 const SLSUBS = [['Prochain arrêt :', 'Naslednja postaja:'], ['Carnet ', 'Zvezek '], [ARR, ''], [DIS, 'okrožje $1'], [PRE, 'prefektura $1'], [/, Japon$/, ', Japonska'], [', exporté le ', ', izvoženo ']];
-const PACK = { en: [D, R, SUBS], sl: [SL, SLR, SLSUBS] }[LANG];
+const PACKS = { en: [D, R, SUBS], sl: [SL, SLR, SLSUBS] };
+let PACK = PACKS[LANG];
 export function tr(s) {
   if (!PACK || !s) return s;
   const [Dx, Rx, Sx] = PACK;
@@ -211,22 +213,38 @@ export function tr(s) {
 }
 
 const ATTRS = ['placeholder', 'aria-label', 'title'];
+// Texte français d'origine de chaque élément traduit : permet de changer de langue sans recharger l'app
+const SRC = new WeakMap();
+function put(node, key, cur, set) {
+  let m = SRC.get(node);
+  if (!m) SRC.set(node, m = {});
+  const src = m[key]?.[1] === cur ? m[key][0] : cur, out = tr(src);
+  m[key] = [src, out];
+  if (out !== cur) set(out);
+}
 function walk(root) {
-  if (root.nodeType === 3) { const v = tr(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; return; }
+  if (root.nodeType === 3) { put(root, 'text', root.nodeValue, v => { root.nodeValue = v; }); return; }
   if (root.nodeType !== 1 || root.closest?.('script, style, [data-notr]')) return;
-  for (const a of ATTRS) if (root.hasAttribute(a)) { const v = root.getAttribute(a), w = tr(v); if (w !== v) root.setAttribute(a, w); }
+  for (const a of ATTRS) if (root.hasAttribute(a)) put(root, a, root.getAttribute(a), v => root.setAttribute(a, v));
   if (root.closest('svg')) return;
   for (const c of root.childNodes) walk(c);
 }
+const obs = new MutationObserver(ms => {
+  for (const m of ms) {
+    if (m.type === 'childList') m.addedNodes.forEach(walk);
+    else walk(m.target);
+  }
+});
+export function setLang(l) {
+  localStorage.setItem('lang', l);
+  LANG = l; LOC = locOf(l); PACK = PACKS[l];
+  walk(document.body);   // startI18n ne repasse pas sur la page en français : les textes d'origine sont remis ici
+  startI18n();
+}
 export function startI18n() {
   document.documentElement.lang = LANG;
+  obs.disconnect();
   if (!PACK) return;
   walk(document.body);
-  new MutationObserver(ms => {
-    for (const m of ms) {
-      if (m.type === 'characterData') walk(m.target);
-      else if (m.type === 'attributes') walk(m.target);
-      else m.addedNodes.forEach(walk);
-    }
-  }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
 }

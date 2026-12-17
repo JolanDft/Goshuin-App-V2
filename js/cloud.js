@@ -19,6 +19,7 @@ const setStatus = (s, err = '') => { state.status = s; state.error = err; emit()
 
 // Une session existe déjà sur ce téléphone ? (évite de charger la bibliothèque pour rien)
 export const hasSession = () => Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k));
+state.booting = hasSession();   // compte en cours de chargement : l'interface montre un squelette
 
 export function client() {
   if (sb) return Promise.resolve(sb);
@@ -26,7 +27,7 @@ export function client() {
     sb = m.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } });
     sb.auth.onAuthStateChange((ev, session) => {
       const u = session?.user || null;
-      if ((u?.id || null) !== (state.user?.id || null)) { state.user = u; state.profile = null; emit(); if (u) afterLogin(); }
+      if ((u?.id || null) !== (state.user?.id || null)) { state.user = u; state.profile = null; state.booting = !!u; emit(); if (u) afterLogin(); }
     });
     return sb;
   }).catch(e => { sbP = null; throw e; });
@@ -163,6 +164,7 @@ async function afterLogin() {
     localStorage.setItem(USERKEY, state.user.id);
   }
   try { await loadProfile(); } catch {}
+  state.booting = false; emit();
   onLoginCb?.(state);
   sync();
 }
@@ -172,8 +174,9 @@ export async function start() {
   try {
     const c = await client();
     const { data } = await c.auth.getSession();
-    if (data.session && !state.user) { state.user = data.session.user; emit(); afterLogin(); }
-  } catch { setStatus('offline'); }
+    if (data.session && !state.user) { state.user = data.session.user; state.booting = true; emit(); afterLogin(); }
+    else if (!data.session) { state.booting = false; emit(); }
+  } catch { state.booting = false; setStatus('offline'); }
   addEventListener('online', () => sync());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
   addEventListener('focus', () => sync());

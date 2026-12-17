@@ -6,7 +6,7 @@ import { mountAccordion } from './book3d.js';
 import { setFireworks, pauseFireworks } from './fx.js';
 import { setSeason, pauseSeason } from './seasons.js';
 import * as cloud from './cloud.js';
-import { startI18n, LOC, LANG, tr } from './i18n.js';
+import { startI18n, setLang, LOC, LANG, tr } from './i18n.js';
 startI18n();
 
 /* ---------- État ---------- */
@@ -103,7 +103,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.6';
+const APP_VERSION = '2.61';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -653,19 +653,21 @@ function swipeBack(view) {
     if (x0 == null) return;
     const d = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
     if (!dragging) {
+      if (Math.abs(dy) > 10 || d < -10 || !e.cancelable) { x0 = null; return; }   // la page défile déjà : pas de retour
+      if (d > Math.abs(dy)) e.preventDefault();   // dès le premier mouvement, sinon l'iPhone lance aussi le défilement vertical
       if (d > 12 && d > Math.abs(dy) * 1.5) { dragging = true; t0 = Date.now(); }
-      else if (Math.abs(dy) > 10 || d < -10) { x0 = null; return; }
       else return;
     }
+    if (e.cancelable) e.preventDefault();
     dx = Math.max(0, d);
     view.style.transition = 'none';
     view.style.transform = `translateX(${dx}px)`;
     view.style.opacity = String(1 - Math.min(0.4, dx / 800));
-  }, { passive: true });
-  view.addEventListener('touchend', () => {
+  }, { passive: false });
+  const end = e => {
     if (!dragging) { x0 = null; return; }
     view.style.transition = `transform .2s ${EASE_OUT}, opacity .2s ${EASE_OUT}`;
-    if (dx > 90 || (dx > 35 && dx / Math.max(1, Date.now() - t0) > 0.4)) {
+    if (e.type === 'touchend' && (dx > 90 || (dx > 35 && dx / Math.max(1, Date.now() - t0) > 0.4))) {
       view.style.transform = 'translateX(100%)';
       setTimeout(() => {
         view.style.transition = 'none'; view.style.transform = ''; view.style.opacity = '';
@@ -673,7 +675,9 @@ function swipeBack(view) {
       }, 180);
     } else { view.style.transform = ''; view.style.opacity = ''; }
     x0 = null; dragging = false;
-  });
+  };
+  view.addEventListener('touchend', end);
+  view.addEventListener('touchcancel', end);
 }
 
 function closeSheet() {
@@ -1640,19 +1644,26 @@ function syncLine() {
   const txt = 'Erreur de sauvegarde';
   return `<button type="button" class="acc-sync s-${st.status}" data-action="sync-now">${ICONS.cloud}<span>${txt}</span></button>`;
 }
-function accountCard() {
+// Squelettes : la place exacte du contenu pendant qu'il arrive
+const skRow = cls => `<div class="${cls} sk-row" aria-hidden="true"><i class="sk sk-av"></i><span class="sk-txt"><i class="sk"></i><i class="sk"></i></span></div>`;
+function accountCard(status = cloud.state.status) {
   const st = cloud.state;
+  if (st.booting && !st.profile) return skRow('acc-card');
   if (!st.user) return `<button type="button" class="acc-card acc-login" data-action="login"><span class="avatar">?</span><b>Se connecter</b><span class="acc-go">›</span></button>`;
   const p = st.profile;
   return `<div class="acc-card" data-action="account" role="button">
     ${avatarHTML(p || { id: st.user.id, username: st.user.email }, 'lg')}
     <div class="acc-txt"><b>${esc(p ? dispName(p) : '…')}</b>${p?.username ? `<span class="acc-at">@${esc(p.username)}</span>` : ''}</div>
-    <button type="button" class="sync-dot s-${st.status}" data-action="sync-now" aria-label="${SYNC_LABEL[st.status] || 'Synchroniser'}"></button>
+    <button type="button" class="sync-dot s-${status}" data-action="sync-now" aria-label="${SYNC_LABEL[status] || 'Synchroniser'}"></button>
   </div>`;
 }
 function refreshAccount() {
   const slot = $('.view-bilan .acc-slot');
-  if (slot && S.view === 'bilan') slot.innerHTML = accountCard();
+  if (!slot || S.view !== 'bilan') return;
+  // la carte n'est refaite que si elle change, sinon la photo clignote à chaque étape de la connexion
+  const h = accountCard(''), dot = $('.sync-dot', slot), s = cloud.state.status;
+  if (slot._h !== h) { slot.innerHTML = accountCard(); slot._h = h; }
+  else if (dot) { dot.className = `sync-dot s-${s}`; dot.setAttribute('aria-label', SYNC_LABEL[s] || 'Synchroniser'); }
 }
 
 /* ---------- Social : amis et classements ---------- */
@@ -1663,7 +1674,7 @@ const soc = (() => { try { return JSON.parse(localStorage.getItem('socialCache')
 const saveSoc = () => { try { localStorage.setItem('socialCache', JSON.stringify(soc)); } catch {} };
 
 function friendsHTML(list) {
-  if (!list) return `<div class="fr-empty muted">…</div>`;
+  if (!list) return skRow('fr-card').repeat(3);
   const incoming = list.filter(f => f.status === 'pending' && f.incoming);
   const outgoing = list.filter(f => f.status === 'pending' && !f.incoming);
   const ok = list.filter(f => f.status === 'accepted').sort((a, b) => (b.profile.stats?.goshuins || 0) - (a.profile.stats?.goshuins || 0));
@@ -1685,9 +1696,11 @@ function frBtnHTML(p, label = false) {
     : `<button type="button" class="${cls}${label ? ' fr-yes' : ''}" data-fr-add="${esc(p.username)}" aria-label="Ajouter en ami">${ICONS.addUser}${label ? ' <span>Ajouter</span>' : ''}</button>`;
 }
 function boardHTML() {
+  const wait = `<li>${skRow('lb-row')}</li>`.repeat(4);
+  if (!cloud.state.user) return wait;
   const me = { id: cloud.state.user.id, ...(cloud.state.profile || {}), stats: computeStats() };
   const src = lbScope === 'friends' ? soc.friends?.filter(f => f.status === 'accepted').map(f => f.profile) : soc.all;
-  if (!src) return `<li class="muted">…</li>`;
+  if (!src) return wait;
   const friendIds = new Set((soc.friends || []).filter(f => f.status === 'accepted').map(f => f.id));
   const anon = p => p.stats?.private && !friendIds.has(p.id) ? { id: p.id, stats: p.stats, display_name: 'Anonyme', anon: true } : p;
   const rows = [me, ...src.filter(p => p.id !== me.id).map(anon)];
@@ -1704,7 +1717,7 @@ function boardHTML() {
 function paintSocial() {
   const el = $('.view-social');
   if (S.view !== 'social' || !el) return;
-  if (!cloud.state.user) {
+  if (!cloud.state.user && !cloud.state.booting) {
     el.innerHTML = `<h1 class="page-title"><span class="seal">友</span>Social</h1>
       <button type="button" class="acc-card acc-login" data-action="login"><span class="avatar">?</span><b>Se connecter</b><span class="acc-go">›</span></button><div class="spacer"></div>`;
     return;
@@ -1721,7 +1734,7 @@ function paintSocial() {
   $$('[data-lb-metric]', el).forEach(b => b.classList.toggle('on', b.dataset.lbMetric === lbMetric));
   const set = (sel, html) => { const n = $(sel, el); if (n && n.dataset.h !== html) { n.innerHTML = html; n.dataset.h = html; } };
   set('.lb-list', boardHTML());
-  set('.fr-list', friendsHTML(soc.friends));
+  set('.fr-list', friendsHTML(cloud.state.user ? soc.friends : null));
 }
 async function renderSocial() {
   paintSocial();
@@ -1867,11 +1880,13 @@ function loginSheet() {
       });
       const slot = $('.g-slot', sh);
       if (!slot) return;
+      // posé par-dessus notre bouton, invisible tant que Google le dessine : rien ne bouge à l'écran
       const box = document.createElement('div');
       box.className = 'g-official';
-      slot.prepend(box);
+      slot.append(box);
+      const show = () => setTimeout(() => { box.classList.add('ready'); $('[data-g-redirect]', slot)?.remove(); }, 350);
+      new MutationObserver((_, o) => { const f = $('iframe', box); if (f) { o.disconnect(); f.addEventListener('load', show, { once: true }); } }).observe(box, { childList: true, subtree: true });
       google.accounts.id.renderButton(box, { type: 'standard', theme: theme === 'washi' ? 'outline' : 'filled_black', size: 'large', text: 'continue_with', shape: 'pill', locale: 'fr', width: Math.min(400, slot.clientWidth || 320) });
-      $('[data-g-redirect]', slot)?.remove();
     } catch {}
   })();
   let email = '';
@@ -2158,16 +2173,17 @@ async function renderFriend(id) {
   const el = $('.view-ami');
   if (!el) return;
   const back = `<header class="fr-top"><button type="button" class="icon-btn" data-action="friend-back" aria-label="Retour">${ICONS.back}</button></header>`;
-  if (!cloud.state.user) { el.innerHTML = back; return; }
+  const wait = `${back}<div class="fr-loading"><div class="fr-hero"><i class="sk sk-xl"></i><i class="sk sk-name"></i></div><div class="b-stats">${'<div><i class="sk"></i></div>'.repeat(3)}</div><i class="sk sk-map"></i></div>`;
+  if (!cloud.state.user) { el.innerHTML = cloud.state.booting ? wait : back; return; }
   const known = friendCache.get(id) || (() => {
     const p = soc.friends?.find(f => f.id === id)?.profile || soc.all?.find(x => x.id === id);
     return p && { profile: p, temples: null, purchases: null };
   })();
   friendTouched = false;
   if (known) paintFriend(el, id, known);
-  else { el.innerHTML = `${back}<div class="fr-loading muted">…</div>`; toTop(); }
+  else { el.innerHTML = wait; toTop(); }
   let d;
-  try { d = await cloud.friendData(id); } catch { if (!known) $('.fr-loading', el).textContent = 'Hors ligne'; return; }
+  try { d = await cloud.friendData(id); } catch { const w = $('.fr-loading', el); if (!known && w) { w.className = 'fr-loading off muted'; w.textContent = 'Hors ligne'; } return; }
   friendCache.set(id, d);
   if (S.view === 'ami' && S.detailId === id) paintFriend(el, id, d);
 }
@@ -2188,7 +2204,7 @@ function paintFriend(el, id, d) {
   const mine = new Set(S.temples.map(t => t.prefecture).filter(Boolean));
   const commonPrefs = st.prefs.filter(x => mine.has(x)).length;
   const myNames = new Set(S.temples.map(t => normName(t.name)).filter(Boolean));
-  const commonPlaces = full ? d.temples.filter(t => myNames.has(normName(t.name))).length : '…';
+  const commonPlaces = full ? d.temples.filter(t => myNames.has(normName(t.name))).length : '<i class="sk sk-n"></i>';
   const prefs = new Set(st.prefs);
   const toats = full ? d.temples.filter(t => t.toat) : (ps.toat || []).map(name => ({ name }));
   const scroll = window.scrollY;
@@ -2247,6 +2263,14 @@ function stylesSheet() {
 }
 
 /* ---------- Paramètres : style, sauvegarde, tout effacer ---------- */
+// Réglages liés au compte : mis à jour dès que le compte est chargé, même fenêtre ouverte
+const acctToggles = () => cloud.state.booting && !cloud.state.profile
+  ? (pushOK() || isIOS ? '<div class="set-toggle" aria-hidden="true"><i class="sk sk-name"></i><i class="sk sk-sw"></i></div>' : '')
+  : `${pushToggleHTML()}${isDev() ? `<button type="button" class="set-toggle" data-set="dev" role="switch" aria-checked="${devOn()}"><span>Mode développeur</span><i class="sw${devOn() ? ' on' : ''}"></i></button>` : ''}`;
+function refreshAcctToggles() {
+  const n = $('.set-acct'), h = acctToggles();
+  if (n && n._h !== h) { n.innerHTML = h; n._h = h; }
+}
 function settingsSheet() {
   const last = +localStorage.getItem('lastExport') || 0;
   const days = last ? Math.floor((Date.now() - last) / 864e5) : null;
@@ -2255,8 +2279,7 @@ function settingsSheet() {
     <div class="sheet-body">
       <section class="set-sec">
         <button type="button" class="set-toggle" data-set="anim" role="switch" aria-checked="${animOn()}"><span>Animations</span><i class="sw${animOn() ? ' on' : ''}"></i></button>
-        ${pushToggleHTML()}
-        ${isDev() ? `<button type="button" class="set-toggle" data-set="dev" role="switch" aria-checked="${devOn()}"><span>Mode développeur</span><i class="sw${devOn() ? ' on' : ''}"></i></button>` : ''}
+        <div class="set-acct"></div>
         <div class="set-lang"><span>Langue</span><div class="lang-seg">${[['fr', '🇫🇷', 'Français'], ['en', '🇬🇧', 'English'], ['sl', '🇸🇮', 'Slovenščina']].map(([k, f, v]) => `<button type="button" data-set="lang" data-lang="${k}" class="${LANG === k ? 'on' : ''}" aria-label="${v}" data-notr>${f}</button>`).join('')}</div></div>
       </section>
       <section class="set-sec b-backup">
@@ -2273,6 +2296,7 @@ function settingsSheet() {
       </section>
       <p class="app-version">GoshuinDex ${APP_VERSION}</p>
     </div>`, 'settings');
+  refreshAcctToggles();
   setTimeout(() => db.getAll('photos').then(photos => {
     const bytes = photos.reduce((s, p) => s + (p.blob?.size || 0), 0) + JSON.stringify([S.temples, S.purchases]).length;
     $('[data-usage]', sh).textContent = ` · ${(bytes / 1048576).toFixed(1)} Mo · ${photos.length} photo${photos.length > 1 ? 's' : ''}`;
@@ -2292,7 +2316,13 @@ function settingsSheet() {
       $('.sw', b).classList.toggle('on', animOn());
       return;
     }
-    if (b.dataset.lang) { if (b.dataset.lang !== LANG) { localStorage.setItem('lang', b.dataset.lang); sessionStorage.setItem('reopenSettings', '1'); location.reload(); } return; }
+    if (b.dataset.lang) {
+      if (b.dataset.lang === LANG) return;
+      setLang(b.dataset.lang);
+      $$('[data-lang]', sh).forEach(x => x.classList.toggle('on', x === b));
+      render();   // les dates et les montants de la page derrière
+      return;
+    }
     if (b.dataset.set === 'dev') {
       if (devOn()) localStorage.removeItem('devMode'); else localStorage.setItem('devMode', '1');
       b.setAttribute('aria-checked', devOn());
@@ -3469,13 +3499,11 @@ async function start() {
   bind();
   await load();
   route();
-  // après un changement de langue, on revient directement dans les Paramètres
-  if (sessionStorage.getItem('reopenSettings')) { sessionStorage.removeItem('reopenSettings'); settingsSheet(); }
   cloud.setStatsSource(() => ({ ...computeStats(), theme, ...(isPrivate() ? { private: true } : {}) }));
   cloud.onRemoteChange(async () => { await load(true); render(); setTimeout(fixNames, 4000); });
-  cloud.onState(() => refreshAccount());
-  let lastUser = null;
-  cloud.onState(st => { if (devOn() && st.profile && !isDev()) { localStorage.removeItem('devMode'); checkUnlocks(true); } const u = st.user?.id || null; if (u !== lastUser) { lastUser = u; if (S.view === 'bilan') renderBilan(); } });
+  cloud.onState(() => { refreshAccount(); refreshAcctToggles(); });
+  let lastUser = null, lastBoot = cloud.state.booting;
+  cloud.onState(st => { if (devOn() && st.profile && !isDev()) { localStorage.removeItem('devMode'); checkUnlocks(true); } const u = st.user?.id || null; if (u !== lastUser) { lastUser = u; if (['bilan', 'social', 'ami'].includes(S.view)) render(); } else if (lastBoot !== st.booting && S.view === 'social') paintSocial(); lastBoot = st.booting; });
   cloud.onLogin(st => {
     if (!st.profile || !cloud.PSEUDO_RE.test(st.profile.username || '')) profileSheet(!st.profile);
     const code = localStorage.getItem('pendingFriend');
@@ -3494,14 +3522,15 @@ async function start() {
       // Quand on revient sur l'app, on regarde s'il y a une nouvelle version…
       document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
     }).catch(() => {});
-    // … et dès qu'elle est installée, on recharge une fois pour l'afficher
+    // … et une fois installée, on recharge quand l'app passe à l'arrière-plan : jamais sous les yeux
     const hadSW = !!navigator.serviceWorker.controller;
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadSW || reloaded) return;
       reloaded = true;
-      // jamais pendant une saisie ou une fenêtre ouverte : on attend qu'elle soit fermée
-      const go = () => { if (sheets.length || $('.viewer, .editor') || document.activeElement?.matches('input, textarea')) setTimeout(go, 1500); else location.reload(); };
+      // ni pendant une saisie ou une fenêtre ouverte : ce sera la fois d'après
+      const go = () => { if (document.hidden && !sheets.length && !$('.viewer, .editor') && !document.activeElement?.matches('input, textarea')) location.reload(); };
+      document.addEventListener('visibilitychange', go);
       go();
     });
   }
