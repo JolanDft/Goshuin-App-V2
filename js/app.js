@@ -1,5 +1,5 @@
 import * as db from './db.js';
-import { PREFECTURES, matchPrefecture, ITEMS, KINDS, TOAT_MAX, cleanName } from './data.js';
+import { PREFECTURES, matchPrefecture, ITEMS, KINDS, TOAT_MAX, cleanName, cleanCity, romajiOf, isForeign, isCJK } from './data.js';
 import { JAPAN_VIEWBOX, INSET, PREF_PATHS, PREF_BOUNDS } from './japan-map.js';
 import { editPhoto as openEditor } from './editor.js';
 import { mountAccordion } from './book3d.js';
@@ -103,7 +103,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.4';
+const APP_VERSION = '2.4 · 99';   // le numéro après le point = VERSION de sw.js
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -137,7 +137,6 @@ function applyTheme(t, save = true) {
   if (save) localStorage.setItem('theme', t);
   document.documentElement.dataset.theme = t;
   statusColor();
-  resampleTop();
   restyleMaps();
   updateFx();
 }
@@ -150,14 +149,6 @@ function statusColor() {
   const n = parseInt(bg.slice(1), 16), mix = (c, d) => Math.round(c * 0.5 + d * 0.5);
   const r = mix(n >> 16 & 255, 10), g = mix(n >> 8 & 255, 8), b = mix(n & 255, 6);
   setThemeColor('#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1));
-}
-// iOS garde la couleur du haut tant que la même fenêtre « fixed » est ouverte : on la sort un instant de cet état, sans rien bouger à l'écran
-function resampleTop() {
-  const bd = sheets.at(-1);
-  if (!bd) return;
-  Object.assign(bd.style, { position: 'absolute', top: `${scrollY}px`, bottom: 'auto', height: `${bd.offsetHeight}px` });
-  clearTimeout(resampleTop.t);
-  resampleTop.t = setTimeout(() => Object.assign(bd.style, { position: '', top: '', bottom: '', height: '' }), 120);
 }
 // iOS laisse parfois tout ce qui est « fixed » décalé de la hauteur du clavier après sa fermeture : un micro-défilement le recale
 function settleViewport() {
@@ -272,6 +263,8 @@ async function load(quiet = false) {
     let ch = false;
     for (const k of ['name', 'city', 'address', 'prefecture', 'comment']) if (typeof t[k] === 'string' && MACR.test(t[k])) { const v = deMacron(t[k]); if (v !== t[k]) { t[k] = v; ch = true; } }
     // nom en romaji simple (« Kofuku-ji » et non « Kofuku-ji Temple ») ; l'ancien est gardé dans nameBefore
+    const c = cleanCity(t.city);
+    if (t.city && c !== t.city) { t.city = c; ch = true; }
     const n = cleanName(t.name, t.nameJp);
     if (n && n !== t.name) { t.nameBefore ??= t.name; t.name = n; ch = true; }
     if (ch) await db.put('temples', t);
@@ -573,7 +566,9 @@ let closingResolve = null;
 function openSheet(html, cls = '') {
   const bd = document.createElement('div');
   bd.className = 'sheet-backdrop';
-  bd.innerHTML = `<div class="sheet ${cls}" role="dialog" aria-modal="true">${html}</div>`;
+  // .edge : iOS prend la couleur du haut de l'écran sur l'élément « fixed » posé tout en haut. Il garde l'ancienne couleur
+  // si cet élément fait la taille de l'écran (la fenêtre) ; une bande mince, elle, est relue à chaque fois.
+  bd.innerHTML = `<div class="sheet ${cls}" role="dialog" aria-modal="true">${html}</div><i class="edge" aria-hidden="true"></i>`;
   document.body.appendChild(bd);
   const sh = bd.firstElementChild;
   $$('input[placeholder]:not([aria-label])', sh).forEach(i => { if (!i.closest('.field')) i.setAttribute('aria-label', i.placeholder); });
@@ -589,6 +584,15 @@ function openSheet(html, cls = '') {
     if (e.target === bd || e.target.closest('[data-close]')) closeSheet();
   });
   swipeToClose(sh);
+  // rien ne défile derrière la fenêtre : seul un doigt posé sur une zone qui défile vraiment fait bouger quelque chose
+  bd.addEventListener('touchmove', e => {
+    if (!e.cancelable || e.target.closest('input, textarea, select')) return;
+    for (let el = e.target; el && el !== bd; el = el.parentElement) {
+      const s = getComputedStyle(el);
+      if ((/auto|scroll/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 1) || (/auto|scroll/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 1)) return;
+    }
+    e.preventDefault();
+  }, { passive: false });
   return sh;
 }
 
@@ -717,6 +721,9 @@ function guessKind(r) {
   return '';
 }
 
+const romanCity = s => isCJK(s) ? '' : cleanCity(s);
+const BUILDING = /^(本殿|本堂|拝殿|社務所|寺務所|本宮)$/;   // un bâtiment du temple, pas le temple
+const whereTxt = r => [r.name ? r.nameJp : '', [r.city, r.prefecture].filter(Boolean).join(', ') || (r.fromWd ? '' : r.address)].filter(Boolean).map(esc).join(' · ');
 function parsePlace(r) {
   const a = r.address || {}, nd = r.namedetails || {};
   const iso = a['ISO3166-2-lvl4'] || a['ISO3166-2-lvl3'] || '';
@@ -725,14 +732,14 @@ function parsePlace(r) {
   if (m) prefecture = PREFECTURES[+m[1] - 1]?.fr || '';
   if (!prefecture) prefecture = matchPrefecture([a.province, a.state, r.display_name].join(' '));
   const cjk = s => /[぀-ヿ一-鿿]/.test(s || '');
-  const name = nd['name:fr'] || nd['name:en'] || nd['name:ja-Latn'] || (!cjk(r.name) ? r.name : '') || '';
   const nameJp = nd['name:ja'] || (cjk(nd.name) ? nd.name : '') || (cjk(r.name) ? r.name : '');
+  const name = romajiOf([nd['name:ja-Latn'], nd['name:ja_rm'], nd['name:en'], nd['name:fr'], nd.name, r.name], nameJp, nd['name:ja-Hira'] || nd['name:ja_kana'] || nd['name:ja-Kana']);
   return {
     lat: +r.lat, lng: +r.lon,
-    name: cleanName(name, nameJp), nameJp, prefecture,
-    city: a.city || a.town || a.village || a.municipality || a.county || '',
+    name, nameJp, prefecture,
+    city: romanCity(a.city || a.town || a.village || a.municipality || a.county),
     kind: guessKind(r),
-    label: r.name || r.display_name.split(',')[0],
+    label: name || nameJp || r.name || r.display_name.split(',')[0],
     address: r.display_name,
     // Lien vers la fiche Wikidata / Commons de CE lieu précis (sert à trouver sa photo)
     wikidata: /^Q\d+$/.test(r.extratags?.wikidata || '') ? r.extratags.wikidata : '',
@@ -748,13 +755,26 @@ const isTempleHit = r => {
   return !!guessKind(r);
 };
 
-async function searchPlace(q, { worship = false } = {}) {
-  const url = `${NOMI}/search?format=jsonv2&addressdetails=1&namedetails=1&extratags=1&limit=${worship ? 40 : 8}&countrycodes=jp&accept-language=fr&q=${encodeURIComponent(q)}`;
+async function searchPlace(q, { worship = false, near = null } = {}) {
+  const url = `${NOMI}/search?format=jsonv2&addressdetails=1&namedetails=1&extratags=1&limit=${worship ? 40 : 8}&countrycodes=jp&accept-language=fr&q=${encodeURIComponent(q)}${near ? `&bounded=1&viewbox=${near.lng - 0.01},${near.lat + 0.01},${near.lng + 0.01},${near.lat - 0.01}` : ''}`;
   const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error('search');
   let list = await r.json();
   if (worship) list = list.filter(isTempleHit).slice(0, 10);
-  return list.map(parsePlace);
+  return list.map(parsePlace).filter(p => !worship || !BUILDING.test(p.nameJp));
+}
+
+// Photon (même carte OpenStreetMap) : accepte un début de nom, une faute de frappe, avec ou sans tiret.
+// Les noms complets (japonais, romaji) sont ensuite lus chez Nominatim.
+async function searchFuzzy(q) {
+  const r = await fetch(`https://photon.komoot.io/api/?limit=20&lang=en&bbox=122,24,146,46&osm_tag=amenity:place_of_worship&q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error('photon');
+  const ids = ((await r.json()).features || []).map(f => f.properties.osm_type + f.properties.osm_id);
+  if (!ids.length) return [];
+  const l = await fetch(`${NOMI}/lookup?format=jsonv2&addressdetails=1&namedetails=1&extratags=1&accept-language=fr&osm_ids=${ids.join(',')}`, { signal: AbortSignal.timeout(8000) });
+  if (!l.ok) throw new Error('lookup');
+  const at = x => ids.indexOf(x.osm_type[0].toUpperCase() + x.osm_id);
+  return (await l.json()).filter(x => x.address?.country_code === 'jp').sort((x, y) => at(x) - at(y)).map(parsePlace).filter(p => !BUILDING.test(p.nameJp));
 }
 
 // Wikidata : connaît les temples et sanctuaires par leur nom (toutes écritures) et par leur ville
@@ -766,39 +786,89 @@ async function searchWikidata(q) {
     if (!r.ok) throw new Error('wd');
     return ((await r.json()).query?.search || []).map(x => x.title);
   };
+  // par début de nom (« kiyomi »), en plus des mots entiers
+  const start = async () => {
+    const r = await fetch(`${WD}?action=wbsearchentities&format=json&origin=*&language=en&limit=12&search=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(8000) });
+    return r.ok ? ((await r.json()).search || []).map(x => x.id) : [];
+  };
   const types = [...WD_SHRINE, ...WD_TEMPLE].map(x => `P31=${x}`).join('|');
-  const [a, b] = await Promise.all([one(`haswbstatement:${types}`), one('').catch(() => [])]);
-  const ids = [...new Set([...a, ...b])].filter(x => /^Q\d+$/.test(x)).slice(0, 25);
+  const [a, b, c] = await Promise.all([one(`haswbstatement:${types}`), one('').catch(() => []), start().catch(() => [])]);
+  return wdPlaces([...new Set([...a.slice(0, 20), ...c, ...b])].filter(x => /^Q\d+$/.test(x)).slice(0, 45));
+}
+async function wdPlaces(ids) {
   if (!ids.length) return [];
-  const r = await fetch(`${WD}?action=wbgetentities&props=labels|descriptions|claims&languages=fr|en|ja&format=json&origin=*&ids=${ids.join('|')}`, { signal: AbortSignal.timeout(8000) });
+  const r = await fetch(`${WD}?action=wbgetentities&props=labels|descriptions|claims|sitelinks&languages=fr|en|ja&format=json&origin=*&ids=${ids.join('|')}`, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error('wd');
   const ents = (await r.json()).entities || {};
   const out = [];
   for (const id of ids) {
     const e = ents[id]; if (!e) continue;
     const c = e.claims || {}, co = c.P625?.[0]?.mainsnak?.datavalue?.value;
-    if (!co) continue;
+    if (!co || co.latitude < 24 || co.latitude > 46 || co.longitude < 122 || co.longitude > 146) continue;
     const p31 = (c.P31 || []).map(x => x.mainsnak?.datavalue?.value?.id);
     const L = k => e.labels?.[k]?.value || '', D = e.descriptions?.fr?.value || e.descriptions?.en?.value || '';
-    const nameJp = L('ja'), name = cleanName(L('fr') || L('en'), nameJp);
+    const nameJp = L('ja'), name = romajiOf([L('en'), L('fr')], nameJp, c.P1814?.[0]?.mainsnak?.datavalue?.value);
+    // gares, stades, musées… qui portent le nom d'un temple
+    if (!p31.some(x => WD_SHRINE.includes(x) || WD_TEMPLE.includes(x)) && (!/(寺|院|堂|社|宮|稲荷|不動尊?|大師|観音|明神|大仏|塔)$/.test(nameJp) || /[病学]院$/.test(nameJp))) continue;
     let kind = p31.some(x => WD_SHRINE.includes(x)) ? 'jinja' : p31.some(x => WD_TEMPLE.includes(x)) ? 'tera' : guessKind({ name: [name, nameJp, D].join(' ') });
     if (!kind) continue;
     const img = c.P18?.[0]?.mainsnak?.datavalue?.value;
-    out.push({ lat: co.latitude, lng: co.longitude, name: name || nameJp, nameJp, prefecture: matchPrefecture(D), city: '', kind, label: name || nameJp,
-      address: deMacron(D), wikidata: id, commons: img ? 'File:' + img : '', isWorship: true, fromWd: true });
+    out.push({ lat: co.latitude, lng: co.longitude, name: name || nameJp, nameJp, prefecture: matchPrefecture(D), city: '', zone: c.P131?.[0]?.mainsnak?.datavalue?.value?.id, kind, label: name || nameJp,
+      address: deMacron(D), wikidata: id, commons: img ? 'File:' + img : '', isWorship: true, fromWd: true, fame: Object.keys(e.sitelinks || {}).length });
   }
+  // ville ou préfecture de chaque lieu, pour distinguer ceux qui ont le même nom
+  const zones = [...new Set(out.map(p => p.zone).filter(Boolean))].slice(0, 50);
+  if (zones.length) try {
+    const z = (await (await fetch(`${WD}?action=wbgetentities&props=labels&languages=en&format=json&origin=*&ids=${zones.join('|')}`, { signal: AbortSignal.timeout(6000) })).json()).entities || {};
+    for (const p of out) {
+      const l = z[p.zone]?.labels?.en?.value || '', pref = /prefecture$|^Tokyo$|^Hokkaido$/i.test(deMacron(l)) ? matchPrefecture(l) : '';
+      if (pref) p.prefecture ||= pref; else p.city = deMacron(l).replace(/(-(ku|shi|cho|machi|mura|son)| Ward| City)$/, '');
+    }
+  } catch {}
   return out;
 }
 // Les deux sources ensemble, sans doublons
 async function searchTemples(q) {
-  const [osm, wd] = await Promise.allSettled([searchPlace(q, { worship: true }), searchWikidata(q)]);
-  if (osm.status === 'rejected' && wd.status === 'rejected') throw new Error('search');
+  const [osm, wd, fz] = await Promise.allSettled([searchPlace(q, { worship: true }), searchWikidata(q), searchFuzzy(q)]);
+  if ([osm, wd, fz].every(x => x.status === 'rejected')) throw new Error('search');
   const list = osm.value || [];
-  for (const w of wd.value || []) {
-    if (list.some(o => (o.wikidata && o.wikidata === w.wikidata) || (Math.abs(o.lat - w.lat) < 0.002 && Math.abs(o.lng - w.lng) < 0.002))) continue;
-    list.push(w);
+  for (const w of [...(fz.value || []), ...(wd.value || [])]) {
+    const same = list.find(o => (o.wikidata && o.wikidata === w.wikidata) || (Math.abs(o.lat - w.lat) < 0.002 && Math.abs(o.lng - w.lng) < 0.002 && (o.nameJp === w.nameJp || normName(o.name) === normName(w.name))));
+    if (same) same.fame = Math.max(same.fame || 0, w.fame || 0);
+    else list.push(w);
   }
-  return list.slice(0, 20);
+  // d'abord les noms qui commencent par ce qui est tapé, puis ceux qui le contiennent ; à égalité, le plus connu (pages Wikipédia)
+  const k = normName(q), rank = p => { const ns = [normName(p.name), normName(p.nameJp)]; return ns.some(n => n.startsWith(k)) ? 0 : ns.some(n => n.includes(k)) ? 1 : 2; };
+  return list.map((p, i) => [rank(p), -(p.fame || 0), i, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(x => x[3]).slice(0, 25);
+}
+
+// Lieux déjà enregistrés sous un nom traduit (« Pavillon de… ») ou sans nom japonais : on va chercher une fois la vraie
+// lecture, au même endroit sur la carte. L'ancien nom reste dans nameBefore.
+let naming = false;
+async function fixNames() {
+  if (naming || !navigator.onLine) return;
+  naming = true;
+  let changed = false;
+  try {
+    for (const t of S.temples.filter(x => !x.romajiTried && hasLL(x) && (isForeign(x.name) || !x.nameJp))) {
+      const near = p => p && Math.abs(p.lat - t.lat) < 0.004 && Math.abs(p.lng - t.lng) < 0.004 && p.nameJp && !BUILDING.test(p.nameJp) && (p.isWorship || p.nameJp === t.nameJp);
+      let found;
+      try {
+        const list = t.nameJp ? await searchPlace(t.nameJp, { near: t }) : [await reversePlace(t.lat, t.lng)];
+        found = list.filter(near).find(p => p.name);
+        if (!found && t.wikidata) found = (await wdPlaces([t.wikidata])).find(p => near(p) && p.name);
+      } catch { continue; }                          // pas de réponse : on réessaiera au prochain lancement
+      await new Promise(r => setTimeout(r, 1200));   // Nominatim : une demande par seconde
+      const cur = await db.get('temples', t.id);
+      if (!cur || cur.name !== t.name) continue;
+      cur.romajiTried = true;
+      if (found && isForeign(cur.name)) { cur.nameBefore ??= cur.name; cur.name = found.name; cur.nameJp = found.nameJp; }
+      else if (found && !cur.nameJp) cur.nameJp = found.nameJp;
+      await db.put('temples', cur);
+      changed = true;
+    }
+  } finally { naming = false; }
+  if (changed) { await load(true); if (!sheets.length) render(); }
 }
 
 async function reversePlace(lat, lng) {
@@ -2134,7 +2204,7 @@ function paintFriend(el, id, d) {
       </svg>
       <div class="pref-tip" hidden></div>
     </section>
-    ${toats.length ? `<h2 class="fr-h">✦ TOAT</h2><div class="fr-toats">${toats.map(t => `<div class="fr-toat"><b>${esc(t.name)}</b><span>${esc(t.city || t.prefecture || '')}</span></div>`).join('')}</div>` : ''}
+    ${toats.length ? `<h2 class="fr-h">✦ TOAT</h2><div class="fr-toats">${toats.map(t => `<div class="fr-toat"><b>${esc(t.name)}</b><span>${esc(cleanCity(t.city) || t.prefecture || '')}</span></div>`).join('')}</div>` : ''}
     ${isFriend(id) ? `<button type="button" class="btn ghost wide fr-remove" data-fr-unfriend="${id}">Retirer des amis</button>` : ''}
     <div class="spacer"></div>`;
   if (!friendTouched) toTop(); else window.scrollTo(0, scroll);   // pas encore touchée : en haut ; sinon on ne bouge pas
@@ -2625,7 +2695,7 @@ function addFlow() {
       osm.innerHTML = rs.length ? `<span class="flabel">Au Japon</span>${rs.map((r, n) => `
         <button type="button" class="add-row" data-osm="${n}">
           <span class="add-thumb seal">${kindMark(r.kind || 'tera')}</span>
-          <span class="add-txt"><b>${esc(r.name || r.label)}</b><small>${esc([r.city, r.prefecture].filter(Boolean).join(', ') || r.address)}</small></span>
+          <span class="add-txt"><b>${esc(r.name || r.label)}</b><small>${whereTxt(r)}</small></span>
         </button>`).join('')}` : `<span class="flabel">Au Japon</span><p class="muted small pad-s">Aucun résultat.</p>`;
     } catch { if (tok === token) osm.innerHTML = `<p class="muted small pad-s">La recherche ne répond pas, réessaie.</p>`; }
   };
@@ -2757,7 +2827,7 @@ function templeForm(existing, preset = null) {
     try {
       const rs = await searchPlace(q);
       box.innerHTML = rs.length
-        ? rs.map((r, n) => `<button type="button" class="result" data-r="${n}"><b>${esc(r.label)}</b><small>${esc(r.address)}</small></button>`).join('')
+        ? rs.map((r, n) => `<button type="button" class="result" data-r="${n}"><b>${esc(r.label)}</b><small>${whereTxt(r)}</small></button>`).join('')
         : '<p class="muted pad-s">Aucun résultat.</p>';
       box.onclick = e => {
         const b = e.target.closest('[data-r]');
@@ -3397,7 +3467,7 @@ async function start() {
   // après un changement de langue, on revient directement dans les Paramètres
   if (sessionStorage.getItem('reopenSettings')) { sessionStorage.removeItem('reopenSettings'); settingsSheet(); }
   cloud.setStatsSource(() => ({ ...computeStats(), theme, ...(isPrivate() ? { private: true } : {}) }));
-  cloud.onRemoteChange(async () => { await load(true); render(); });
+  cloud.onRemoteChange(async () => { await load(true); render(); setTimeout(fixNames, 4000); });
   cloud.onState(() => refreshAccount());
   let lastUser = null;
   cloud.onState(st => { if (devOn() && st.profile && !isDev()) { localStorage.removeItem('devMode'); checkUnlocks(true); } const u = st.user?.id || null; if (u !== lastUser) { lastUser = u; if (S.view === 'bilan') renderBilan(); } });
@@ -3411,6 +3481,7 @@ async function start() {
   cloud.onSaved(() => toast('Collection sauvegardée en ligne ✓'));
   cloud.start();
   setTimeout(autoFillPhotos, 1500);
+  setTimeout(fixNames, 4000);
   setTimeout(warmThumbs, 2500);
   refreshRate();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

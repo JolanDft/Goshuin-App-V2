@@ -358,6 +358,8 @@ body[data-view="explore"]:has(.peek:not([hidden])) .fab { translate: 0 -110px; }
 .sheet { position: relative; outline: none; width: 100%; max-width: 640px; background: var(--bg); background-image: var(--paper); border-radius: 26px 26px 0 0; transform: translateY(100%); transition: transform .24s var(--ease-drawer);
   max-height: 100%; display: flex; flex-direction: column; padding-bottom: var(--safe-b); }
 .sheet-backdrop.open .sheet { transform: none; transition-duration: .38s; }
+.edge { position: fixed; z-index: 1; left: 0; right: 0; top: 0; height: 12px; background: var(--bg); opacity: .12; pointer-events: none; }
+html:has(.sheet-backdrop.open) { overflow: hidden; }
 .sheet.full { height: calc(100% - var(--safe-t) - 10px); }
 .sheet.tall { max-height: calc(100% - var(--safe-t) - 40px); }
 .sheet::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 0; flex: none; }
@@ -1201,3 +1203,9 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 [data-theme="kinpaku"] :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { color: var(--ink); text-shadow: 0 0 4px #fbe9b4, 0 0 12px #fbe9b4; }
 :is([data-theme="toro"], [data-theme="kitsune"]) .page-title .seal::after { box-shadow: 0 0 18px var(--accent); }
 :is([data-theme="kinpaku"], [data-theme="toro"], [data-theme="kitsune"]) .fr-hero .acc-at { width: fit-content; margin-inline: auto; padding: 2px 12px; border-radius: 99px; background: var(--card); text-shadow: none; }
+/* Carnets, Kitsune : texte sombre ; le halo clair le garde lisible hors de la lune */
+[data-theme="kitsune"] .bk { color: #0b1238; text-shadow: 0 0 3px #f6ecd2, 0 0 7px #f6ecd2, 0 0 14px #f6ecd2; }
+[data-theme="kitsune"] .bk .muted { color: #27305f; }
+[data-theme="kitsune"] .bk .bk-value { color: #15439a; }
+[data-theme="kitsune"] .bk-3d { text-shadow: none; }
+.add-txt small { white-space: normal; }

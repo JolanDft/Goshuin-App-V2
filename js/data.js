@@ -47,9 +47,9 @@ export const TOAT_MAX = 5;
 /* Nom d'un lieu en romaji simple, le même pour tout le monde : « Kofuku-ji », « Fushimi Inari-taisha ».
    On retire « Temple / Shrine / Sanctuaire / Château… », les accents et macrons ; le suffixe japonais
    (-ji, -jinja, -taisha…) est déduit du nom japonais quand il manque. Un nom descriptif en français
-   (« Temple du Pavillon d'or ») est laissé tel quel : on ne peut pas le deviner. */
+   (« Temple du Pavillon d'or ») est laissé tel quel ici : app.js va chercher la lecture japonaise en ligne (isForeign, romajiOf). */
 const SUFFIX = [['天満宮', ' Tenmangu'], ['八幡宮', ' Hachimangu'], ['神社', '-jinja'], ['神宮', '-jingu'], ['大社', '-taisha'], ['寺', '-ji'], ['院', '-in'], ['城', '-jo'], ['宮', '-gu']];
-const HAS_SUFFIX = /[- ](ji|dera|tera|in|an|do|jinja|jingu|taisha|gu|jo|sha|tenmangu|hachimangu|inari)$/i;
+const HAS_SUFFIX = /[- ](ji|dera|tera|in|an|do|jinja|jingu|taisha|gu|jo|sha|tenmangu|hachimangu)$|(dera|jinja|jingu|taisha|tenmangu|hachimangu)$/i;
 const FR_WORDS = /\b(du|de|des|la|le|les|d'|l'|aux?)\b|\b[dl]'/i;
 export function cleanName(name, nameJp = '') {
   let s = String(name ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
@@ -61,14 +61,59 @@ export function cleanName(name, nameJp = '') {
   if ((m = base.match(/^(?:temple|sanctuaire|chateau|château)\s+(?:de\s+|d')?(.+)$/i)) && !FR_WORDS.test(m[1])) base = m[1];
   // « Kofuku-ji Temple », « Hokoku Shrine », « Meiji Grand Shrine », « Himeji Castle »
   else if ((m = base.match(/^(.+?)\s+(?:grand\s+)?(?:temple|shrine|castle)$/i))) base = m[1];
-  else return deAccent(s);
-  // « Jochi Ji » → « Jochi-ji »
-  base = base.replace(/\s(Ji|Dera|Jinja|Jingu|Taisha)$/, (_, x) => '-' + x.toLowerCase());
+  else return hyphen(s, nameJp);
+  base = hyphen(base, nameJp);
   if (!HAS_SUFFIX.test(base)) {
     const jp = String(nameJp || '');
+    if (/(清水寺|長谷寺)$/.test(jp)) return base + '-dera' + tail;
     const hit = SUFFIX.find(([k]) => jp.endsWith(k));
     if (hit) base += hit[1];
   }
   return base + tail;
 }
-const deAccent = s => s.replace(/\s(Ji|Dera|Jinja|Jingu|Taisha)$/, (_, x) => '-' + x.toLowerCase());
+// « Jochi Ji » → « Jochi-ji », « Zojoji » (増上寺) → « Zojo-ji », « Kotokuin » (高徳院) → « Kotoku-in »
+const hyphen = (s, nameJp) => {
+  s = s.replace(/\s(ji|dera|jinja|jingu|taisha)$/i, (_, x) => '-' + x.toLowerCase());
+  const end = /寺$/.test(nameJp || '') ? 'ji' : /院$/.test(nameJp || '') ? 'in' : '';
+  return end && new RegExp(`[a-z]{2}${end}$`).test(s) ? s.slice(0, -2) + '-' + end : s;
+};
+
+// Nom traduit ou descriptif (« Pavillon de Benten », « Golden Pavilion »…), donc pas du romaji
+const FOREIGN = /\b(temples?|sanctuaire|shrine|pavill?ion|pavillon|pagod[ea]|chateau|castle|palais|palace|hall|salle|grand|grande|great|main|golden|silver|inner|outer|bouddha|buddha|etang|pond|lac|lake|porte|gate|statue|jardin|garden|mont|mount|mausolee|mausoleum|monastere|monastery|batiment|building|tempelj|svetisce|paviljon|grad|the|of|and|du|de|des|la|le|les|et|aux?)\b|\b[dl]'/i;
+const CJK = /[\u3040-\u30ff\u3400-\u9fff]/;
+export const isCJK = s => CJK.test(s || '');
+export const isForeign = s => isCJK(s) || FOREIGN.test(cleanName(s));
+
+const KANA = { あ: 'a', い: 'i', う: 'u', え: 'e', お: 'o', か: 'ka', き: 'ki', く: 'ku', け: 'ke', こ: 'ko', が: 'ga', ぎ: 'gi', ぐ: 'gu', げ: 'ge', ご: 'go', さ: 'sa', し: 'shi', す: 'su', せ: 'se', そ: 'so', ざ: 'za', じ: 'ji', ず: 'zu', ぜ: 'ze', ぞ: 'zo', た: 'ta', ち: 'chi', つ: 'tsu', て: 'te', と: 'to', だ: 'da', ぢ: 'ji', づ: 'zu', で: 'de', ど: 'do', な: 'na', に: 'ni', ぬ: 'nu', ね: 'ne', の: 'no', は: 'ha', ひ: 'hi', ふ: 'fu', へ: 'he', ほ: 'ho', ば: 'ba', び: 'bi', ぶ: 'bu', べ: 'be', ぼ: 'bo', ぱ: 'pa', ぴ: 'pi', ぷ: 'pu', ぺ: 'pe', ぽ: 'po', ま: 'ma', み: 'mi', む: 'mu', め: 'me', も: 'mo', や: 'ya', ゆ: 'yu', よ: 'yo', ら: 'ra', り: 'ri', る: 'ru', れ: 're', ろ: 'ro', わ: 'wa', ゐ: 'i', ゑ: 'e', を: 'o', ん: 'n' };
+const SMALL = { ゃ: 'ya', ゅ: 'yu', ょ: 'yo' };
+// Voyelles longues écrites simplement, comme partout dans l'app : « Zoujouji » → « Zojoji »
+const shortVowels = s => s.replace(/ou(?!e|n(?:-|ji|in|$))/g, 'o').replace(/oo/g, 'o').replace(/uu/g, 'u');
+const KANA_END = [['てんまんぐう', ' Tenmangu'], ['はちまんぐう', ' Hachimangu'], ['じんじゃ', '-jinja'], ['じんぐう', '-jingu'], ['たいしゃ', '-taisha'], ['でら', '-dera'], ['じ', '-ji'], ['いん', '-in'], ['どう', '-do'], ['ぐう', '-gu']];
+export function kanaToRomaji(kana) {
+  let k = String(kana || '').replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[\sー・]/g, '');
+  if (!k || /[^\u3041-\u3096]/.test(k)) return '';
+  const end = KANA_END.find(([e]) => k.endsWith(e) && k.length > e.length + 1);
+  if (end) k = k.slice(0, -end[0].length);
+  let out = '';
+  for (let i = 0; i < k.length; i++) {
+    const c = k[i], y = SMALL[k[i + 1]];
+    if (c === 'っ') { const n = KANA[k[i + 1]]; if (n) out += n[0] === 'c' ? 't' : n[0]; continue; }
+    if (y) { const b = KANA[c].slice(0, -1); out += /(sh|ch|j)$/.test(b) ? b + y[1] : b + y; i++; continue; }
+    if (!KANA[c]) return '';
+    out += KANA[c];
+    if (c === 'ん' && /^[あいうえおやゆよ]/.test(k[i + 1] || '')) out += "'";
+  }
+  out = shortVowels(out);
+  return out && out[0].toUpperCase() + out.slice(1) + (end ? end[1] : '');
+}
+// Lecture japonaise : le premier nom qui est vraiment du romaji, sinon les kana
+export function romajiOf(names, nameJp, kana) {
+  for (const n of names) {
+    const c = n && !isCJK(n) ? cleanName(n, nameJp) : '';
+    // « Houkoku » → « Hokoku », mais « Hōun » (déjà en macrons) → « Houn »
+    if (c && !isForeign(c)) { const s = c[0].toUpperCase() + c.slice(1); return /[ōūô]/i.test(n) ? s : shortVowels(s); }
+  }
+  return kanaToRomaji(kana);
+}
+// « Arrondissement de Taito » → « Taito »
+export const cleanCity = s => String(s || '').replace(/^Arrondissement (?:de |d['’])/, '');
