@@ -16,7 +16,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" href="img/torii.webp" as="image">
+  <link rel="preload" href="img/torii.svg" as="image">
   <style>#splash{position:fixed;inset:0;z-index:9999;background:var(--sp,#f6f1e6);display:flex;align-items:center;justify-content:center}#splash img{width:112px;animation:sp-in .45s cubic-bezier(.2,.8,.2,1) both}#splash.go{pointer-events:none;animation:sp-out .3s .3s forwards}#splash.go img{animation:sp-pass .6s cubic-bezier(.6,0,.4,1) forwards}[data-anim=off] #splash img,[data-anim=off] #splash.go img{animation:none}@keyframes sp-in{from{opacity:0;transform:scale(.88)}}@keyframes sp-pass{to{opacity:0;transform:scale(9) translateY(6%)}}@keyframes sp-out{to{opacity:0}}</style>
   <link rel="stylesheet" href="css/style.css">
   <link rel="modulepreload" href="js/app.js">
@@ -37,7 +37,7 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
-  <div id="splash" aria-hidden="true"><img src="img/torii.webp" alt=""></div>
+  <div id="splash" aria-hidden="true"><img src="img/torii.svg" alt=""></div>
   <script>setTimeout(function(){var s=document.getElementById("splash");if(s)s.remove()},8000)</script>
   <canvas id="fx" aria-hidden="true"></canvas>
   <main id="app">
