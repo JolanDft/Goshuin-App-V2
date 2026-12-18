@@ -103,7 +103,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.68';
+const APP_VERSION = '2.69';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -811,14 +811,21 @@ async function searchWikidata(q) {
 }
 // Lieux connus seulement en kanji : leur lecture vient de Wikidata (nom anglais ou lecture en kana), quand le lieu y est.
 // Rien n'est inventé : sans fiche au même endroit, le nom reste en kanji.
+// Lieux sans lien Wikidata (souvent ceux d'OpenStreetMap) : la même fiche donne aussi le lien vers la photo du lieu
 async function romajiFor(list) {
-  const ids = (await Promise.all(list.map(p => fetch(`${WD}?action=wbsearchentities&format=json&origin=*&language=ja&uselang=ja&type=item&limit=8&search=${encodeURIComponent(p.nameJp)}`, { signal: AbortSignal.timeout(8000) })
+  const ids = (await Promise.all(list.map(p => fetch(`${WD}?action=wbsearchentities&format=json&origin=*&language=ja&uselang=ja&type=item&limit=5&search=${encodeURIComponent(p.nameJp)}`, { signal: AbortSignal.timeout(8000) })
     .then(r => r.ok ? r.json() : {}).then(j => (j.search || []).map(x => x.id)).catch(() => [])))).flat();
-  const found = await wdPlaces([...new Set(ids)].slice(0, 50)).catch(() => []);
+  const uniq = [...new Set(ids)], parts = [];
+  for (let i = 0; i < uniq.length; i += 50) parts.push(uniq.slice(i, i + 50));   // Wikidata : 50 fiches par demande
+  const found = (await Promise.all(parts.map(c => wdPlaces(c).catch(() => [])))).flat();
   let n = 0;
   for (const p of list) {
-    const w = found.find(w => w.nameJp === p.nameJp && w.name && !isCJK(w.name) && kmBetween(w, p) < 1);
-    if (w) { p.name = w.name; p.guessed = false; n++; }
+    // même nom, ou nom court de la fiche (知恩寺 pour 百万遍知恩寺) au même endroit
+    const a = (p.nameJp || '').replace(/\s/g, ''), near = w => kmBetween(w, p);
+    const w = found.find(w => { const b = (w.nameJp || '').replace(/\s/g, ''); return b && (b === a ? near(w) < 1 : b.length >= 2 && (a.includes(b) || b.includes(a)) && near(w) < 0.5); });
+    if (!w) continue;
+    if (!p.wikidata && !p.commons) { p.wikidata = w.wikidata; p.commons = w.commons; }
+    if (w.name && !isCJK(w.name) && (!p.name || p.guessed)) { p.name = w.name; p.guessed = false; n++; }
   }
   return n;
 }
@@ -2839,11 +2846,9 @@ function addFlow() {
         </button>`).join('')}` : `<span class="flabel">${label}</span><p class="muted small pad-s">Aucun résultat.</p>`; };
       paint();
       // romaji des lieux connus seulement en kanji : Wikidata (sûr) et lecture du nom, en même temps ; Wikidata a le dernier mot
-      const need = rs.filter(r => !r.name && r.nameJp);
-      if (need.length) {
-        readingsFor(need).then(n => { if (n && tok === token) paint(); }).catch(() => {});
-        romajiFor(need).then(n => { if (n && tok === token) paint(); }).catch(() => {});
-      }
+      const kanjiOnly = rs.filter(r => !r.name && r.nameJp), noLink = rs.filter(r => r.nameJp && !r.wikidata && !r.commons);
+      if (kanjiOnly.length) readingsFor(kanjiOnly).then(n => { if (n && tok === token) paint(); }).catch(() => {});
+      if (noLink.length) romajiFor(noLink.slice(0, 40)).then(n => { if (n && tok === token) paint(); }).catch(() => {});
     } catch { if (tok === token) osm.innerHTML = `<p class="muted small pad-s">La recherche ne répond pas, réessaie.</p>`; }
   };
   input.addEventListener('input', () => { token++; mine.innerHTML = ''; osm.innerHTML = ''; });
@@ -2854,6 +2859,8 @@ function addFlow() {
     if (m) { await closeSheet(); location.hash = `#/t/${m.dataset.mine}`; setTimeout(() => purchaseForm(m.dataset.mine), 200); }
     else if (o) {
       let p = rs[+o.dataset.osm];
+      // choisi avant la fin de la recherche du lien Wikidata : on le cherche pour ce lieu seul (pour sa photo)
+      if (!p.wikidata && !p.commons && p.nameJp) await Promise.race([romajiFor([p]).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
       if (p.fromWd) {
         try { const rv = await Promise.race([reversePlace(p.lat, p.lng), new Promise(r => setTimeout(r, 4000))]); if (rv) p = { ...p, prefecture: rv.prefecture || p.prefecture, city: rv.city, address: rv.address }; } catch {}
       }
