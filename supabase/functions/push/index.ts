@@ -26,32 +26,38 @@ Deno.serve(async req => {
 
   // qui appelle ? (le compte connecté, d'après son jeton)
   const asUser = createClient(SB_URL, ANON, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
-  const { data: { user: me } } = await asUser.auth.getUser();
-  if (!me) return json({ error: 'auth' }, 401);
+  const { data: { user: me }, error: eAuth } = await asUser.auth.getUser();
+  if (!me) { console.log('[push] auth', eAuth?.message); return json({ error: 'auth' }, 401); }
   const other = String(body.other ?? '');
   const db = createClient(SB_URL, SERVICE);
+  const out = (o: Record<string, unknown>) => { console.log('[push]', body.event, JSON.stringify(o)); return json(o); };
 
-  let row, flag;
+  let row, flag, e1;
   if (body.event === 'request') {
-    ({ data: row } = await db.from('friendships').select('*').eq('requester', me.id).eq('addressee', other).maybeSingle());
-    if (!row || row.status !== 'pending' || row.notified_req) return json({ sent: 0 });
+    ({ data: row, error: e1 } = await db.from('friendships').select('*').eq('requester', me.id).eq('addressee', other).maybeSingle());
+    if (!row || row.status !== 'pending' || row.notified_req) return out({ sent: 0, why: e1?.message ?? (row ? `${row.status} ${row.notified_req}` : 'no row') });
     flag = 'notified_req';
   } else if (body.event === 'accept') {
-    ({ data: row } = await db.from('friendships').select('*').eq('requester', other).eq('addressee', me.id).maybeSingle());
-    if (!row || row.status !== 'accepted' || row.notified_acc) return json({ sent: 0 });
+    ({ data: row, error: e1 } = await db.from('friendships').select('*').eq('requester', other).eq('addressee', me.id).maybeSingle());
+    if (!row || row.status !== 'accepted' || row.notified_acc) return out({ sent: 0, why: e1?.message ?? (row ? `${row.status} ${row.notified_acc}` : 'no row') });
     flag = 'notified_acc';
   } else return json({ error: 'event' }, 400);
 
-  await db.from('friendships').update({ [flag]: true }).eq('requester', row.requester).eq('addressee', row.addressee);
+  const { error: eFlag } = await db.from('friendships').update({ [flag]: true }).eq('requester', row.requester).eq('addressee', row.addressee);
   const { data: prof } = await db.from('profiles').select('display_name,username').eq('id', me.id).maybeSingle();
   const name = prof?.display_name || prof?.username || 'GoshuinDex';
-  const { data: subs } = await db.from('push_subs').select('*').eq('user_id', other);
+  const { data: subs, error: eSubs } = await db.from('push_subs').select('*').eq('user_id', other);
 
   let sent = 0;
+  const errors: string[] = [];
   await Promise.all((subs ?? []).map(async s => {
-    const payload = JSON.stringify({ title: name, body: TXT[body.event][s.lang] ?? TXT[body.event].fr, url: './#/social', tag: `friend-${me.id}` });
+    // tag unique : sur iPhone, une notification qui en remplace une autre du même tag peut arriver sans bruit
+    const payload = JSON.stringify({ title: name, body: TXT[body.event][s.lang] ?? TXT[body.event].fr, url: './#/social', tag: `friend-${me.id}-${Date.now()}` });
     try { await webpush.sendNotification(s.sub, payload); sent++; }
-    catch (e) { if (e?.statusCode === 404 || e?.statusCode === 410) await db.from('push_subs').delete().eq('endpoint', s.endpoint); }
+    catch (e) {
+      errors.push(`${e?.statusCode ?? ''} ${e?.body ?? e?.message ?? e}`.slice(0, 200));
+      if (e?.statusCode === 404 || e?.statusCode === 410) await db.from('push_subs').delete().eq('endpoint', s.endpoint);
+    }
   }));
-  return json({ sent });
+  return out({ sent, subs: subs?.length ?? 0, errors, flag: eFlag?.message, subsErr: eSubs?.message });
 });
