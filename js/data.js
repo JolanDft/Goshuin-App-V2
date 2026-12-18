@@ -89,10 +89,10 @@ const SMALL = { ゃ: 'ya', ゅ: 'yu', ょ: 'yo' };
 // Voyelles longues écrites simplement, comme partout dans l'app : « Zoujouji » → « Zojoji »
 const shortVowels = s => s.replace(/ou(?!e|n(?:-|ji|in|$))/g, 'o').replace(/oo/g, 'o').replace(/uu/g, 'u');
 const KANA_END = [['てんまんぐう', ' Tenmangu'], ['はちまんぐう', ' Hachimangu'], ['じんじゃ', '-jinja'], ['じんぐう', '-jingu'], ['たいしゃ', '-taisha'], ['でら', '-dera'], ['じ', '-ji'], ['いん', '-in'], ['どう', '-do'], ['ぐう', '-gu']];
-export function kanaToRomaji(kana) {
+export function kanaToRomaji(kana, ends = true) {   // ends : reconnaît la fin (じ → -ji) ; non pour un début de nom
   let k = String(kana || '').replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[\sー・]/g, '');
   if (!k || /[^\u3041-\u3096]/.test(k)) return '';
-  const end = KANA_END.find(([e]) => k.endsWith(e) && k.length > e.length + 1);
+  const end = ends && KANA_END.find(([e]) => k.endsWith(e) && k.length > e.length + 1);
   if (end) k = k.slice(0, -end[0].length);
   let out = '';
   for (let i = 0; i < k.length; i++) {
@@ -162,4 +162,30 @@ export function mergePlaces(list) {
     Object.assign(o, m);
   }
   return out;
+}
+
+/* ---------- Lecture d'un nom en kanji ---------- */
+// La fin du nom a une lecture fixe (寺 → -ji, 稲荷神社 → Inari-jinja) ; seul le début est lu par l'outil de lecture.
+// [kanji, romaji, collé avec un tiret au début ?]
+const JP_ENDS = [
+  ['稲荷大社', 'Inari-taisha'], ['稲荷神社', 'Inari-jinja'], ['稲荷社', 'Inari-sha'], ['稲荷', 'Inari'],
+  ['八幡神社', 'Hachiman-jinja'], ['八幡宮', 'Hachiman-gu'], ['八幡社', 'Hachiman-sha'],
+  ['天満宮', 'Tenmangu'], ['天満神社', 'Tenman-jinja'], ['天神社', 'Tenjin-sha'], ['東照宮', 'Toshogu'],
+  ['神明社', 'Shinmei-sha'], ['神明宮', 'Shinmei-gu'], ['大神宮', 'Daijingu'],
+  ['観音堂', 'Kannon-do'], ['地蔵堂', 'Jizo-do'], ['薬師堂', 'Yakushi-do'], ['不動堂', 'Fudo-do'], ['大師堂', 'Daishi-do'], ['不動尊', 'Fudoson'],
+  ['神宮', '-jingu', 1], ['神社', '-jinja', 1], ['大社', '-taisha', 1], ['寺', '-ji', 1], ['院', '-in', 1], ['堂', '-do', 1],
+  ['宮', '-gu', 1], ['社', '-sha', 1], ['庵', '-an', 1], ['坊', '-bo', 1],
+];
+export function splitName(nameJp) {
+  const s = String(nameJp || '').replace(/[\s　]/g, '');
+  const f = JP_ENDS.find(([k]) => s.endsWith(k));
+  return f ? { stem: s.slice(0, -f[0].length), end: f[1], glue: !!f[2] } : { stem: s, end: '', glue: false };
+}
+const cap = w => w ? w[0].toUpperCase() + w.slice(1) : '';
+// stemRomaji : lecture du début (« ryoren », « iwamoto ») ; renvoie « Ryoren-ji », « Iwamoto Inari-jinja », « Hachiman-gu »
+export function joinReading(stemRomaji, { stem, end, glue }) {
+  const st = String(stemRomaji || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z' -]/g, ' ').trim().split(/\s+/).filter(Boolean).map(w => cap(w.toLowerCase())).join(' ');
+  if (stem && !st) return '';
+  if (!st) return glue ? cap(end.slice(1)) : end;
+  return glue ? st + end : end ? `${st} ${end}` : st;
 }
