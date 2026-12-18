@@ -104,7 +104,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.72';
+const APP_VERSION = '2.73';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -1871,8 +1871,13 @@ async function disablePush() {
 const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
 async function subscribePush() {
   const reg = await navigator.serviceWorker.ready;
-  const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(await cloud.pushKey()) });
-  await cloud.savePush(sub.toJSON(), LANG);
+  const fresh = async () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(await cloud.pushKey()) });
+  let sub = (await reg.pushManager.getSubscription()) || await fresh();
+  try { await cloud.savePush(sub.toJSON(), LANG); }
+  catch {   // adresse déjà enregistrée par un autre compte sur ce téléphone : la base refuse, on en prend une neuve
+    await sub.unsubscribe(); sub = await fresh();
+    await cloud.savePush(sub.toJSON(), LANG);
+  }
   localStorage.setItem('pushOn', '1');
 }
 async function enablePush() {
@@ -1881,14 +1886,14 @@ async function enablePush() {
   try {
     if (await Notification.requestPermission() !== 'granted') { toast('Notifications refusées'); return; }
     await subscribePush();
-  } catch (e) { toast('Notifications indisponibles pour l\'instant'); console.warn(e); }
+  } catch (e) { toast(devOn() ? `push : ${e.message || e}` : 'Notifications indisponibles pour l\'instant'); console.warn(e); }
 }
 // déjà autorisé : on garde l'abonnement à jour (nouvelle langue, nouveau compte…)
 let pushChecked = false;
 function refreshPush() {
   if (pushChecked || !cloud.state.user || !pushOK() || Notification.permission !== 'granted' || !localStorage.getItem('pushOn')) return;
   pushChecked = true;
-  subscribePush().catch(() => { pushChecked = false; });
+  subscribePush().catch(e => { pushChecked = false; if (devOn()) toast(`push save : ${e.message || e}`); });
 }
 
 // Une seule fois après l'arrivée des notifications : on propose de les activer (bouton « Activer » = accord de l'utilisateur,
@@ -2453,6 +2458,7 @@ function settingsSheet() {
     if (b.dataset.set === 'logout') {
       const ok = await ask('Se déconnecter ?', 'Ta collection reste sur ce téléphone.', [{ label: 'Se déconnecter', value: true }]);
       if (!ok) return;
+      await disablePush();   // l'ancien compte ne reçoit plus les notifications de ce téléphone
       await cloud.signOut(); await closeSheet(); render(); return;
     }
     if (b.dataset.set === 'export') exportData();
