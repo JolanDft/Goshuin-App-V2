@@ -103,7 +103,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.63';
+const APP_VERSION = '2.64';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -727,7 +727,7 @@ function guessKind(r) {
 
 const romanCity = s => isCJK(s) ? '' : cleanCity(s);
 const BUILDING = /^(本殿|本堂|拝殿|社務所|寺務所|本宮)$/;   // un bâtiment du temple, pas le temple
-const whereTxt = r => [r.name ? r.nameJp : '', [r.city, r.prefecture].filter(Boolean).join(', ') || (r.fromWd ? '' : r.address)].filter(Boolean).map(esc).join(' · ');
+const whereTxt = r => [r.name ? r.nameJp : '', place(r) || (r.fromWd ? '' : r.address)].filter(Boolean).map(esc).join(' · ');
 function parsePlace(r) {
   const a = r.address || {}, nd = r.namedetails || {};
   const iso = a['ISO3166-2-lvl4'] || a['ISO3166-2-lvl3'] || '';
@@ -748,6 +748,7 @@ function parsePlace(r) {
     // Lien vers la fiche Wikidata / Commons de CE lieu précis (sert à trouver sa photo)
     wikidata: /^Q\d+$/.test(r.extratags?.wikidata || '') ? r.extratags.wikidata : '',
     commons: /^File:/i.test(r.extratags?.wikimedia_commons || '') ? r.extratags.wikimedia_commons : '',
+    religion: r.extratags?.religion || '',
     isWorship: ['place_of_worship', 'religious', 'shrine', 'temple'].includes(r.type) || !!r.extratags?.religion,
   };
 }
@@ -773,7 +774,10 @@ async function searchPlace(q, { worship = false, near = null } = {}) {
 async function searchFuzzy(q) {
   const r = await fetch(`https://photon.komoot.io/api/?limit=20&lang=en&bbox=122,24,146,46&osm_tag=amenity:place_of_worship&q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error('photon');
-  const ids = ((await r.json()).features || []).map(f => f.properties.osm_type + f.properties.osm_id);
+  return lookupOSM(((await r.json()).features || []).map(f => f.properties.osm_type + f.properties.osm_id));
+}
+// Fiches complètes (noms japonais, romaji, préfecture) chez Nominatim, dans l'ordre donné
+async function lookupOSM(ids) {
   if (!ids.length) return [];
   const l = await fetch(`${NOMI}/lookup?format=jsonv2&addressdetails=1&namedetails=1&extratags=1&accept-language=fr&osm_ids=${ids.join(',')}`, { signal: AbortSignal.timeout(8000) });
   if (!l.ok) throw new Error('lookup');
@@ -831,20 +835,80 @@ async function wdPlaces(ids) {
   } catch {}
   return out;
 }
-// Les deux sources ensemble, sans doublons
-async function searchTemples(q) {
-  const [osm, wd, fz] = await Promise.allSettled([searchPlace(q, { worship: true }), searchWikidata(q), searchFuzzy(q)]);
-  if ([osm, wd, fz].every(x => x.status === 'rejected')) throw new Error('search');
-  const list = osm.value || [];
-  for (const w of [...(fz.value || []), ...(wd.value || [])]) {
-    const same = list.find(o => (o.wikidata && o.wikidata === w.wikidata) || (Math.abs(o.lat - w.lat) < 0.002 && Math.abs(o.lng - w.lng) < 0.002 && (o.nameJp === w.nameJp || normName(o.name) === normName(w.name))));
-    if (same) same.fame = Math.max(same.fame || 0, w.fame || 0);
-    else list.push(w);
-  }
-  // d'abord les noms qui commencent par ce qui est tapé, puis ceux qui le contiennent ; à égalité, le plus connu (pages Wikipédia)
-  const k = normName(q), rank = p => { const ns = [normName(p.name), normName(p.nameJp)]; return ns.some(n => n.startsWith(k)) ? 0 : ns.some(n => n.includes(k)) ? 1 : 2; };
-  return list.map((p, i) => [rank(p), -(p.fame || 0), i, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(x => x[3]).slice(0, 25);
+const kmBetween = (a, b) => { const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r; return 6371 * Math.hypot(x, y); };
+const kmTxt = d => d < 1 ? `${Math.max(10, Math.round(d * 100) * 10)} m` : `${d.toLocaleString(LOC, { maximumFractionDigits: 1 })} km`;
+
+// Même lieu vu par deux sources, ou un bâtiment du temple (清水寺本堂 près de 清水寺).
+// Deux temples du même nom dans deux villes différentes restent séparés (plus de 1,5 km).
+function samePlace(a, b) {
+  if (a.wikidata && a.wikidata === b.wikidata) return true;
+  if (a.kind && b.kind && a.kind !== b.kind) return false;
+  if (kmBetween(a, b) > 1.5) return false;
+  const x = [normName(a.nameJp), normName(a.name)], y = [normName(b.nameJp), normName(b.name)];
+  return [2, 4].some((min, i) => x[i].length >= min && y[i].length >= min && (x[i].includes(y[i]) || y[i].includes(x[i])));
 }
+function mergePlaces(list) {
+  const out = [];
+  for (const p of list) {
+    const o = out.find(x => samePlace(x, p));
+    if (!o) { out.push({ ...p, parts: new Set([p.part]) }); continue; }
+    // on garde la fiche au nom japonais le plus court (le temple plutôt qu'un de ses bâtiments), complétée par l'autre
+    const keep = p.nameJp && (!o.nameJp || p.nameJp.length < o.nameJp.length) ? p : o, other = keep === p ? o : p;
+    const m = { ...keep };
+    for (const k in other) if (m[k] == null || m[k] === '') m[k] = other[k];
+    m.fame = Math.max(o.fame || 0, p.fame || 0);
+    m.fromWd = o.fromWd && p.fromWd;
+    m.parts = new Set([...o.parts, p.part]);
+    Object.assign(o, m);
+  }
+  return out;
+}
+
+// Nom copié depuis Google : souvent romaji et kanji ensemble (« Kiyomizu-dera 清水寺 »).
+// Chaque morceau est cherché à part : il suffit qu'un des deux soit reconnu.
+const CJK_RUN = /[぀-ヿ一-鿿々〆ヶ]+/g;
+function queryParts(q) {
+  const jp = (q.match(CJK_RUN) || []).join('');
+  const la = q.replace(CJK_RUN, ' ').replace(/[()（）「」『』【】\[\],、・|·]/g, ' ').replace(/\b(temple|shrine|sanctuaire)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  const parts = [...new Set([la, jp].filter(s => normName(s).length >= 2))];
+  return parts.length ? parts : [q.trim()];
+}
+async function searchOne(q) {
+  const rs = await Promise.allSettled([searchPlace(q, { worship: true }), searchFuzzy(q), searchWikidata(q)]);
+  if (rs.every(x => x.status === 'rejected')) throw new Error('search');
+  return rs.flatMap(x => x.value || []);
+}
+// near : position de l'utilisateur, les temples de ce nom sont alors classés du plus proche au plus loin
+async function searchTemples(q, near = null) {
+  const parts = queryParts(q);
+  const rs = await Promise.allSettled(parts.map(searchOne));
+  if (rs.every(x => x.status === 'rejected')) throw new Error('search');
+  const list = mergePlaces(rs.flatMap((x, part) => (x.value || []).map(p => ({ ...p, part }))));
+  // d'abord ce qui correspond aux deux morceaux, puis les noms qui commencent par ce qui est tapé, puis ceux qui le contiennent ;
+  // à égalité, le plus connu (pages Wikipédia) ou le plus proche
+  const ks = parts.map(normName);
+  const rank = p => { const ns = [normName(p.name), normName(p.nameJp)]; return ks.some(k => ns.some(n => n.startsWith(k))) ? 0 : ks.some(k => ns.some(n => n.includes(k))) ? 1 : 2; };
+  if (near) list.forEach(p => { p.km = kmBetween(near, p); });
+  const key = p => [-p.parts.size, near ? Math.min(rank(p), 1) : rank(p), near ? p.km : -(p.fame || 0)];
+  return list.map((p, i) => [...key(p), i, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]).map(x => x[4]).slice(0, 25);
+}
+
+// Temples et sanctuaires autour d'une position (OpenStreetMap : Photon puis Nominatim), du plus proche au plus loin.
+// La position est arrondie (~100 m) avant d'être envoyée, et n'est jamais gardée.
+async function templesAround(at) {
+  const lat = at.lat.toFixed(3), lng = at.lng.toFixed(3);
+  const r = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&radius=3&limit=50&osm_tag=amenity:place_of_worship`, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error('photon');
+  const list = (await lookupOSM(((await r.json()).features || []).map(f => f.properties.osm_type + f.properties.osm_id)))
+    .filter(p => (p.name || p.nameJp) && (/buddhist|shinto/.test(p.religion) || (!p.religion && p.kind)))   // pas les églises
+    .map(p => ({ ...p, kind: p.religion === 'shinto' ? 'jinja' : p.religion === 'buddhist' ? 'tera' : p.kind, km: kmBetween(at, p) }));
+  return mergePlaces(list.sort((a, b) => a.km - b.km)).slice(0, 30);
+}
+// Position demandée seulement quand on appuie sur « Autour de moi » : une seule lecture, rien n'est suivi ni enregistré
+const myPosition = () => new Promise((res, rej) => {
+  if (!navigator.geolocation) return rej(new Error('geo'));
+  navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), rej, { enableHighAccuracy: false, timeout: 12000, maximumAge: 120000 });
+});
 
 // Lieux déjà enregistrés sous un nom traduit (« Pavillon de… ») ou sans nom japonais : on va chercher une fois la vraie
 // lecture, au même endroit sur la carte. L'ancien nom reste dans nameBefore.
@@ -1567,6 +1631,22 @@ function renderDetail() {
       ${t.photoCredit ? `<a class="credit" href="${esc(t.photoCredit.url)}" target="_blank" rel="noopener">Photo : ${esc(t.photoCredit.author || 'auteur inconnu')}${t.photoCredit.license ? ` · ${esc(t.photoCredit.license)}` : ''} · Wikimedia Commons</a>` : ''}
     </div>`;
   hydratePhotos(el);
+  // Écouteur posé sur le champ lui-même : au retour de l'appareil photo la page a pu être redessinée
+  // (synchronisation), le champ n'est alors plus dans la page et un écouteur global ne verrait rien.
+  const tid = t.id;
+  $('[data-hero-file]', el)?.addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const blob = await compress(f);
+    const cur = await db.get('temples', tid);
+    if (!cur) return;
+    cur.photoId = db.uid(); delete cur.photoCredit;
+    await db.put('photos', { id: cur.photoId, blob, createdAt: Date.now() }); forgetPhoto(cur.photoId);
+    cur.updatedAt = Date.now();
+    await db.put('temples', cur);
+    await load();
+    if (S.view === 't' && S.detailId === tid) renderDetail();
+  });
   $$('.purchase.has-photo', el).forEach(card => {
     const id = card.querySelector('.p-cover img')?.dataset.photo;
     if (id) photoDims(id).then(d => { if (isWide(d)) card.classList.add('is-wide'); });
@@ -1670,7 +1750,10 @@ function refreshAccount() {
 // Affiché tout de suite avec les dernières données connues, puis mis à jour en arrière-plan
 const METRICS = { goshuins: ['Goshuins', s => s.goshuins || 0], books: ['Carnets', s => s.books || 0], prefs: ['Préfectures', s => (s.prefs || []).length] };
 let lbScope = localStorage.getItem('lbScope') || 'friends', lbMetric = localStorage.getItem('lbMetric') || 'goshuins';
-const soc = (() => { try { return JSON.parse(localStorage.getItem('socialCache')) || {}; } catch { return {}; } })();
+const soc = (() => { try {
+  const c = JSON.parse(localStorage.getItem('socialCache')) || {};   // cache d'une version d'avant : nettoyé comme ce qui vient du réseau
+  return { ...c, friends: c.friends?.map(f => ({ ...f, profile: cloud.cleanProfile(f.profile) })), all: c.all?.map(cloud.cleanProfile) };
+} catch { return {}; } })();
 const saveSoc = () => { try { localStorage.setItem('socialCache', JSON.stringify(soc)); } catch {} };
 
 function friendsHTML(list) {
@@ -2521,7 +2604,7 @@ async function renderBook() {
     <div class="book-top">
       <button class="round-btn" data-action="books-back" aria-label="Retour">${ICONS.back}</button>
       <div class="book-title"><b>${esc(bookTemple(b)?.name || bookName(b))}</b><span class="muted small book-count"></span></div>
-      <button class="btn small" data-action="book-organize">Organiser</button>
+      <button class="btn small" data-action="book-organize">Réorganiser</button>
     </div>
     <div class="book-stage"></div>`;
   const count = $('.book-count', el);
@@ -2549,7 +2632,7 @@ function organizeBook(b) {
   const gs = bookPages(b.id);
   const sh = openSheet(`
     <header class="sheet-head"><button class="icon-btn" data-close aria-label="Fermer">✕</button>
-      <h2>Organiser<small>${esc(bookName(b))}</small></h2><button class="btn small primary" data-org-save>OK</button></header>
+      <h2>Réorganiser</h2><button class="btn small primary" data-org-save>OK</button></header>
     <div class="sheet-body">
       <div class="org-list">${gs.map((g, n) => `<div class="org-item" data-id="${g.id}">
         <span class="rank">${n + 1}</span>
@@ -2703,15 +2786,16 @@ function addFlow() {
     <header class="sheet-head"><button class="icon-btn" data-close aria-label="Fermer">✕</button><h2>Ajouter</h2><span class="head-space"></span></header>
     <div class="sheet-body add-body">
       <form class="add-search"><input type="search" placeholder="Temple ou sanctuaire" enterkeyhint="search" autocomplete="off"><button type="submit" class="add-search-go" aria-label="Rechercher">${ICONS.search}</button></form>
+      <button type="button" class="add-near">${ICONS.pin}<span>Autour de moi</span></button>
       <div class="add-mine"></div>
       <div class="add-osm"></div>
       <button type="button" class="add-manual">Créer sans recherche</button>
     </div>`, 'tall');
   const input = $('input', sh), mine = $('.add-mine', sh), osm = $('.add-osm', sh);
-  let rs = [], timer = 0, token = 0;
+  let rs = [], token = 0;
   const paintMine = () => {
-    const q = norm(input.value).trim();
-    const found = q.length < 2 ? [] : S.temples.filter(t => norm([t.name, t.nameJp, t.city].join(' ')).includes(q)).slice(0, 6);
+    const ks = input.value.trim().length < 2 ? [] : queryParts(input.value).map(normName).filter(k => k.length >= 2);
+    const found = !ks.length ? [] : S.temples.filter(t => { const n = normName([t.name, t.nameJp, t.city].join(' ')); return ks.some(k => n.includes(k)); }).slice(0, 6);
     mine.innerHTML = found.length ? `<span class="flabel">Déjà visités</span>${found.map(t => `
       <button type="button" class="add-row" data-mine="${t.id}">
         ${t.photoId ? `<span class="add-thumb"><img data-photo="${t.photoId}" alt=""></span>` : `<span class="add-thumb seal">${kindMark(t.kind)}</span>`}
@@ -2719,23 +2803,31 @@ function addFlow() {
       </button>`).join('')}` : '';
     hydratePhotos(mine);
   };
-  const searchOSM = async () => {
+  // near : rien d'écrit = les temples autour ; un nom = ce nom, du plus proche au plus loin
+  const searchOSM = async (near = false) => {
     const q = input.value.trim();
-    if (q.length < 2) { osm.innerHTML = ''; return; }
-    const tok = ++token;
-    osm.innerHTML = `<span class="flabel">Au Japon</span><p class="muted small pad-s">Recherche…</p>`;
-    try {
-      rs = await searchTemples(q);
+    if (q.length < 2 && !near) { osm.innerHTML = ''; return; }
+    const tok = ++token, label = near ? 'Autour de moi' : 'Au Japon';
+    osm.innerHTML = `<span class="flabel">${label}</span><p class="muted small pad-s">Recherche…</p>`;
+    let at = null;
+    if (near) {
+      try { at = await myPosition(); } catch { if (tok === token) osm.innerHTML = `<p class="muted small pad-s">Position indisponible.</p>`; return; }
       if (tok !== token) return;
-      osm.innerHTML = rs.length ? `<span class="flabel">Au Japon</span>${rs.map((r, n) => `
+    }
+    try {
+      rs = near && q.length < 2 ? await templesAround(at) : await searchTemples(q, at);
+      if (tok !== token) return;
+      osm.innerHTML = rs.length ? `<span class="flabel">${label}</span>${rs.map((r, n) => `
         <button type="button" class="add-row" data-osm="${n}">
           <span class="add-thumb seal">${kindMark(r.kind || 'tera')}</span>
           <span class="add-txt"><b>${esc(r.name || r.label)}</b><small>${whereTxt(r)}</small></span>
-        </button>`).join('')}` : `<span class="flabel">Au Japon</span><p class="muted small pad-s">Aucun résultat.</p>`;
+          ${r.km != null ? `<span class="add-km">${kmTxt(r.km)}</span>` : ''}
+        </button>`).join('')}` : `<span class="flabel">${label}</span><p class="muted small pad-s">Aucun résultat.</p>`;
     } catch { if (tok === token) osm.innerHTML = `<p class="muted small pad-s">La recherche ne répond pas, réessaie.</p>`; }
   };
   input.addEventListener('input', () => { token++; mine.innerHTML = ''; osm.innerHTML = ''; });
   $('.add-search', sh).addEventListener('submit', e => { e.preventDefault(); input.blur(); paintMine(); searchOSM(); });
+  $('.add-near', sh).addEventListener('click', () => { input.blur(); paintMine(); searchOSM(true); });
   sh.addEventListener('click', async e => {
     const m = e.target.closest('[data-mine]'), o = e.target.closest('[data-osm]');
     if (m) { await closeSheet(); location.hash = `#/t/${m.dataset.mine}`; setTimeout(() => purchaseForm(m.dataset.mine), 200); }
@@ -3196,7 +3288,7 @@ function route() {
   const from = prevView;
   prevView = S.view;
   if (S.view !== 'book' && bookView) { bookView.destroy(); bookView = null; }
-  S.detailId = id || null;
+  S.detailId = /^[\w-]{1,64}$/.test(id || '') ? id : null;   // identifiant venu de l'adresse : jamais de caractères spéciaux
   const mine = localStorage.getItem('theme');
   if (S.view !== 'ami' && THEMES[mine] && theme !== mine) applyTheme(mine, false);
   // clavier fermé avant de cacher la page de son champ, sinon iOS garde l'écran décalé
@@ -3431,17 +3523,6 @@ function bind() {
   });
 
   document.addEventListener('change', async e => {
-    if (e.target.matches('[data-hero-file]') && e.target.files[0]) {
-      const t = S.temples.find(x => x.id === S.detailId);
-      if (!t) return;
-      const blob = await compress(e.target.files[0]);
-      t.photoId = db.uid(); delete t.photoCredit;
-      await db.put('photos', { id: t.photoId, blob, createdAt: Date.now() }); forgetPhoto(t.photoId);
-      t.updatedAt = Date.now();
-      await db.put('temples', t);
-      await load(); renderDetail();
-      return;
-    }
     if (e.target.id === 'import-file' && e.target.files[0]) { importData(e.target.files[0]); e.target.value = ''; }
   });
 

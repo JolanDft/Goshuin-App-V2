@@ -6,7 +6,7 @@ import * as db from './db.js';
 export const SB_URL = 'https://vukcaoziasebbkbyntdz.supabase.co';
 const SB_KEY = 'sb_publishable_Gi42dUq3WJcsZSpQTwdb0w_GTNEZ6Cj';
 export const GOOGLE_CLIENT_ID = '955490706765-jn89c8cfhbllchp4ijq170l944s318m8.apps.googleusercontent.com';
-const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm';
 const STORE = { temple: 'temples', purchase: 'purchases', photo: 'photos' };
 const QKEY = 'syncQueue', PULLKEY = 'syncPull', USERKEY = 'syncUser';
 
@@ -220,6 +220,7 @@ export function sync() {
         await pushStats(c);
         await push(c, true);
         if (await fetchPhotos(c, photos)) onPulled?.();
+        if (await repairPhotos(c)) { again = true; onPulled?.(); }
         state.lastSync = Date.now(); localStorage.setItem('syncLast', state.lastSync);
         setStatus('ok');
         if (!pending() && localStorage.getItem('syncSaved') !== state.user.id) {
@@ -311,24 +312,22 @@ async function pull(c) {
       Object.assign(q, q2);
       restoredAny = true;
     }
-    db.mute(true);
-    try {
-      for (const r of data) {
-        max = Math.max(max, Date.parse(r.updated_at));
-        if (q[`${r.kind}:${r.id}`]) continue;        // changement local pas encore envoyé : il gagne
-        const st = STORE[r.kind];
-        if (!st) continue;
-        if (r.deleted) {
-          if (r.kind === 'photo' && blockDel) continue;
-          if (await db.get(st, r.id)) { await db.del(st, r.id); changed = true; }
-        } else if (r.kind === 'photo') {
-          photos.push(r);
-        } else {
-          const cur = await db.get(st, r.id);
-          if (JSON.stringify(cur) !== JSON.stringify(r.data)) { await db.put(st, r.data); changed = true; }
-        }
+    for (const r of data) {
+      max = Math.max(max, Date.parse(r.updated_at));
+      const key = `${r.kind}:${r.id}`;
+      if (q[key] || readQ()[key]) continue;        // changement local pas encore envoyé (même fait à l'instant) : il gagne
+      const st = STORE[r.kind];
+      if (!st) continue;
+      if (r.deleted) {
+        if (r.kind === 'photo' && blockDel) continue;
+        if (await db.get(st, r.id)) { await db.del(st, r.id, true); changed = true; }
+      } else if (r.kind === 'photo') {
+        photos.push(r);
+      } else {
+        const cur = await db.get(st, r.id);
+        if (JSON.stringify(cur) !== JSON.stringify(r.data)) { await db.put(st, r.data, true); changed = true; }
       }
-    } finally { db.mute(false); }
+    }
     if (data.length < 1000) break;
     page++;
   }
@@ -350,11 +349,38 @@ async function fetchPhotos(c, rows) {
     if (await db.get('photos', r.id)) continue;
     const { data: blob, error } = await c.storage.from('photos').download(`${uid}/${r.id}.jpg`);
     if (error || !blob) continue;
-    db.mute(true);
-    try { await db.put('photos', { id: r.id, blob, createdAt: r.data?.createdAt || Date.now() }); } finally { db.mute(false); }
+    await db.put('photos', { id: r.id, blob, createdAt: r.data?.createdAt || Date.now() }, true);
     changed = true;
   }
   return changed;
+}
+
+// Une fois par lancement : compare avec le dossier en ligne. Photo d'ici absente en ligne : renvoyée ;
+// photo en ligne absente d'ici : téléchargée. Rattrape tout envoi raté.
+let repaired = false;
+async function repairPhotos(c) {
+  if (repaired) return false;
+  repaired = true;
+  const uid = state.user.id, box = c.storage.from('photos'), online = new Set();
+  for (let off = 0; ; off += 1000) {
+    const { data, error } = await box.list(uid, { limit: 1000, offset: off });
+    if (error) { repaired = false; return false; }
+    data.forEach(f => online.add(f.name.replace(/\.jpg$/, '')));
+    if (data.length < 1000) break;
+  }
+  const have = new Set(await db.allKeys('photos'));
+  const used = new Set([...(await db.getAll('purchases')).flatMap(p => p.photoIds || []), ...(await db.getAll('temples')).map(t => t.photoId).filter(Boolean)]);
+  const q = readQ();
+  let up = false, got = false;
+  for (const id of used) {
+    if (have.has(id) && !online.has(id)) { if (!q[`photo:${id}`]) { q[`photo:${id}`] = 'up'; up = true; } }
+    else if (!have.has(id) && online.has(id)) {
+      const { data: blob } = await box.download(`${uid}/${id}.jpg`);
+      if (blob) { await db.put('photos', { id, blob, createdAt: Date.now() }, true); got = true; }
+    }
+  }
+  if (up) writeQ(q);
+  return up || got;
 }
 
 // Résumé visible par les amis (sans les prix)
@@ -370,6 +396,16 @@ async function pushStats(c) {
 }
 
 /* ---------- Amis ---------- */
+// Profils des autres : leurs chiffres sont forcés en nombres et leurs listes en textes,
+// un texte glissé là par un compte malveillant ne doit jamais s'afficher comme du code
+const num = v => Math.max(0, Math.floor(+v) || 0);
+const strs = (a, n) => Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, n) : [];
+export function cleanProfile(p) {
+  if (!p) return p;
+  const s = p.stats && typeof p.stats === 'object' ? p.stats : {};
+  return { ...p, stats: { places: num(s.places), goshuins: num(s.goshuins), books: num(s.books), prefs: strs(s.prefs, 47), toat: strs(s.toat, 10),
+    theme: typeof s.theme === 'string' ? s.theme : '', ...(s.private ? { private: true } : {}) } };
+}
 export const PSEUDO_RE = /^[a-z0-9_.]{3,20}$/;
 export const cleanPseudo = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9_.]/g, '').slice(0, 20);
 export async function addFriend(name) {
@@ -393,7 +429,7 @@ export async function friends() {
   if (ids.length) {
     const r = await c.from('profiles').select('*').in('id', ids);
     if (r.error) throw r.error;
-    profiles = r.data;
+    profiles = r.data.map(cleanProfile);
   }
   const P = Object.fromEntries(profiles.map(p => [p.id, p]));
   return fs.map(f => {
@@ -406,7 +442,7 @@ export async function leaderboard() {
   const c = await client();
   const { data, error } = await c.from('profiles').select('id,username,display_name,avatar,stats').not('username', 'is', null).limit(1000);
   if (error) throw error;
-  return data;
+  return data.map(cleanProfile);
 }
 export async function acceptFriend(id) {
   const c = await client();
@@ -446,7 +482,7 @@ export async function friendData(id) {
   if (p.error) throw p.error;
   if (it.error) throw it.error;
   return {
-    profile: p.data,
+    profile: cleanProfile(p.data),
     temples: it.data.filter(r => r.kind === 'temple').map(r => r.data),
     purchases: it.data.filter(r => r.kind === 'purchase').map(r => r.data),
   };

@@ -39,22 +39,23 @@ const reqP = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result);
 
 // Suivi des changements pour la synchronisation en ligne
 const KIND = { temples: 'temple', purchases: 'purchase', photos: 'photo' };
-let hook = null, muted = false;
+let hook = null;
 export const onChange = fn => { hook = fn; };
-export const mute = on => { muted = on; };
-const changed = (store, id, op) => { if (hook && !muted && KIND[store] && id != null) hook(KIND[store], String(id), op); };
+const changed = (store, id, op) => { if (hook && KIND[store] && id != null) hook(KIND[store], String(id), op); };
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export const getAll = store => tx([store], 'readonly', t => reqP(t.objectStore(store).getAll()));
 export const get = (store, id) => tx([store], 'readonly', t => reqP(t.objectStore(store).get(id)));
-export const put = (store, obj) => tx(store === 'photos' ? ['photos', 'thumbs'] : [store], 'readwrite', t => {
+// silent : écriture venue du cloud, à ne pas renvoyer. Pas de coupure globale : ce que l'utilisateur
+// enregistre pendant une synchronisation reste noté et part en ligne.
+export const put = (store, obj, silent) => tx(store === 'photos' ? ['photos', 'thumbs'] : [store], 'readwrite', t => {
   t.objectStore(store).put(obj);
   // photo remplacée : ses miniatures seront refaites
   if (store === 'photos') ['640', '1280'].forEach(m => t.objectStore('thumbs').delete(`${obj.id}@${m}`));
   return obj;
-}).then(r => { changed(store, obj.id, 'up'); return r; });
-export const del = (store, id) => tx([store], 'readwrite', t => { t.objectStore(store).delete(id); }).then(() => changed(store, id, 'del'));
+}).then(r => { if (!silent) changed(store, obj.id, 'up'); return r; });
+export const del = (store, id, silent) => tx([store], 'readwrite', t => { t.objectStore(store).delete(id); }).then(() => { if (!silent) changed(store, id, 'del'); });
 
 export async function deletePurchase(p) {
   await tx(['purchases', 'photos'], 'readwrite', t => {
