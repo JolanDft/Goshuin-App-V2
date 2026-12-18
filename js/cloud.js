@@ -455,13 +455,16 @@ export async function acceptFriend(id) {
 // La fonction Supabase « push » vérifie elle-même la demande avant d'envoyer (pas de notification inventée)
 async function notify(event, other) {
   // keepalive : l'envoi part même si l'app est fermée juste après ; un second essai si le serveur dormait
+  let last = '';
   for (let i = 0; i < 2; i++) try {
     const { data: { session } } = await (await client()).auth.getSession();
     const r = await fetch(`${SB_URL}/functions/v1/push`, { method: 'POST', keepalive: true,
       headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ event, other }) });
-    if (r.ok) return;
+    last = `${r.status} ${await r.text()}`;
+    if (r.ok) break;
     await new Promise(res => setTimeout(res, 2000));
-  } catch { await new Promise(res => setTimeout(res, 2000)); }
+  } catch (e) { last = String(e?.message || e); await new Promise(res => setTimeout(res, 2000)); }
+  state.onPush?.(event, last);   // mode développeur : réponse du serveur affichée
 }
 // Clé publique VAPID (publique par nature) : écrite ici pour ne pas attendre le réveil de la fonction
 export const pushKey = async () => 'BMZo4MAabxYpvd-YZXlhGq8KC8UCNHqQgidK_i9MNJe0wuMm6mmDYkzdiPJvRVKP9T3Zdik7T7H2CNHrHrJ_504';

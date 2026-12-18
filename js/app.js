@@ -74,6 +74,7 @@ const isOpen = (k, g) => { const u = UNLOCK[k]; return !u || (u.months ? u.month
 // Mode développeur (compte @decoullanges seulement) : tous les styles ouverts pour les tester
 const isDev = () => cloud.state.profile?.username === 'decoullanges';
 const devOn = () => !!localStorage.getItem('devMode');
+cloud.state.onPush = (ev, res) => { if (devOn()) toast(`push ${ev} : ${res}`); };
 function unlockedThemes() { if (devOn()) return new Set(Object.keys(THEMES)); const g = progress(); return new Set(Object.keys(THEMES).filter(k => isOpen(k, g))); }
 // texte sous un style fermé : ce qu'il faut pour l'ouvrir
 const lockTxt = (k, g = progress()) => { const u = UNLOCK[k]; return u.txt || (u.pref && PREFECTURES.find(x => x.fr === u.pref)?.ja) || (u.gos != null ? `${g.gos} / ${u.gos} goshuins` : yen(u.yen)); };
@@ -103,7 +104,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.71';
+const APP_VERSION = '2.72';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -189,6 +190,7 @@ const ICONS = {
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
   addUser: svg('<circle cx="10" cy="8" r="3.8"/><path d="M3.2 20c.5-3.9 3.2-6 6.8-6 1.5 0 2.8.35 3.9 1M18 14.5v6M15 17.5h6"/>'),
   tick: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  userSent: svg('<circle cx="10" cy="8" r="3.8"/><path d="M3.2 20c.5-3.9 3.2-6 6.8-6 1.5 0 2.8.35 3.9 1M15 17.5l2 2 4-4"/>'),
   trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   edit: svg('<path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/>'),
   pin: svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
@@ -1785,7 +1787,7 @@ function frBtnHTML(p, label = false) {
   if (!cloud.state.user || !soc.friends || !p.username || p.id === cloud.state.user.id) return '';
   const f = soc.friends.find(x => x.id === p.id), cls = label ? 'fr-pill' : 'icon-btn small fr-plus';
   if (f?.status === 'accepted') return '';
-  if (f && !f.incoming) return label ? '<span class="fr-pill is-sent">En attente</span>' : '';
+  if (f && !f.incoming) return `<button type="button" class="${cls} is-sent" data-fr-remove="${p.id}" aria-label="Annuler la demande">${ICONS.userSent}${label ? ' <span>En attente</span>' : ''}</button>`;
   if (f && !label) return '';   // demande reçue : on accepte depuis le profil ou la liste d'amis, pas dans le classement
   return f ? `<button type="button" class="${cls} fr-yes" data-fr-accept="${p.id}" aria-label="Accepter">${ICONS.tick}${label ? ' <span>Accepter</span>' : ''}</button>`
     : `<button type="button" class="${cls}${label ? ' fr-yes' : ''}" data-fr-add="${esc(p.username)}" aria-label="Ajouter en ami">${ICONS.addUser}${label ? ' <span>Ajouter</span>' : ''}</button>`;
@@ -1847,7 +1849,7 @@ async function friendAction(e) {
   a.disabled = true;
   try {
     if (a.dataset.frAccept) { await cloud.acceptFriend(a.dataset.frAccept); toast('Ami ajouté'); }
-    else if (a.dataset.frAdd) { await cloud.addFriend(a.dataset.frAdd); toast('Demande envoyée'); }
+    else if (a.dataset.frAdd) { await cloud.addFriend(a.dataset.frAdd); }
     else await cloud.removeFriend(a.dataset.frRemove);
   } catch (err) { toast(err.message || 'Erreur'); a.disabled = false; }
   $('.fr-notif')?.remove();
@@ -2250,7 +2252,6 @@ async function addFriendSheet(prefill = '') {
     try {
       await cloud.addFriend(e.target.c.value);
       await closeSheet();
-      toast('Demande envoyée');
       if (S.view === 'social') renderSocial();
     } catch (err) { toast(err.message || 'Erreur'); }
     btn.disabled = false;
