@@ -104,7 +104,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.73';
+const APP_VERSION = '2.74';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -1911,7 +1911,7 @@ const BELL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a
 // Notification du téléphone (si autorisée) ; même tag que celle du serveur, donc jamais deux fois
 function osNotif(f, txt) {
   if (!pushOK() || Notification.permission !== 'granted') return false;
-  navigator.serviceWorker.ready.then(r => r.showNotification(dispName(f.profile), { body: tr(txt), tag: `friend-${f.id}`, icon: 'icons/icon-192.png', data: { url: './#/social' } })).catch(() => {});
+  navigator.serviceWorker.ready.then(r => r.showNotification(dispName(f.profile), { body: tr(txt), tag: `friend-${f.id}`, icon: 'icons/icon-192.png', data: { url: `./#/ami/${f.id}` } })).catch(() => {});
   return true;
 }
 // Demandes d'ami : vérifiées toutes les 30 s et au retour dans l'app, sans relancer

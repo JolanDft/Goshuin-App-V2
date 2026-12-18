@@ -1,5 +1,5 @@
 // Service worker : l'app fonctionne hors connexion après la première ouverture.
-const VERSION = 'gv2-115';
+const VERSION = 'gv2-116';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'js/app.js', 'js/db.js', 'js/data.js', 'js/japan-map.js', 'js/editor.js', 'js/book3d.js', 'js/fx.js', 'js/cloud.js', 'js/seasons.js', 'js/paliers.js', 'js/i18n.js', 'js/onyomi.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
@@ -101,8 +101,9 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data.json(); } catch {}
+  const who = /^friend-([0-9a-f-]{36})/.exec(d.tag || '')?.[1];   // le tag porte l'id de l'expéditeur : on ouvre son profil
   e.waitUntil(self.registration.showNotification(d.title || 'GoshuinDex', {
-    body: d.body || '', tag: d.tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: d.url || './#/social' },
+    body: d.body || '', tag: d.tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: who ? `./#/ami/${who}` : d.url || './#/social' },
   }));
 });
 self.addEventListener('notificationclick', e => {
