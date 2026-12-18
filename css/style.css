@@ -326,7 +326,7 @@ body[data-view="explore"]:has(.peek:not([hidden])) .fab { translate: 0 -110px; }
   background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--card) 80%, white), var(--bg) 70%, var(--bg-2) 100%); }
 .book-top { position: relative; z-index: 10; display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--safe-t)) 14px 6px; }
 .book-title { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.book-title b { font-family: var(--title); font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.35; padding-bottom: 1px; }
+.book-title b { font-family: var(--title); font-size: 1.1rem; line-height: 1.25; padding-bottom: 1px; text-wrap: balance; overflow-wrap: anywhere; }
 .book-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; perspective: 1500px; perspective-origin: 50% 35%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
   -webkit-mask-image: -webkit-radial-gradient(white, black); isolation: isolate; }
 .acc { position: absolute; inset: 0; transform-style: preserve-3d; }
@@ -399,8 +399,8 @@ html:has(.sheet-backdrop.open) { overflow: hidden; }
 .add-txt small { color: var(--ink-2); }
 .add-go { flex: none; font-size: .8rem; font-weight: 800; color: var(--accent); }
 .add-manual { display: block; margin: 8px auto 0; background: none; border: 0; color: var(--ink-2); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 10px; }
-.add-near { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; margin: -4px 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--accent); font-weight: 700; cursor: pointer; }
-.add-near svg { width: 18px; height: 18px; }
+.add-near { flex: none; width: 42px; height: 42px; margin-right: -4px; border-radius: 12px; border: 0; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); cursor: pointer; }
+.add-near svg { width: 20px; height: 20px; }
 .add-km { flex: none; font-size: .8rem; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /* Formulaire du lieu */

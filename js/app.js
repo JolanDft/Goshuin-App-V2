@@ -1,5 +1,5 @@
 import * as db from './db.js';
-import { PREFECTURES, matchPrefecture, ITEMS, KINDS, TOAT_MAX, cleanName, cleanCity, romajiOf, isForeign, isCJK } from './data.js';
+import { PREFECTURES, matchPrefecture, ITEMS, KINDS, TOAT_MAX, cleanName, cleanCity, romajiOf, isForeign, isCJK, kmBetween, mergePlaces } from './data.js';
 import { JAPAN_VIEWBOX, INSET, PREF_PATHS, PREF_BOUNDS } from './japan-map.js';
 import { editPhoto as openEditor } from './editor.js';
 import { mountAccordion } from './book3d.js';
@@ -103,7 +103,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.64';
+const APP_VERSION = '2.65';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -163,6 +163,12 @@ const settleSoon = () => { clearTimeout(settleSoon.t); settleSoon.t = setTimeout
 document.addEventListener('focusout', settleSoon);
 window.addEventListener('scroll', settleSoon, { passive: true });
 window.visualViewport?.addEventListener('resize', settleSoon);
+// Recherche de l'Explorer : à chaque frappe iOS fait glisser toute la page sous le clavier. Cette page ne défile jamais
+// (seule la liste défile) : tant que le champ est actif, elle reste en haut.
+const pinTop = () => { if (document.activeElement?.id === 'q' && (scrollY || window.visualViewport?.offsetTop)) window.scrollTo(0, 0); };
+window.addEventListener('scroll', pinTop, { passive: true });
+window.visualViewport?.addEventListener('scroll', pinTop);
+window.visualViewport?.addEventListener('resize', pinTop);
 // iOS ne relit pas toujours une balise modifiée : on la remplace par une nouvelle
 function setThemeColor(c) {
   document.querySelectorAll('meta[name=theme-color]').forEach(m => m.remove());
@@ -803,6 +809,19 @@ async function searchWikidata(q) {
   const [a, b, c] = await Promise.all([one(`haswbstatement:${types}`), one('').catch(() => []), start().catch(() => [])]);
   return wdPlaces([...new Set([...a.slice(0, 20), ...c, ...b])].filter(x => /^Q\d+$/.test(x)).slice(0, 45));
 }
+// Lieux connus seulement en kanji : leur lecture vient de Wikidata (nom anglais ou lecture en kana), quand le lieu y est.
+// Rien n'est inventé : sans fiche au même endroit, le nom reste en kanji.
+async function romajiFor(list) {
+  const ids = (await Promise.all(list.map(p => fetch(`${WD}?action=wbsearchentities&format=json&origin=*&language=ja&uselang=ja&type=item&limit=4&search=${encodeURIComponent(p.nameJp)}`, { signal: AbortSignal.timeout(8000) })
+    .then(r => r.ok ? r.json() : {}).then(j => (j.search || []).map(x => x.id)).catch(() => [])))).flat();
+  const found = await wdPlaces([...new Set(ids)].slice(0, 50)).catch(() => []);
+  let n = 0;
+  for (const p of list) {
+    const w = found.find(w => w.nameJp === p.nameJp && w.name && !isCJK(w.name) && kmBetween(w, p) < 1);
+    if (w) { p.name = w.name; n++; }
+  }
+  return n;
+}
 async function wdPlaces(ids) {
   if (!ids.length) return [];
   const r = await fetch(`${WD}?action=wbgetentities&props=labels|descriptions|claims|sitelinks&languages=fr|en|ja&format=json&origin=*&ids=${ids.join('|')}`, { signal: AbortSignal.timeout(8000) });
@@ -835,34 +854,7 @@ async function wdPlaces(ids) {
   } catch {}
   return out;
 }
-const kmBetween = (a, b) => { const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r; return 6371 * Math.hypot(x, y); };
 const kmTxt = d => d < 1 ? `${Math.max(10, Math.round(d * 100) * 10)} m` : `${d.toLocaleString(LOC, { maximumFractionDigits: 1 })} km`;
-
-// Même lieu vu par deux sources, ou un bâtiment du temple (清水寺本堂 près de 清水寺).
-// Deux temples du même nom dans deux villes différentes restent séparés (plus de 1,5 km).
-function samePlace(a, b) {
-  if (a.wikidata && a.wikidata === b.wikidata) return true;
-  if (a.kind && b.kind && a.kind !== b.kind) return false;
-  if (kmBetween(a, b) > 1.5) return false;
-  const x = [normName(a.nameJp), normName(a.name)], y = [normName(b.nameJp), normName(b.name)];
-  return [2, 4].some((min, i) => x[i].length >= min && y[i].length >= min && (x[i].includes(y[i]) || y[i].includes(x[i])));
-}
-function mergePlaces(list) {
-  const out = [];
-  for (const p of list) {
-    const o = out.find(x => samePlace(x, p));
-    if (!o) { out.push({ ...p, parts: new Set([p.part]) }); continue; }
-    // on garde la fiche au nom japonais le plus court (le temple plutôt qu'un de ses bâtiments), complétée par l'autre
-    const keep = p.nameJp && (!o.nameJp || p.nameJp.length < o.nameJp.length) ? p : o, other = keep === p ? o : p;
-    const m = { ...keep };
-    for (const k in other) if (m[k] == null || m[k] === '') m[k] = other[k];
-    m.fame = Math.max(o.fame || 0, p.fame || 0);
-    m.fromWd = o.fromWd && p.fromWd;
-    m.parts = new Set([...o.parts, p.part]);
-    Object.assign(o, m);
-  }
-  return out;
-}
 
 // Nom copié depuis Google : souvent romaji et kanji ensemble (« Kiyomizu-dera 清水寺 »).
 // Chaque morceau est cherché à part : il suffit qu'un des deux soit reconnu.
@@ -2604,7 +2596,7 @@ async function renderBook() {
     <div class="book-top">
       <button class="round-btn" data-action="books-back" aria-label="Retour">${ICONS.back}</button>
       <div class="book-title"><b>${esc(bookTemple(b)?.name || bookName(b))}</b><span class="muted small book-count"></span></div>
-      <button class="btn small" data-action="book-organize">Réorganiser</button>
+      <button class="round-btn" data-action="book-organize" aria-label="Réorganiser">${ICONS.edit}</button>
     </div>
     <div class="book-stage"></div>`;
   const count = $('.book-count', el);
@@ -2785,8 +2777,7 @@ function addFlow() {
   const sh = openSheet(`
     <header class="sheet-head"><button class="icon-btn" data-close aria-label="Fermer">✕</button><h2>Ajouter</h2><span class="head-space"></span></header>
     <div class="sheet-body add-body">
-      <form class="add-search"><input type="search" placeholder="Temple ou sanctuaire" enterkeyhint="search" autocomplete="off"><button type="submit" class="add-search-go" aria-label="Rechercher">${ICONS.search}</button></form>
-      <button type="button" class="add-near">${ICONS.pin}<span>Autour de moi</span></button>
+      <form class="add-search"><input type="search" placeholder="Temple ou sanctuaire" enterkeyhint="search" autocomplete="off"><button type="button" class="add-near" aria-label="Autour de moi">${ICONS.pin}</button><button type="submit" class="add-search-go" aria-label="Rechercher">${ICONS.search}</button></form>
       <div class="add-mine"></div>
       <div class="add-osm"></div>
       <button type="button" class="add-manual">Créer sans recherche</button>
@@ -2817,12 +2808,15 @@ function addFlow() {
     try {
       rs = near && q.length < 2 ? await templesAround(at) : await searchTemples(q, at);
       if (tok !== token) return;
-      osm.innerHTML = rs.length ? `<span class="flabel">${label}</span>${rs.map((r, n) => `
+      const paint = () => { osm.innerHTML = rs.length ? `<span class="flabel">${label}</span>${rs.map((r, n) => `
         <button type="button" class="add-row" data-osm="${n}">
           <span class="add-thumb seal">${kindMark(r.kind || 'tera')}</span>
           <span class="add-txt"><b>${esc(r.name || r.label)}</b><small>${whereTxt(r)}</small></span>
           ${r.km != null ? `<span class="add-km">${kmTxt(r.km)}</span>` : ''}
-        </button>`).join('')}` : `<span class="flabel">${label}</span><p class="muted small pad-s">Aucun résultat.</p>`;
+        </button>`).join('')}` : `<span class="flabel">${label}</span><p class="muted small pad-s">Aucun résultat.</p>`; };
+      paint();
+      const kanjiOnly = rs.filter(r => !r.name && r.nameJp).slice(0, 15);
+      if (kanjiOnly.length && await romajiFor(kanjiOnly).catch(() => 0) && tok === token) paint();
     } catch { if (tok === token) osm.innerHTML = `<p class="muted small pad-s">La recherche ne répond pas, réessaie.</p>`; }
   };
   input.addEventListener('input', () => { token++; mine.innerHTML = ''; osm.innerHTML = ''; });
@@ -3445,7 +3439,7 @@ function bind() {
     S.f.q = e.target.value;
     $('#q-clear').hidden = !S.f.q;
     clearTimeout(qt);
-    qt = setTimeout(() => { renderExplore(); if (S.mode === 'map' && S.f.q) fitAll(); }, S.mode === 'map' ? 300 : 0);
+    qt = setTimeout(() => { renderExplore(); if (S.mode === 'map' && S.f.q) fitAll(); requestAnimationFrame(pinTop); }, S.mode === 'map' ? 300 : 0);
   });
   $('#sort').addEventListener('change', e => { S.sort = e.target.value; localStorage.setItem('sort', S.sort); renderList(); });
 

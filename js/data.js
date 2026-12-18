@@ -117,3 +117,49 @@ export function romajiOf(names, nameJp, kana) {
 }
 // « Arrondissement de Taito » → « Taito »
 export const cleanCity = s => String(s || '').replace(/^Arrondissement (?:de |d['’])/, '');
+
+/* ---------- Doublons dans la recherche ---------- */
+export const kmBetween = (a, b) => { const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r; return 6371 * Math.hypot(x, y); };
+const plainJp = s => String(s || '').replace(/[\s()（）「」・·,、\-]/g, '');
+const plainLa = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+// Noms portés par des centaines de lieux (稲荷神社, 八幡宮, 地蔵堂…) : seul le même nom presque au même endroit est un doublon
+const GENERIC = /^(稲荷|八幡|天満|天神|神明|熊野|白山|日枝|山王|諏訪|秋葉|金比羅|金刀比羅|琴平|愛宕|浅間|氷川|厳島|弁財天|弁天|地蔵|観音|薬師|不動|大日|阿弥陀|子安|水天|大黒|東照|八坂|春日|住吉|鹿島|香取|三島|貴船|八雲|須賀|天祖|御嶽|若宮|大神|稲荷大明|恵比寿|恵美須|庚申|道祖)(神社|社|宮|大神|大明神|堂|尊|院|寺|様)?$/;
+// Ce qui peut s'ajouter au nom du même temple : un bâtiment, un numéro de pèlerinage, un nom de montagne, une province
+const extraOk = (long, short) => {
+  const i = long.indexOf(short), before = long.slice(0, i), after = long.slice(i + short.length);
+  return /^((第?[0-9０-９一二三四五六七八九十百]+番(札所)?)|坂東|西国|秩父|四国|播州|[一-鿿]{1,3}山)*$/.test(before)
+    && /^(本堂|本殿|拝殿|社務所|寺務所|山門|楼門|鐘楼|五重塔|三重塔|多宝塔|納経所|授与所|[a-z0-9]*)?$/i.test(after);
+};
+// Même lieu vu par deux sources, ou un bâtiment du temple (清水寺本堂 près de 清水寺).
+// Deux temples du même nom dans deux villes différentes restent séparés.
+export function samePlace(a, b) {
+  if (a.wikidata && a.wikidata === b.wikidata) return true;
+  if (a.kind && b.kind && a.kind !== b.kind) return false;
+  const km = kmBetween(a, b);
+  if (km > 1.5) return false;
+  const ja = plainJp(a.nameJp), jb = plainJp(b.nameJp);
+  if (ja && jb) {
+    const [short, long] = ja.length <= jb.length ? [ja, jb] : [jb, ja];
+    if (GENERIC.test(short) || short.length < 3) return short === long && km < 0.15;
+    return short === long || (long.includes(short) && extraOk(long, short));
+  }
+  const la = plainLa(a.name), lb = plainLa(b.name);
+  if (!la || !lb) return false;
+  return la === lb && km < (ja || jb ? 0.5 : 1.5);
+}
+export function mergePlaces(list) {
+  const out = [];
+  for (const p of list) {
+    const o = out.find(x => samePlace(x, p));
+    if (!o) { out.push({ ...p, parts: new Set([p.part]) }); continue; }
+    // on garde la fiche au nom japonais le plus court (le temple plutôt qu'un de ses bâtiments), complétée par l'autre
+    const keep = p.nameJp && (!o.nameJp || p.nameJp.length < o.nameJp.length) ? p : o, other = keep === p ? o : p;
+    const m = { ...keep };
+    for (const k in other) if (m[k] == null || m[k] === '') m[k] = other[k];
+    m.fame = Math.max(o.fame || 0, p.fame || 0);
+    m.fromWd = o.fromWd && p.fromWd;
+    m.parts = new Set([...o.parts, p.part]);
+    Object.assign(o, m);
+  }
+  return out;
+}
