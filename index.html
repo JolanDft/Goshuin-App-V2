@@ -14,10 +14,23 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <!-- iPhone : image affichée avant le démarrage de l'app (sinon écran noir) -->
+  <link rel="apple-touch-startup-image" href="img/launch/750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="img/launch/1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="img/launch/1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="img/launch/828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="img/launch/1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="img/launch/1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="img/launch/1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="img/launch/1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="img/launch/1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="img/launch/1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="img/launch/1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="img/launch/1260x2736.png" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" href="img/torii.svg" as="image">
-  <style>#splash{position:fixed;inset:0;z-index:9999;background:var(--sp,#f6f1e6);display:flex;align-items:center;justify-content:center}#splash img{width:112px;animation:sp-in .45s cubic-bezier(.2,.8,.2,1) both}#splash.go{pointer-events:none;animation:sp-out .3s .3s forwards}#splash.go img{animation:sp-pass .6s cubic-bezier(.6,0,.4,1) forwards}[data-anim=off] #splash img,[data-anim=off] #splash.go img{animation:none}@keyframes sp-in{from{opacity:0;transform:scale(.88)}}@keyframes sp-pass{to{opacity:0;transform:scale(9) translateY(6%)}}@keyframes sp-out{to{opacity:0}}</style>
+  <style>#splash{position:fixed;inset:0;z-index:9999;background:var(--sp,#f6f1e6);display:flex;align-items:center;justify-content:center}#splash img{width:112px}#splash.go{pointer-events:none;animation:sp-out .3s .3s forwards}#splash.go img{animation:sp-pass .6s cubic-bezier(.6,0,.4,1) forwards}[data-anim=off] #splash img,[data-anim=off] #splash.go img{animation:none}@keyframes sp-pass{to{opacity:0;transform:scale(9) translateY(6%)}}@keyframes sp-out{to{opacity:0}}</style>
   <link rel="stylesheet" href="css/style.css">
   <link rel="modulepreload" href="js/app.js">
   <link rel="modulepreload" href="js/db.js">
