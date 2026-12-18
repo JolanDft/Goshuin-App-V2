@@ -6,7 +6,7 @@
   <title>Goshuin</title>
   <meta name="description" content="Carnet de goshuins à travers le Japon">
   <meta name="theme-color" content="#fcf0f3">
-  <script>try{var t=localStorage.getItem("theme"),o={tsukimi:"ajisai",unkai:"toro",ryujin:"kitsune"}[t],c={sakura:"#fcf0f3",natsu:"#e6f4fb",aki:"#2a170f",fuyu:"#edf3f9",okinawa:"#e9fbf8",fujisan:"#e9f1fa",sumie:"#f6f1e6",ajisai:"#eef1fb",kinpaku:"#f3d48a",hotaru:"#071a1c",neo:"#0a0a16",tanabata:"#120e2e",yuyake:"#1e1844",koi:"#d9ece2",pachinko:"#1a0e36",matsuri:"#1a0b2e",yozakura:"#0d0a24",fujidana:"#f8f2fc",toro:"#0b1030",kitsune:"#0a1032"};if(o)localStorage.setItem("theme",t=o);t=c[t]?t:"sumie";document.querySelector("meta[name=theme-color]").content=c[t];document.documentElement.dataset.theme=t;document.documentElement.dataset.fx="1";}catch(e){}</script>
+  <script>try{var t=localStorage.getItem("theme"),o={tsukimi:"ajisai",unkai:"toro",ryujin:"kitsune"}[t],c={sakura:"#fcf0f3",natsu:"#e6f4fb",aki:"#2a170f",fuyu:"#edf3f9",okinawa:"#e9fbf8",fujisan:"#e9f1fa",sumie:"#f6f1e6",ajisai:"#eef1fb",kinpaku:"#f3d48a",hotaru:"#071a1c",neo:"#0a0a16",tanabata:"#120e2e",yuyake:"#1e1844",koi:"#d9ece2",pachinko:"#1a0e36",matsuri:"#1a0b2e",yozakura:"#0d0a24",fujidana:"#f8f2fc",toro:"#0b1030",kitsune:"#0a1032"};if(o)localStorage.setItem("theme",t=o);t=c[t]?t:"sumie";document.querySelector("meta[name=theme-color]").content=c[t];document.documentElement.dataset.theme=t;document.documentElement.style.setProperty("--sp",c[t]);document.documentElement.dataset.fx="1";}catch(e){}</script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,6 +16,8 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" href="img/torii.webp" as="image">
+  <style>#splash{position:fixed;inset:0;z-index:9999;background:var(--sp,#f6f1e6);display:flex;align-items:center;justify-content:center}#splash img{width:112px;animation:sp-in .45s cubic-bezier(.2,.8,.2,1) both}#splash.go{pointer-events:none;animation:sp-out .3s .3s forwards}#splash.go img{animation:sp-pass .6s cubic-bezier(.6,0,.4,1) forwards}[data-anim=off] #splash img,[data-anim=off] #splash.go img{animation:none}@keyframes sp-in{from{opacity:0;transform:scale(.88)}}@keyframes sp-pass{to{opacity:0;transform:scale(9) translateY(6%)}}@keyframes sp-out{to{opacity:0}}</style>
   <link rel="stylesheet" href="css/style.css">
   <link rel="modulepreload" href="js/app.js">
   <link rel="modulepreload" href="js/db.js">
@@ -35,6 +37,8 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
+  <div id="splash" aria-hidden="true"><img src="img/torii.webp" alt=""></div>
+  <script>setTimeout(function(){var s=document.getElementById("splash");if(s)s.remove()},8000)</script>
   <canvas id="fx" aria-hidden="true"></canvas>
   <main id="app">
     <!-- Explorer : carte ou liste -->

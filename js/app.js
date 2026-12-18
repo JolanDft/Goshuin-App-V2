@@ -104,7 +104,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.74';
+const APP_VERSION = '2.75';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -3621,10 +3621,17 @@ if (/Android/i.test(navigator.userAgent)) document.addEventListener('click', e =
 }, true);
 
 /* ---------- Démarrage ---------- */
+// Écran de lancement : le torii apparaît, puis on « passe » à travers quand l'app est prête (au moins 0,75 s)
+function endSplash() {
+  const s = document.getElementById('splash');
+  if (!s) return;
+  setTimeout(() => { s.classList.add('go'); setTimeout(() => s.remove(), 700); }, Math.max(0, 750 - performance.now()));
+}
 async function start() {
   bind();
   await load();
   route();
+  endSplash();
   cloud.setStatsSource(() => ({ ...computeStats(), theme, ...(isPrivate() ? { private: true } : {}) }));
   cloud.onRemoteChange(async () => { await load(true); render(); setTimeout(fixNames, 4000); });
   cloud.onState(() => { refreshAccount(); refreshAcctToggles(); });
