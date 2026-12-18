@@ -103,7 +103,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.7';
+const APP_VERSION = '2.71';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -1802,7 +1802,7 @@ function boardHTML() {
   const val = METRICS[lbMetric][1];
   rows.sort((a, b) => val(b.stats || {}) - val(a.stats || {}) || dispName(a).localeCompare(dispName(b)));
   const myRank = rows.findIndex(r => r.id === me.id);
-  const row = (p, i) => `<li class="lb-row${p.id === me.id ? ' me' : ''}${p.anon ? ' anon' : ''}${i < 3 ? ' top' + (i + 1) : ''}" ${p.id !== me.id && !p.anon ? `data-go="#/ami/${p.id}"` : ''}>
+  const row = (p, i) => `<li class="lb-row${p.id === me.id ? ' me' : ''}${p.anon ? ' anon' : ''}${i < 3 ? ' top' + (i + 1) : ''}" ${p.anon ? '' : `data-go="${p.id === me.id ? '#/bilan' : `#/ami/${p.id}`}"`}>
       <span class="lb-rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>${avatarHTML(p)}<b>${esc(dispName(p))}</b>${p.anon ? '' : frBtnHTML(p)}<span class="lb-val">${val(p.stats || {})}</span></li>`;
   const top = rows.slice(0, 50).map(row);
   if (myRank >= 50) top.push(`<li class="lb-gap">⋯</li>`, row(me, myRank));
