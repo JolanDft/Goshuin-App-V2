@@ -1,5 +1,5 @@
 // Service worker : l'app fonctionne hors connexion après la première ouverture.
-const VERSION = 'gv2-108';
+const VERSION = 'gv2-109';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'js/app.js', 'js/db.js', 'js/data.js', 'js/japan-map.js', 'js/editor.js', 'js/book3d.js', 'js/fx.js', 'js/cloud.js', 'js/seasons.js', 'js/paliers.js', 'js/i18n.js', 'js/onyomi.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
@@ -29,6 +29,9 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) if (k.startsWith('gv2-') && ![VERSION, TILES, LIBS].includes(k)) await caches.delete(k);
+    // dictionnaire japonais de la version 2.66 (12 Mo), plus utilisé
+    const l = await caches.open(LIBS);
+    for (const k of await l.keys()) if (k.url.includes('/kuromoji@')) await l.delete(k);
     await self.clients.claim();
   })());
 });

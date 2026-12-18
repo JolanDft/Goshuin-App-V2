@@ -1,5 +1,5 @@
 import * as db from './db.js';
-import { PREFECTURES, matchPrefecture, ITEMS, KINDS, TOAT_MAX, cleanName, cleanCity, romajiOf, isForeign, isCJK, kmBetween, mergePlaces, splitName, joinReading, kanaToRomaji } from './data.js';
+import { PREFECTURES, matchPrefecture, ITEMS, KINDS, TOAT_MAX, cleanName, cleanCity, romajiOf, isForeign, isCJK, kmBetween, mergePlaces, readName } from './data.js';
 import { JAPAN_VIEWBOX, INSET, PREF_PATHS, PREF_BOUNDS } from './japan-map.js';
 import { editPhoto as openEditor } from './editor.js';
 import { mountAccordion } from './book3d.js';
@@ -103,7 +103,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.66';
+const APP_VERSION = '2.67';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -822,44 +822,14 @@ async function romajiFor(list) {
   }
   return n;
 }
-// Petits lieux absents de Wikidata : la fin du nom a une lecture fixe (寺 → -ji), le début est lu dans l'app par kuromoji
-// (dictionnaire japonais d'environ 12 Mo, chargé une seule fois au premier nom en kanji seul, puis gardé hors ligne).
-// Rien ne part sur Internet : la lecture se fait sur le téléphone.
-const KURO = 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/';
-let kuroP = null;
-function tokenizer() {
-  kuroP ||= new Promise((res, rej) => {
-    const s = document.createElement('script');
-    s.src = KURO + 'build/kuromoji.js'; s.integrity = 'sha256-qwrBDxxKm14kbmPlewS6FNOmFIzX6NYsuXqWDU+Fo+Y='; s.crossOrigin = 'anonymous';
-    s.onload = () => window.kuromoji.builder({ dicPath: KURO + 'dict/' }).build((err, tk) => err ? rej(err) : res(tk));
-    s.onerror = rej;
-    document.head.append(s);
-  }).catch(e => { kuroP = null; throw e; });
-  return kuroP;
-}
-const KANA_ONLY = /^[ぁ-ゖァ-ヺー]+$/, KANJI = /[一-鿿㐀-䶿]/;
-let onP = null;
-const onyomi = () => onP ||= import('./onyomi.js').then(m => new Map([...m.default.matchAll(/(.)([a-z]+)/gu)].map(x => [x[1], x[2]])));
-const lowRomaji = k => kanaToRomaji(k, false).toLowerCase();
+// Petits lieux absents de Wikidata : lus kanji par kanji avec une table de lectures (100 Ko, chargée une fois, sur le téléphone)
+let yomiP = null;
+const yomi = () => yomiP ||= import('./onyomi.js').then(m => [m.ON, m.KUN].map(t => new Map([...t.matchAll(/(.)([a-z]+)/gu)].map(x => [x[1], x[2]]))));
 async function readingsFor(list) {
-  const [tk, ON] = await Promise.all([tokenizer(), onyomi()]);
+  const [on, kun] = await yomi();
   let n = 0;
   for (const p of list) {
-    const sp = splitName(p.nameJp);
-    // Temples bouddhiques (寺, 院, 庵, 堂, 坊) : noms presque toujours lus à la chinoise. Seuls les vrais mots du dictionnaire
-    // (如意, 百万遍…) gardent leur lecture ; le reste est lu kanji par kanji, jamais comme un prénom (常林 → Jorin, pas Tsunehayashi)
-    const buddhist = sp.glue && /^-(ji|in|an|do|bo)$/.test(sp.end);
-    const parts = tk.tokenize(sp.stem).map(t => {
-      const word = t.reading && t.reading !== '*';
-      const long = [...t.surface_form].filter(c => KANJI.test(c)).length >= 2;
-      if (word && (!buddhist || (t.pos_detail_1 !== '固有名詞' && long))) return { txt: lowRomaji(t.reading), word: long };
-      if (KANA_ONLY.test(t.surface_form)) return { txt: lowRomaji(t.surface_form) };
-      const cs = [...t.surface_form].map(c => KANJI.test(c) ? ON.get(c) : KANA_ONLY.test(c) ? lowRomaji(c) : '');
-      return cs.every(Boolean) ? { txt: cs.join('') } : null;
-    });
-    if (parts.includes(null) || parts.some(x => !x.txt)) continue;   // un kanji inconnu : on ne devine pas
-    // les vrais mots sont séparés (« Sohonzan Shogoin Monzeki »), les kanji lus un par un restent collés (« Ryoren »)
-    const name = joinReading(parts.map((x, i) => (i && (x.word || parts[i - 1].word) ? ' ' : '') + x.txt).join(''), sp);
+    const name = readName(p.nameJp, on, kun);
     if (name && (!p.name || p.guessed)) { p.name = name; p.guessed = true; n++; }
   }
   return n;
@@ -2858,7 +2828,7 @@ function addFlow() {
         </button>`).join('')}` : `<span class="flabel">${label}</span><p class="muted small pad-s">Aucun résultat.</p>`; };
       paint();
       // romaji des lieux connus seulement en kanji : Wikidata (sûr) et lecture du nom, en même temps ; Wikidata a le dernier mot
-      const need = rs.filter(r => !r.name && r.nameJp).slice(0, 30);
+      const need = rs.filter(r => !r.name && r.nameJp);
       if (need.length) {
         readingsFor(need).then(n => { if (n && tok === token) paint(); }).catch(() => {});
         romajiFor(need).then(n => { if (n && tok === token) paint(); }).catch(() => {});

@@ -177,9 +177,9 @@ const JP_ENDS = [
   ['宮', '-gu', 1], ['社', '-sha', 1], ['庵', '-an', 1], ['坊', '-bo', 1],
 ];
 export function splitName(nameJp) {
-  const s = String(nameJp || '').replace(/[\s　]/g, '');
+  const s = String(nameJp || '').replace(/[()（）「」『』【】・·,、]/g, ' ').trim();
   const f = JP_ENDS.find(([k]) => s.endsWith(k));
-  return f ? { stem: s.slice(0, -f[0].length), end: f[1], glue: !!f[2] } : { stem: s, end: '', glue: false };
+  return f ? { stem: s.slice(0, -f[0].length).trim(), end: f[1], glue: !!f[2] } : { stem: s, end: '', glue: false };
 }
 const cap = w => w ? w[0].toUpperCase() + w.slice(1) : '';
 // stemRomaji : lecture du début (« ryoren », « iwamoto ») ; renvoie « Ryoren-ji », « Iwamoto Inari-jinja », « Hachiman-gu »
@@ -188,4 +188,23 @@ export function joinReading(stemRomaji, { stem, end, glue }) {
   if (stem && !st) return '';
   if (!st) return glue ? cap(end.slice(1)) : end;
   return glue ? st + end : end ? `${st} ${end}` : st;
+}
+
+// Lecture d'un nom en kanji sans romaji connu, kanji par kanji (tables de onyomi.js, sous forme de Map).
+// Temples (寺, 院, 庵, 堂, 坊) et noms sans fin connue : lecture à la chinoise (常林寺 → Jorin-ji) ; sanctuaires :
+// lecture japonaise des kanji courants (田中神社 → Tanaka-jinja). Un caractère inconnu : rien (on ne devine pas).
+export function readName(nameJp, on, kun) {
+  const sp = splitName(nameJp);
+  // lecture japonaise seulement pour un sanctuaire (神社, 宮, 稲荷…) ; un temple ou un nom sans fin connue (聖護院門跡) : à la chinoise
+  const shrine = !!sp.end && !/^-(ji|in|an|do|bo)$/.test(sp.end) && !/-do$|Fudoson/.test(sp.end);
+  let prev = '';
+  const word = w => [...w.matchAll(/[ぁ-ゖァ-ヺー]+|[A-Za-z0-9]+|./gu)].map(([x]) => {
+    if (/^[ぁ-ゖァ-ヺー]+$/.test(x)) return prev = kanaToRomaji(x, false).toLowerCase();
+    if (/^[A-Za-z0-9]+$/.test(x)) return prev = x.toLowerCase();
+    if (x === '々') return prev;
+    return prev = (shrine ? kun.get(x) || on.get(x) : on.get(x)) || '';
+  });
+  const words = sp.stem.split(/\s+/).filter(Boolean).map(word);
+  if (words.some(w => w.some(x => !x))) return '';
+  return joinReading(words.map(w => w.join('')).join(' '), sp);
 }
