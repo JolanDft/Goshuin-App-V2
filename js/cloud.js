@@ -456,12 +456,8 @@ export async function acceptFriend(id) {
 async function notify(event, other) {
   try { const c = await client(); await c.functions.invoke('push', { body: { event, other } }); } catch {}
 }
-export async function pushKey() {
-  const c = await client();
-  const { data, error } = await c.functions.invoke('push', { body: { event: 'key' } });
-  if (error || !data?.key) throw error || new Error('key');
-  return data.key;
-}
+// Clé publique VAPID (publique par nature) : écrite ici pour ne pas attendre le réveil de la fonction
+export const pushKey = async () => 'BMZo4MAabxYpvd-YZXlhGq8KC8UCNHqQgidK_i9MNJe0wuMm6mmDYkzdiPJvRVKP9T3Zdik7T7H2CNHrHrJ_504';
 export async function savePush(sub, lang) {
   const c = await client();
   const { error } = await c.from('push_subs').upsert({ endpoint: sub.endpoint, user_id: state.user.id, sub, lang });

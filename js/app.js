@@ -103,7 +103,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.69';
+const APP_VERSION = '2.7';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -1786,6 +1786,7 @@ function frBtnHTML(p, label = false) {
   const f = soc.friends.find(x => x.id === p.id), cls = label ? 'fr-pill' : 'icon-btn small fr-plus';
   if (f?.status === 'accepted') return '';
   if (f && !f.incoming) return label ? '<span class="fr-pill is-sent">En attente</span>' : '';
+  if (f && !label) return '';   // demande reçue : on accepte depuis le profil ou la liste d'amis, pas dans le classement
   return f ? `<button type="button" class="${cls} fr-yes" data-fr-accept="${p.id}" aria-label="Accepter">${ICONS.tick}${label ? ' <span>Accepter</span>' : ''}</button>`
     : `<button type="button" class="${cls}${label ? ' fr-yes' : ''}" data-fr-add="${esc(p.username)}" aria-label="Ajouter en ami">${ICONS.addUser}${label ? ' <span>Ajouter</span>' : ''}</button>`;
 }
@@ -1900,6 +1901,12 @@ function askPushOnce() {
 }
 const BELL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
 
+// Notification du téléphone (si autorisée) ; même tag que celle du serveur, donc jamais deux fois
+function osNotif(f, txt) {
+  if (!pushOK() || Notification.permission !== 'granted') return false;
+  navigator.serviceWorker.ready.then(r => r.showNotification(dispName(f.profile), { body: tr(txt), tag: `friend-${f.id}`, icon: 'icons/icon-192.png', data: { url: './#/social' } })).catch(() => {});
+  return true;
+}
 // Demandes d'ami : vérifiées toutes les 30 s et au retour dans l'app, sans relancer
 let frKnown = null;
 const isFriend = id => !!soc.friends?.some(f => f.id === id && f.status === 'accepted');
@@ -1914,13 +1921,14 @@ async function checkFriends() {
   $('.tab[data-tab=social]')?.classList.toggle('has-req', list.some(f => f.status === 'pending' && f.incoming));
   const prev = frKnown;
   frKnown = new Map(list.map(f => [f.id, f.status]));
-  if (prev) list.filter(f => !f.incoming && f.status === 'accepted' && prev.get(f.id) === 'pending').forEach(f => toast(`${dispName(f.profile)} a accepté ta demande`));
+  if (prev) list.filter(f => !f.incoming && f.status === 'accepted' && prev.get(f.id) === 'pending').forEach(f => { if (!osNotif(f, 'a accepté ta demande d\'ami')) toast(`${dispName(f.profile)} a accepté ta demande`); });
   const seen = new Set(JSON.parse(localStorage.getItem('frSeen') || '[]'));
   const fresh = list.filter(f => f.status === 'pending' && f.incoming && !seen.has(f.id));
   if (!fresh.length) return;
   fresh.forEach(f => seen.add(f.id));
   localStorage.setItem('frSeen', JSON.stringify([...seen]));
   const f = fresh[0];
+  if (osNotif(f, 'veut être ton ami')) { if (S.view === 'social') renderSocial(); return; }
   $('.fr-notif')?.remove();
   const n = document.createElement('div');
   n.className = 'fr-notif';
@@ -2410,30 +2418,32 @@ function settingsSheet() {
     const b = e.target.closest('[data-set]');
     if (!b) return;
     if (b.dataset.set === 'push') {
-      if (pushIsOn()) await disablePush(); else await enablePush();
-      b.setAttribute('aria-checked', pushIsOn());
-      $('.sw', b).classList.toggle('on', pushIsOn());
+      if (b.disabled) return;
+      const on = !pushIsOn(), show = v => { b.setAttribute('aria-checked', v); $('.sw', b).classList.toggle('on', v); };
+      show(on); b.disabled = true;   // l'interrupteur bouge tout de suite, il revient si ça échoue
+      if (on) await enablePush(); else await disablePush();
+      show(pushIsOn()); b.disabled = false;
       return;
     }
     if (b.dataset.set === 'anim') {
-      setAnim(!animOn());
-      b.setAttribute('aria-checked', animOn());
-      $('.sw', b).classList.toggle('on', animOn());
+      const on = !animOn();
+      b.setAttribute('aria-checked', on);
+      $('.sw', b).classList.toggle('on', on);
+      requestAnimationFrame(() => setTimeout(() => setAnim(on)));   // l'interrupteur bouge avant le travail
       return;
     }
     if (b.dataset.lang) {
       if (b.dataset.lang === LANG) return;
       setLang(b.dataset.lang);
       $$('[data-lang]', sh).forEach(x => x.classList.toggle('on', x === b));
-      render();   // les dates et les montants de la page derrière
+      requestAnimationFrame(() => setTimeout(render));   // les dates et les montants de la page derrière
       return;
     }
     if (b.dataset.set === 'dev') {
       if (devOn()) localStorage.removeItem('devMode'); else localStorage.setItem('devMode', '1');
       b.setAttribute('aria-checked', devOn());
       $('.sw', b).classList.toggle('on', devOn());
-      if (!devOn()) checkUnlocks(true);
-      if (S.view === 'bilan') renderBilan();
+      requestAnimationFrame(() => setTimeout(() => { if (!devOn()) checkUnlocks(true); if (S.view === 'bilan') renderBilan(); }));
       return;
     }
     if (b.dataset.set === 'login') { await closeSheet(); loginSheet(); return; }
