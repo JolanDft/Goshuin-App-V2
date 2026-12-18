@@ -103,7 +103,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.67';
+const APP_VERSION = '2.68';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -1871,7 +1871,6 @@ async function enablePush() {
   try {
     if (await Notification.requestPermission() !== 'granted') { toast('Notifications refusées'); return; }
     await subscribePush();
-    toast('Notifications activées');
   } catch (e) { toast('Notifications indisponibles pour l\'instant'); console.warn(e); }
 }
 // déjà autorisé : on garde l'abonnement à jour (nouvelle langue, nouveau compte…)
@@ -1881,6 +1880,18 @@ function refreshPush() {
   pushChecked = true;
   subscribePush().catch(() => { pushChecked = false; });
 }
+
+// Une seule fois après l'arrivée des notifications : on propose de les activer (bouton « Activer » = accord de l'utilisateur,
+// iOS n'accepte la demande d'autorisation qu'après un toucher)
+function askPushOnce() {
+  if (localStorage.getItem('pushAsked') || pushIsOn() || !pushOK() || (isIOS && !standalone()) || Notification.permission !== 'default') return;
+  if (sheets.length) { setTimeout(askPushOnce, 4000); return; }   // une autre fenêtre est ouverte : on attend
+  localStorage.setItem('pushAsked', '1');
+  const sh = openSheet(`<div class="dialog-body push-ask"><span class="push-bell">${BELL_SVG}</span><h2>Notifications</h2><p>Demandes d'ami</p>
+    <div class="btn-col"><button class="btn primary" data-push-yes>Activer</button><button class="btn ghost" data-close>Plus tard</button></div></div>`, 'dialog');
+  $('[data-push-yes]', sh).addEventListener('click', async () => { await enablePush(); closeSheet(); });
+}
+const BELL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
 
 // Demandes d'ami : vérifiées toutes les 30 s et au retour dans l'app, sans relancer
 let frKnown = null;
@@ -3600,6 +3611,7 @@ async function start() {
     const code = localStorage.getItem('pendingFriend');
     if (code && st.profile) { localStorage.removeItem('pendingFriend'); addFriendSheet(code); }
     if (S.view === 'bilan') renderBilan();
+    if (st.profile) setTimeout(askPushOnce, 2500);
   });
   setInterval(() => { if (!document.hidden) refreshAccount(); }, 60e3);
   cloud.onSaved(() => toast('Collection sauvegardée en ligne ✓'));

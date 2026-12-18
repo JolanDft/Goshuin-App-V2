@@ -8,7 +8,7 @@ export let LOC = locOf(LANG);
 const D = {
   'Profil privé': 'Private profile', 'Anonyme': 'Anonymous',
   'Triple page': 'Triple page',
-  'Notifications': 'Notifications',
+  'Notifications': 'Notifications', 'Demandes d\'ami': 'Friend requests', 'Activer': 'Turn on', 'Plus tard': 'Later',
   'Activer les notifications': 'Turn on notifications', 'Notifications activées': 'Notifications on', 'Notifications refusées': 'Notifications blocked', 'Notifications indisponibles pour l\'instant': 'Notifications unavailable for now', 'Ajoute d\'abord l\'app à l\'écran d\'accueil': 'First add the app to your Home Screen',
   'Social': 'Social', 'Préfectures': 'Prefectures', 'Goshuins': 'Goshuins',
   'Appareil photo': 'Camera', 'Galerie': 'Gallery',
@@ -110,7 +110,7 @@ const SLN = (n, f) => { const m = n % 100; return `${n} ${m === 1 ? f[0] : m ===
 const SL = {
   'Profil privé': 'Zasebni profil', 'Anonyme': 'Anonimno',
   'Triple page': 'Trojna stran',
-  'Notifications': 'Obvestila',
+  'Notifications': 'Obvestila', 'Demandes d\'ami': 'Prošnje za prijateljstvo', 'Activer': 'Vklopi', 'Plus tard': 'Pozneje',
   'Activer les notifications': 'Vklopi obvestila', 'Notifications activées': 'Obvestila vklopljena', 'Notifications refusées': 'Obvestila zavrnjena', 'Notifications indisponibles pour l\'instant': 'Obvestila trenutno niso na voljo', 'Ajoute d\'abord l\'app à l\'écran d\'accueil': 'Najprej dodaj aplikacijo na začetni zaslon',
   'Social': 'Skupnost', 'Préfectures': 'Prefekture', 'Goshuins': 'Goshuini',
   'Appareil photo': 'Kamera', 'Galerie': 'Galerija',
