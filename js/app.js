@@ -104,7 +104,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.78';
+const APP_VERSION = '2.79';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -166,7 +166,15 @@ window.addEventListener('scroll', settleSoon, { passive: true });
 window.visualViewport?.addEventListener('resize', settleSoon);
 // Recherche de l'Explorer : à chaque frappe iOS fait glisser toute la page sous le clavier. Cette page ne défile jamais
 // (seule la liste défile) : tant que le champ est actif, elle reste en haut.
-const pinTop = () => { if (document.activeElement?.id === 'q' && (scrollY || window.visualViewport?.offsetTop)) window.scrollTo(0, 0); };
+// Si iOS a quand même fait glisser la zone visible (en effaçant), l'Explorer la suit pour que la barre reste sous les yeux.
+const pinTop = () => {
+  const on = document.activeElement?.id === 'q';
+  if (on && scrollY) window.scrollTo(0, 0);
+  const off = on ? Math.max(0, Math.round(window.visualViewport?.offsetTop || 0)) : 0;
+  const v = document.querySelector('.view-explore');
+  if (v) v.style.transform = off ? `translateY(${off}px)` : '';
+};
+document.addEventListener('focusout', () => setTimeout(pinTop, 50));
 window.addEventListener('scroll', pinTop, { passive: true });
 window.visualViewport?.addEventListener('scroll', pinTop);
 window.visualViewport?.addEventListener('resize', pinTop);
