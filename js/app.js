@@ -1,5 +1,5 @@
 import * as db from './db.js';
-import { PREFECTURES, matchPrefecture, ITEMS, KINDS, TOAT_MAX, cleanName, cleanCity, romajiOf, isForeign, isCJK, kmBetween, mergePlaces, readName } from './data.js';
+import { PREFECTURES, matchPrefecture, ITEMS, KINDS, TOAT_MAX, cleanName, cleanCity, romajiOf, isForeign, isCJK, kmBetween, mergePlaces, samePlace, readName } from './data.js';
 import { JAPAN_VIEWBOX, INSET, PREF_PATHS, PREF_BOUNDS } from './japan-map.js';
 import { editPhoto as openEditor } from './editor.js';
 import { mountAccordion } from './book3d.js';
@@ -104,7 +104,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.77';
+const APP_VERSION = '2.78';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -687,6 +687,8 @@ function swipeBack(view) {
   view.addEventListener('touchend', end);
   view.addEventListener('touchcancel', end);
 }
+
+async function closeAll() { while (sheets.length) await closeSheet(); }
 
 function closeSheet() {
   return new Promise(res => {
@@ -2398,6 +2400,7 @@ function settingsSheet() {
     <div class="sheet-body">
       <section class="set-sec">
         <button type="button" class="set-toggle" data-set="anim" role="switch" aria-checked="${animOn()}"><span>Animations</span><i class="sw${animOn() ? ' on' : ''}"></i></button>
+        <button type="button" class="set-toggle" data-set="rtl" role="switch" aria-checked="${bookRtl()}"><span>Carnets en sens japonais</span><i class="sw${bookRtl() ? ' on' : ''}"></i></button>
         <div class="set-acct"></div>
         <div class="set-lang"><span>Langue</span><div class="lang-seg">${[['fr', '🇫🇷', 'Français'], ['en', '🇬🇧', 'English'], ['sl', '🇸🇮', 'Slovenščina']].map(([k, f, v]) => `<button type="button" data-set="lang" data-lang="${k}" class="${LANG === k ? 'on' : ''}" aria-label="${v}" data-notr>${f}</button>`).join('')}</div></div>
       </section>
@@ -2436,6 +2439,14 @@ function settingsSheet() {
       b.setAttribute('aria-checked', on);
       $('.sw', b).classList.toggle('on', on);
       requestAnimationFrame(() => setTimeout(() => setAnim(on)));   // l'interrupteur bouge avant le travail
+      return;
+    }
+    if (b.dataset.set === 'rtl') {
+      const on = !bookRtl();
+      if (on) localStorage.removeItem('bookDir'); else localStorage.setItem('bookDir', 'ltr');
+      b.setAttribute('aria-checked', on);
+      $('.sw', b).classList.toggle('on', on);
+      if (S.view === 'book') renderBook();
       return;
     }
     if (b.dataset.lang) {
@@ -2619,6 +2630,8 @@ function setupShelf(shelf) {
 }
 
 let bookView = null;
+// Sens japonais (droite → gauche) par défaut ; l'autre sens se choisit dans les Paramètres
+const bookRtl = () => localStorage.getItem('bookDir') !== 'ltr';
 async function renderBook() {
   const el = $('.view-book');
   const b = S.purchases.find(p => p.id === S.detailId && p.item === 'goshuincho');
@@ -2651,6 +2664,7 @@ async function renderBook() {
   if (fi > 0 && pages[fi].half === 'L') fi += 0.5;
   bookView = mountAccordion($('.book-stage', el), pages, {
     start: fi > 0 ? fi : null,
+    rtl: bookRtl(),
     photoURL: id => thumbURL(id, 900),
     onChange: i => {
       const g = pages[i]?.g;
@@ -2830,10 +2844,10 @@ function addFlow() {
       <button type="button" class="add-manual">Créer sans recherche</button>
     </div>`, 'tall');
   const input = $('input', sh), mine = $('.add-mine', sh), osm = $('.add-osm', sh);
-  let rs = [], token = 0;
+  let rs = [], token = 0, found = [];
   const paintMine = () => {
     const ks = input.value.trim().length < 2 ? [] : queryParts(input.value).map(normName).filter(k => k.length >= 2);
-    const found = !ks.length ? [] : S.temples.filter(t => { const n = normName([t.name, t.nameJp, t.city].join(' ')); return ks.some(k => n.includes(k)); }).slice(0, 6);
+    found = !ks.length ? [] : S.temples.filter(t => { const n = normName([t.name, t.nameJp, t.city].join(' ')); return ks.some(k => n.includes(k)); }).slice(0, 6);
     mine.innerHTML = found.length ? `<span class="flabel">Déjà visités</span>${found.map(t => `
       <button type="button" class="add-row" data-mine="${t.id}">
         ${t.photoId ? `<span class="add-thumb"><img data-photo="${t.photoId}" alt=""></span>` : `<span class="add-thumb seal">${kindMark(t.kind)}</span>`}
@@ -2855,12 +2869,15 @@ function addFlow() {
     try {
       rs = near && q.length < 2 ? await templesAround(at) : await searchTemples(q, at);
       if (tok !== token) return;
-      const paint = () => { osm.innerHTML = rs.length ? `<span class="flabel">${label}</span>${rs.map((r, n) => `
+      const paint = () => {
+        // un lieu déjà visité, déjà montré au-dessus, ne revient pas ici
+        const shown = rs.map((r, n) => [r, n]).filter(([r]) => !found.some(t => hasLL(t) && samePlace(t, r)));
+        osm.innerHTML = shown.length ? `<span class="flabel">${label}</span>${shown.map(([r, n]) => `
         <button type="button" class="add-row" data-osm="${n}">
           <span class="add-thumb seal">${kindMark(r.kind || 'tera')}</span>
           <span class="add-txt"><b>${esc(r.name || r.label)}</b><small>${whereTxt(r)}</small></span>
           ${r.km != null ? `<span class="add-km">${kmTxt(r.km)}</span>` : ''}
-        </button>`).join('')}` : `<span class="flabel">${label}</span><p class="muted small pad-s">Aucun résultat.</p>`; };
+        </button>`).join('')}` : rs.length ? '' : `<span class="flabel">${label}</span><p class="muted small pad-s">Aucun résultat.</p>`; };
       paint();
       // romaji des lieux connus seulement en kanji : Wikidata (sûr) et lecture du nom, en même temps ; Wikidata a le dernier mot
       const kanjiOnly = rs.filter(r => !r.name && r.nameJp), noLink = rs.filter(r => r.nameJp && !r.wikidata && !r.commons);
@@ -2881,9 +2898,9 @@ function addFlow() {
       if (p.fromWd) {
         try { const rv = await Promise.race([reversePlace(p.lat, p.lng), new Promise(r => setTimeout(r, 4000))]); if (rv) p = { ...p, prefecture: rv.prefecture || p.prefecture, city: rv.city, address: rv.address }; } catch {}
       }
-      await closeSheet(); templeForm(null, p);
+      templeForm(null, p);   // par-dessus la recherche : la croix y ramène
     }
-    else if (e.target.closest('.add-manual')) { await closeSheet(); templeForm(null, input.value.trim() ? { name: input.value.trim() } : null); }
+    else if (e.target.closest('.add-manual')) { templeForm(null, input.value.trim() ? { name: input.value.trim() } : null); }
   });
   setTimeout(() => input.focus(), 250);
 }
@@ -3031,7 +3048,7 @@ function templeForm(existing, preset = null) {
   sh.addEventListener('click', async e => {
     const b = e.target.closest('button, a');
     if (!b) return;
-    if (b.dataset.goto) { e.preventDefault(); await closeSheet(); location.hash = `#/t/${b.dataset.goto}`; return; }
+    if (b.dataset.goto) { e.preventDefault(); await closeAll(); location.hash = `#/t/${b.dataset.goto}`; return; }
     if (b.dataset.kind) { t.kind = b.dataset.kind; paintKind(); }
     else if (b.dataset.action === 'form-rate') { const v = +b.dataset.value; t.rating = t.rating === v ? 0 : v; paintRating(); }
     else if (b.hasAttribute('data-search')) doSearch();
@@ -3106,7 +3123,7 @@ function templeForm(existing, preset = null) {
     }
     navigator.storage?.persist?.().catch(() => {});
     await load();
-    await closeSheet();
+    await closeAll();
     if (isNew) {
       location.hash = `#/t/${t.id}`;
       setTimeout(() => purchaseForm(t.id), 150);
@@ -3627,11 +3644,24 @@ function endSplash() {
   if (!s) return;
   setTimeout(() => { s.classList.add('go'); setTimeout(() => s.remove(), 700); }, Math.max(0, 750 - performance.now()));
 }
+// Pendant l'écran de lancement : couvertures des carnets, premières photos et photos de profil déjà prêtes (au plus 2,5 s)
+const warm = [];
+function preload() {
+  const img = u => { const i = new Image(); warm.push(i); i.src = u; return i.decode().catch(() => {}); };
+  const ids = [...shelfList().map(b => b.photoIds?.[0]), ...S.temples.slice(0, 10).map(t => t.photoId)].filter(Boolean);
+  const avs = [localStorage.getItem('myAvatar'), ...(soc.friends || []).map(f => f.profile?.avatar)].filter(u => /^https?:/.test(u || ''));
+  return Promise.race([
+    Promise.all([...ids.map(id => thumbURL(id, THUMB_SMALL).then(u => u && img(u))), ...avs.map(img)]),
+    new Promise(r => setTimeout(r, 2500)),
+  ]).catch(() => {});
+}
 async function start() {
   bind();
   await load();
   route();
+  await preload();
   endSplash();
+  cloud.onState(st => { if (st.profile) localStorage.setItem('myAvatar', st.profile.avatar || ''); });
   cloud.setStatsSource(() => ({ ...computeStats(), theme, ...(isPrivate() ? { private: true } : {}) }));
   cloud.onRemoteChange(async () => { await load(true); render(); setTimeout(fixNames, 4000); });
   cloud.onState(() => { refreshAccount(); refreshAcctToggles(); });

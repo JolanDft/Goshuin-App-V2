@@ -60,7 +60,7 @@ const D = {
   // paramètres
   'Saisons': 'Seasons', 'Spéciaux': 'Specials', 'Collection': 'Collection', 'Paysages': 'Landscapes', 'Nuits': 'Nights', 'Fêtes': 'Festivals', 'actif': 'active',
   'Nouveau style': 'New style', 'Mode développeur': 'Developer mode', 'mars – mai': 'Mar – May', 'juin – aout': 'Jun – Aug', 'sept. – nov.': 'Sep – Nov', 'déc. – févr.': 'Dec – Feb',
-  'Style': 'Style', 'Animations': 'Animations', 'Langue': 'Language', 'Train': 'Train', 'Molette': 'Dial', 'Sauvegarde': 'Backup', 'Données': 'Data', 'Exporter': 'Export', 'Importer': 'Import',
+  'Style': 'Style', 'Animations': 'Animations', 'Carnets en sens japonais': 'Japanese reading order', 'Langue': 'Language', 'Train': 'Train', 'Molette': 'Dial', 'Sauvegarde': 'Backup', 'Données': 'Data', 'Exporter': 'Export', 'Importer': 'Import',
   'Tout effacer': 'Erase everything', 'Tout effacer ?': 'Erase everything?', 'Tous les lieux, goshuins et photos seront supprimés de ce téléphone.': 'All places, goshuins and photos will be deleted from this phone.',
   'Collection effacée': 'Collection erased', 'Jamais sauvegardé': 'Never backed up', 'Sauvegardé aujourd\'hui': 'Backed up today', 'Préparation de la sauvegarde…': 'Preparing backup…',
   'Sauvegarde exportée': 'Backup exported', 'Importer la sauvegarde': 'Import backup', 'Import en cours…': 'Importing…', 'Import terminé': 'Import complete', 'Erreur de sauvegarde': 'Backup error',
@@ -156,7 +156,7 @@ const SL = {
   'Synchronisé': 'Sinhronizirano', 'Synchronisation…': 'Sinhronizacija…', 'Hors ligne': 'Brez povezave', 'Erreur de synchronisation': 'Napaka pri sinhronizaciji', 'Collection sauvegardée en ligne ✓': 'Zbirka shranjena na spletu ✓',
   'Saisons': 'Letni časi', 'Spéciaux': 'Posebni', 'Collection': 'Zbirka', 'Paysages': 'Pokrajine', 'Nuits': 'Noči', 'Fêtes': 'Praznovanja', 'actif': 'aktivno',
   'Nouveau style': 'Nov slog', 'Mode développeur': 'Razvijalski način', 'mars – mai': 'mar. – maj', 'juin – aout': 'jun. – avg.', 'sept. – nov.': 'sep. – nov.', 'déc. – févr.': 'dec. – feb.',
-  'Style': 'Slog', 'Animations': 'Animacije', 'Langue': 'Jezik', 'Train': 'Vlak', 'Molette': 'Kolo', 'Sauvegarde': 'Varnostna kopija', 'Données': 'Podatki', 'Exporter': 'Izvozi', 'Importer': 'Uvozi',
+  'Style': 'Slog', 'Animations': 'Animacije', 'Carnets en sens japonais': 'Japonski vrstni red', 'Langue': 'Jezik', 'Train': 'Vlak', 'Molette': 'Kolo', 'Sauvegarde': 'Varnostna kopija', 'Données': 'Podatki', 'Exporter': 'Izvozi', 'Importer': 'Uvozi',
   'Tout effacer': 'Izbriši vse', 'Tout effacer ?': 'Izbrišem vse?', 'Tous les lieux, goshuins et photos seront supprimés de ce téléphone.': 'Vsi kraji, goshuini in fotografije bodo izbrisani s tega telefona.',
   'Collection effacée': 'Zbirka izbrisana', 'Jamais sauvegardé': 'Še nikoli shranjeno', 'Sauvegardé aujourd\'hui': 'Shranjeno danes', 'Préparation de la sauvegarde…': 'Pripravljam varnostno kopijo…',
   'Sauvegarde exportée': 'Varnostna kopija izvožena', 'Importer la sauvegarde': 'Uvozi varnostno kopijo', 'Import en cours…': 'Uvažam…', 'Import terminé': 'Uvoz končan', 'Erreur de sauvegarde': 'Napaka varnostne kopije',

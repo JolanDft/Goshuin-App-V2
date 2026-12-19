@@ -6,11 +6,13 @@ const DEG = Math.PI / 180;
 const FOLD = 58;          // pliure des pages voisines (degrés) quand le carnet est ouvert
 const CLOSED = 88;        // pliure quand le carnet est fermé (pages presque de profil)
 
-export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start = null }) {
+export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start = null, rtl = false }) {
+  // rtl : sens japonais, la couverture à droite et les pages qui avancent vers la gauche (même pliage, vu dans un miroir)
+  const dir = rtl ? -1 : 1;
   const RANGE = 2.2;   // pages dessinées de part et d'autre de la page regardée
   stage.innerHTML = `<div class="acc-floor"></div><div class="acc"><div class="acc-strip">${pages.map((p, i) => `
     <div class="acc-panel ${p.cls || ''}" data-i="${i}">
-      <div class="acc-face acc-front${p.half ? ' half-' + p.half : ''}"${p.photoId ? ` data-src="${p.photoId}"` : ''}></div>
+      <div class="acc-face acc-front${p.half ? ' half-' + (rtl ? { L: 'R', R: 'L' }[p.half] : p.half) : ''}"${p.photoId ? ` data-src="${p.photoId}"` : ''}></div>
       <div class="acc-face acc-back"></div>
       <div class="acc-shade"></div>
     </div>`).join('')}</div></div>`;
@@ -31,7 +33,7 @@ export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start 
     const r = stage.getBoundingClientRect();
     H = Math.min(r.height * 0.72, (r.width * 0.5) * 16 / 11);
     W = H * 11 / 16;
-    panels.forEach(p => { p.style.width = W + 'px'; p.style.height = H + 'px'; p.style.marginTop = (-H / 2) + 'px'; });
+    panels.forEach(p => { p.style.width = W + 'px'; p.style.height = H + 'px'; p.style.marginTop = (-H / 2) + 'px'; p.style.transformOrigin = rtl ? '100% 50%' : ''; });
   };
 
   // Goshuin double page : deux pages (moitié gauche, moitié droite) qui restent à plat ensemble
@@ -62,10 +64,10 @@ export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start 
     const cx = c0.x + (c1.x - c0.x) * fr, cz = c0.z + (c1.z - c0.z) * fr;
     pos.forEach((p, i) => {
       const el = panels[i];
-      el.style.transform = `translate3d(${p.x - cx}px, 0, ${p.z - cz}px) rotateY(${p.phi}deg)`;
+      el.style.transform = `translate3d(${rtl ? cx - p.x - W : p.x - cx}px, 0, ${p.z - cz}px) rotateY(${dir * p.phi}deg)`;
       const s = Math.sin(Math.abs(p.phi) * DEG);
       el.querySelector('.acc-shade').style.opacity = (0.5 * s).toFixed(3);
-      el.classList.toggle('left', p.phi < 0);
+      el.classList.toggle('left', dir * p.phi < 0);
       el.style.visibility = Math.abs(i - f) > RANGE ? 'hidden' : 'visible';
     });
     onChange?.(Math.round(f), open);
@@ -104,7 +106,7 @@ export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start 
     const now = performance.now();
     drag.v = (e.clientX - drag.lastX) / Math.max(1, now - drag.lastT);
     drag.lastX = e.clientX; drag.lastT = now;
-    f = clampF(drag.f0 - dx / (W * 0.9));
+    f = clampF(drag.f0 - dir * dx / (W * 0.9));
     layout();
   });
   const end = () => {
@@ -117,7 +119,7 @@ export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start 
       else if (i != null) onTap?.(i);
       return;
     }
-    goTo(f - d.v * 220 / W);
+    goTo(f - dir * d.v * 220 / W);
   };
   stage.addEventListener('pointerup', end);
   stage.addEventListener('pointercancel', end);
@@ -127,14 +129,14 @@ export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start 
     e.preventDefault();
     if (openTarget < 1) { openTarget = 1; kick(); }
     target = null;
-    f = clampF(f + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / 400);
+    f = clampF(f + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? dir * e.deltaX : e.deltaY) / 400);
     layout();
     clearTimeout(wheelT);
     wheelT = setTimeout(() => goTo(f), 140);
   }, { passive: false });
   const key = e => {
-    if (e.key === 'ArrowRight') goTo(Math.round(f) + 1);
-    else if (e.key === 'ArrowLeft') goTo(Math.round(f) - 1);
+    if (e.key === 'ArrowRight') goTo(Math.round(f) + dir);
+    else if (e.key === 'ArrowLeft') goTo(Math.round(f) - dir);
   };
   window.addEventListener('keydown', key);
   const onResize = () => { size(); layout(); };
