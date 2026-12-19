@@ -753,7 +753,7 @@ button.acc-card { cursor: pointer; }
 .u-state.bad { color: #d64545; }
 .pf-more { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 16px; }
 .btn.pf-del { color: #d0342c; }
-:root:is([data-theme="aki"], [data-theme="hotaru"], [data-theme="neo"], [data-theme="tanabata"], [data-theme="yuyake"], [data-theme="pachinko"], [data-theme="matsuri"], [data-theme="yozakura"], [data-theme="toro"], [data-theme="kitsune"], [data-theme="juhyo"], [data-theme="tottori"], [data-theme="sakurajima"]) .btn.pf-del { color: #ff8a80; }
+:root:is([data-theme="aki"], [data-theme="hotaru"], [data-theme="neo"], [data-theme="tanabata"], [data-theme="yuyake"], [data-theme="pachinko"], [data-theme="kintsugi"], [data-theme="matsuri"], [data-theme="yozakura"], [data-theme="toro"], [data-theme="kitsune"], [data-theme="juhyo"], [data-theme="tottori"], [data-theme="sakurajima"]) .btn.pf-del { color: #ff8a80; }
 .fr-hero .acc-at { margin-top: -6px; }
 /* Interrupteur Animations */
 .set-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
@@ -1324,6 +1324,42 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 :is([data-theme="juhyo"], [data-theme="tottori"], [data-theme="sakurajima"]) :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { color: var(--ink); text-shadow: 0 1px 3px var(--bg), 0 0 12px var(--bg); }
 :is([data-theme="juhyo"], [data-theme="tottori"], [data-theme="sakurajima"]) .d-info { --ink-2: var(--ink); text-shadow: 0 0 2px var(--bg), 0 1px 3px var(--bg), 0 0 5px var(--bg), 0 0 12px var(--bg); }
 :is([data-theme="biei"], [data-theme="arashiyama"], [data-theme="iya"]) :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { text-shadow: 0 0 4px var(--bg), 0 0 12px var(--bg); }
+
+/* ---------- Styles ultimes : les 47 préfectures ---------- */
+[data-theme="kintsugi"] {
+  --bg: #060a24; --bg-2: #121a48; --card: rgba(16,22,62,.86); --ink: #fff0d0; --ink-2: #d8c8a4; --line: rgba(240,200,112,.28);
+  --accent: #f0c870; --accent-2: #c8902e; --accent-soft: #2e2a50; --gold: #f0c870; --gold-soft: #2a2648; --on-accent: #1a1206;
+  --shadow: 0 8px 26px rgba(0,0,0,.5); --shadow-s: 0 2px 10px rgba(0,0,0,.4); --glass: rgba(14,18,54,.94);
+  --paper: linear-gradient(180deg, #04061a 0, #0c1238 50%, #060a24 100%);
+  color-scheme: dark;
+}
+.theme-swatch.t-kintsugi i { background: url(../img/styles/kintsugi.jpg) center / cover; }
+[data-theme="kintsugi"] .page-title { background: linear-gradient(90deg, #c8902e, #fff0d0 45%, #f0c870 60%, #c8902e); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-theme="kintsugi"] .page-title .seal, [data-theme="kintsugi"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
+[data-theme="kintsugi"] .page-title .seal { color: var(--accent); }
+[data-theme="kintsugi"] .fab { background: radial-gradient(circle at 50% 70%, #ffe0a0, #c8902e); color: var(--on-accent); box-shadow: 0 0 0 2px #be242e, 0 0 22px rgba(240,200,112,.7), 0 8px 24px rgba(0,0,0,.4); }
+[data-theme="kintsugi"] .b-money { background: linear-gradient(120deg, #141a44, #be242e, #c8902e, #f0c870); color: #fff8e8; }
+[data-theme="kintsugi"] .btn.primary, [data-theme="kintsugi"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
+[data-theme="kintsugi"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
+[data-theme="kintsugi"] .tab.on { color: var(--accent); text-shadow: 0 0 10px #f0c87099; }
+[data-theme="shuin"] {
+  --bg: #f5efe2; --bg-2: #ebe2cf; --card: rgba(252,248,238,.9); --ink: #2a2420; --ink-2: #6d6255; --line: rgba(120,90,60,.2);
+  --accent: #c8371d; --accent-2: #9e2814; --accent-soft: #f6dcd2; --gold: #c89a40; --gold-soft: #f2e4c4; --on-accent: #fff8ee;
+  --shadow: 0 8px 24px rgba(90,60,30,.14); --shadow-s: 0 2px 8px rgba(90,60,30,.1); --glass: rgba(250,246,236,.94);
+  --paper: linear-gradient(180deg, #f5efe2, #efe6d4);
+  color-scheme: light;
+}
+.theme-swatch.t-shuin i { background: url(../img/styles/shuin.jpg) center / cover; }
+[data-theme="shuin"] .page-title { background: linear-gradient(90deg, #2a2420, #c8371d 45%, #2a2420); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-theme="shuin"] .page-title .seal, [data-theme="shuin"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
+[data-theme="shuin"] .page-title .seal { background: #c8371d; color: #f5efe2; border-color: #c8371d; }
+[data-theme="shuin"] .fab { background: linear-gradient(150deg, #d8482a, #9e2814); color: var(--on-accent); box-shadow: 0 0 0 3px #f5efe2, 0 8px 24px rgba(158,40,20,.3); }
+[data-theme="shuin"] .b-money { background: linear-gradient(120deg, #9e2814, #c8371d, #d6aa50, #c8371d); color: #fff8ee; }
+[data-theme="shuin"] .btn.primary, [data-theme="shuin"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
+[data-theme="shuin"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
+[data-theme="kintsugi"] :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { color: var(--ink); text-shadow: 0 1px 3px var(--bg), 0 0 12px var(--bg); }
+[data-theme="kintsugi"] .d-info { --ink-2: var(--ink); text-shadow: 0 0 2px var(--bg), 0 1px 3px var(--bg), 0 0 5px var(--bg), 0 0 12px var(--bg); }
+[data-theme="shuin"] :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { text-shadow: 0 0 4px var(--bg), 0 0 12px var(--bg); }
 
 /* Le texte posé directement sur la scène reste lisible */
 :is([data-theme="toro"], [data-theme="kitsune"]) :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { color: var(--ink); text-shadow: 0 1px 3px #0b0c2c, 0 0 12px #0b0c2c; }

@@ -1,9 +1,9 @@
 // Service worker : l'app fonctionne hors connexion après la première ouverture.
-const VERSION = 'gv2-124';
+const VERSION = 'gv2-125';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'js/app.js', 'js/db.js', 'js/data.js', 'js/japan-map.js', 'js/editor.js', 'js/book3d.js', 'js/fx.js', 'js/cloud.js', 'js/seasons.js', 'js/paliers.js', 'js/regions.js', 'js/i18n.js', 'js/onyomi.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'img/torii.svg',
-  ...'sakura natsu aki fuyu okinawa fujisan sumie ajisai kinpaku hotaru neo tanabata yuyake koi pachinko matsuri yozakura fujidana toro kitsune biei juhyo arashiyama tottori iya sakurajima'.split(' ').map(k => `img/styles/${k}.jpg`),
+  ...'sakura natsu aki fuyu okinawa fujisan sumie ajisai kinpaku hotaru neo tanabata yuyake koi pachinko matsuri yozakura fujidana toro kitsune biei juhyo arashiyama tottori iya sakurajima kintsugi shuin'.split(' ').map(k => `img/styles/${k}.jpg`),
 ];
 // Bibliothèques et polices (adresses à version fixe) : gardées d'une version de l'app à l'autre
 const LIBS = 'gv2-libs';

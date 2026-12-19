@@ -2,6 +2,7 @@
    Tottori (Chugoku), Iya (Shikoku), Sakurajima (Kyushu). Kanto, Chubu et Okinawa gardent Neo Tokyo, Fuji-san et Okinawa (seasons.js).
    Comme paliers.js : le décor fixe est dessiné une seule fois, seul ce qui bouge est repeint à chaque image. */
 import { g, W, H, gust, cached, sprite } from './seasons.js';
+import { PREF_PATHS } from './japan-map.js';
 
 const TAU = Math.PI * 2;
 // dans cached() Math.random est remplacé par un générateur fixe : le décor est toujours le même
@@ -299,5 +300,112 @@ export const sakurajima = {
     // cendre fine qui tombe
     g.fillStyle = 'rgba(200,160,150,.35)';
     for (let i = 0; i < 40; i++) g.fillRect((rnd(i) * W + Math.sin(t * 0.3 + i) * 10 + gust * 40) % W, (rnd(i + 1) * H + t * (8 + rnd(i + 2) * 10)) % H, 1.6, 1.6);
+  },
+};
+
+/* ---------- Styles ultimes (un goshuin dans chacune des 47 préfectures) : le Japon entier, dans son orientation normale ---------- */
+// carte des préfectures de l'app (viewBox 600 x 560, Okinawa dans son cadre en haut à gauche)
+const JP = () => { const k = (W - 12) / 600; return { k, ox: (W - 600 * k) / 2, oy: H * 0.47 - 280 * k }; };
+let JPP = null;
+const jpPaths = () => JPP || (JPP = Object.entries(PREF_PATHS).map(([id, d]) => {
+  // centre du plus grand morceau (pas des îles lointaines, comme celles de Tokyo)
+  const parts = d.split('M').filter(Boolean).map(s => s.match(/-?\d+\.?\d*/g).map(Number));
+  const big = parts.reduce((a, b) => (b.length > a.length ? b : a));
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < big.length; i += 2) { x0 = Math.min(x0, big[i]); x1 = Math.max(x1, big[i]); y0 = Math.min(y0, big[i + 1]); y1 = Math.max(y1, big[i + 1]); }
+  return { id, p: new Path2D(d), c: [(x0 + x1) / 2, (y0 + y1) / 2], r: Math.max(x1 - x0, y1 - y0) };
+}));
+const onMap = (x, m, fn) => { x.save(); x.translate(m.ox, m.oy); x.scale(m.k, m.k); fn(); x.restore(); };
+const toScreen = (m, [px, py]) => [m.ox + px * m.k, m.oy + py * m.k];
+const sud = () => [...jpPaths()].sort((a, b) => (b.c[1] - a.c[1]) || (a.c[0] - b.c[0]));   // du sud au nord
+
+/* Kintsugi : l'archipel en fils d'or sur la mer de nuit, devant le soleil rouge ; les préfectures s'allument du sud au nord */
+export const kintsugi = {
+  // poussière d'or qui monte doucement
+  max: 34,
+  spawn: (p, first) => Object.assign(p, { x: rr(0, W), y: first ? rr(0, H) : H + 4, v: rr(6, 16), r: rr(0.5, 1.6), ph: rr(0, 6.3), a: rr(0.3, 0.8) }),
+  update: (p, dt, t) => { p.y -= p.v * dt; p.x += (Math.sin(t * 0.6 + p.ph) * 6 + gust * 60) * dt; return p.y > -6; },
+  draw: p => { g.globalAlpha = p.a; g.fillStyle = '#ffd68c'; g.beginPath(); g.arc(p.x, p.y, p.r, 0, TAU); g.fill(); g.globalAlpha = 1; },
+  back(t) {
+    const m = JP(), P = jpPaths();
+    fond('ki', x => {
+      x.fillStyle = lin(x, 0, H, [[0, '#04061a'], [0.5, '#0c1238'], [1, '#060a24']]); x.fillRect(0, 0, W, H);
+      for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(255,255,255,${rr(0.1, 0.8)})`; x.beginPath(); x.arc(rr(0, W), rr(0, H), rr(0.3, 1.1), 0, TAU); x.fill(); }
+      // vagues seigaiha très pâles
+      x.strokeStyle = 'rgba(232,192,112,.07)'; x.lineWidth = 1;
+      for (let y = 0, row = 0; y < H + 30; y += 14, row++) for (let px = (row % 2) * 16; px < W + 32; px += 32) for (let r = 16; r > 3; r -= 5) { x.beginPath(); x.arc(px, y, r, Math.PI, 0); x.stroke(); }
+      // soleil rouge derrière l'archipel
+      const sx = m.ox + 420 * m.k, sy = m.oy + 230 * m.k, sr = Math.min(W * 0.36, 160);
+      glow(x, sx, sy, sr * 2.2, '200,40,50', 0.35); x.fillStyle = 'rgba(190,36,46,.55)'; x.beginPath(); x.arc(sx, sy, sr, 0, TAU); x.fill();
+      // laque sombre, liserés d'or, cadre d'Okinawa
+      onMap(x, m, () => {
+        P.forEach(q => { x.fillStyle = '#141a44'; x.fill(q.p); });
+        x.shadowColor = 'rgba(255,200,110,.9)'; x.shadowBlur = 6; x.strokeStyle = '#f0c870'; x.lineWidth = 1.05 / m.k;
+        P.forEach(q => x.stroke(q.p));
+        x.shadowBlur = 0; x.setLineDash([3 / m.k, 4 / m.k]); x.strokeStyle = 'rgba(240,200,112,.5)'; x.strokeRect(20, 155, 97, 79);
+      });
+    });
+    const S = sud(), lamp = halo('255,190,110');
+    // chaque préfecture respire, une vague de lumière remonte du sud au nord
+    g.save(); g.globalCompositeOperation = 'lighter';
+    S.forEach((q, i) => { const [x, y] = toScreen(m, q.c), w = Math.max(0, Math.sin(t * 0.9 - i * 0.16)), r = Math.min(16, 5 + q.r * m.k * 0.3); g.globalAlpha = 0.18 + 0.4 * w * w; g.drawImage(lamp, x - r, y - r, 2 * r, 2 * r); });
+    // le shinkansen de lumière : une tête brillante et sa traîne, de Kagoshima à Hokkaido
+    const pts = S.filter(q => q.id !== '47').map(q => toScreen(m, q.c)), n = pts.length - 1, head = (t * 4) % (n + 12);
+    const at = f => { const i = Math.max(0, Math.min(n - 1, Math.floor(f))), u = Math.max(0, Math.min(1, f - i)); return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u]; };
+    const hot = halo('255,236,190');
+    for (let k = 0; k < 14; k++) { const f = head - k * 0.35; if (f < 0 || f > n) continue; const [x, y] = at(f), r = 12 - k * 0.7; g.globalAlpha = 0.9 * (1 - k / 14); g.drawImage(hot, x - r, y - r, 2 * r, 2 * r); }
+    g.restore(); g.globalAlpha = 1;
+  },
+};
+
+/* Shuin : le Japon fait de 47 sceaux vermillon sur washi ; ils se tamponnent un par un, puis le sceau « 完 » */
+const SHU = ['#c8371d', '#d0402a', '#bf3020', '#c93a24'];
+const KANJI = { 1: '北', 2: '青', 3: '岩', 5: '秋', 7: '福', 15: '新', 20: '長', 16: '富', 21: '岐', 22: '静', 28: '兵', 32: '島', 34: '広', 36: '徳', 39: '高', 43: '熊', 46: '鹿', 13: '東' };
+const kan = () => sprite('shK', 80, 80, x => {
+  x.translate(40, 40); x.rotate(-0.06); x.fillStyle = '#c8371d'; x.fillRect(-35, -35, 70, 70); x.strokeStyle = '#f5efe2'; x.lineWidth = 3; x.strokeRect(-30, -30, 60, 60);
+  x.fillStyle = '#f5efe2'; x.font = '700 46px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('完', 0, 2);
+  let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 70; k++) { x.fillStyle = `rgba(245,239,226,${0.3 + r() * 0.5})`; x.beginPath(); x.arc(-35 + r() * 70, -35 + r() * 70, 0.4 + r() * 1.2, 0, TAU); x.fill(); }
+});
+export const shuin = {
+  // feuilles d'or qui tombent en tournoyant
+  max: 10,
+  spawn: (p, first) => Object.assign(p, { x: rr(0, W), y: first ? rr(0, H) : -10, w: rr(3, 10), vy: rr(10, 22), rot: rr(0, 6.3), vr: rr(-1.5, 1.5), flip: rr(0, 6.3), vf: rr(1, 2.5), a: rr(0.4, 0.75) }),
+  update: (p, dt, t) => { p.y += p.vy * dt; p.x += (Math.sin(t * 0.7 + p.rot) * 8 + gust * 70) * dt; p.rot += p.vr * dt; p.flip += p.vf * dt; return p.y < H + 12; },
+  draw: p => { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(Math.cos(p.flip), 1); g.globalAlpha = p.a; g.fillStyle = '#d6aa50'; g.fillRect(-p.w / 2, -p.w / 3, p.w, p.w * 0.66); g.restore(); },
+  back(t) {
+    const m = JP(), P = jpPaths();
+    fond('sh', x => {
+      x.fillStyle = '#f5efe2'; x.fillRect(0, 0, W, H);
+      for (let i = 0; i < W * H / 120; i++) { x.fillStyle = `rgba(140,110,70,${rr(0.02, 0.07)})`; x.fillRect(rr(0, W), rr(0, H), rr(1, 3), rr(0.5, 1.5)); }
+      for (let i = 0; i < 220; i++) { x.strokeStyle = `rgba(150,120,80,${rr(0.04, 0.1)})`; x.lineWidth = 0.5; const px = rr(0, W), py = rr(0, H), a = rr(0, TAU), l = rr(6, 22); x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + Math.cos(a + 0.5) * l / 2, py + Math.sin(a + 0.5) * l / 2, px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); }
+      for (let i = 0; i < 22; i++) { x.save(); x.translate(rr(0, W), rr(0, H)); x.rotate(rr(0, TAU)); x.fillStyle = `rgba(214,170,80,${rr(0.35, 0.7)})`; const w = rr(3, 12); x.fillRect(-w / 2, -w / 3, w, w * 0.66); x.restore(); }
+      // grand ensō à l'encre et 日本 au pinceau, très pâles
+      x.strokeStyle = 'rgba(30,26,22,.09)'; x.lineWidth = 24; x.beginPath(); x.arc(W * 0.55, m.oy + 290 * m.k, Math.min(W * 0.46, 190), -1.2, 4.6); x.stroke();
+      x.fillStyle = 'rgba(30,26,22,.07)'; x.font = '700 120px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'; x.fillText('日', W * 0.04, H * 0.82); x.fillText('本', W * 0.36, H * 0.82);
+      x.fillStyle = 'rgba(30,26,22,.75)'; x.font = '20px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'; ['四', '十', '七'].forEach((c, i) => x.fillText(c, W - 40, m.oy + 330 * m.k + 40 + i * 26));
+      onMap(x, m, () => { x.setLineDash([3 / m.k, 4 / m.k]); x.strokeStyle = 'rgba(30,26,22,.35)'; x.lineWidth = 1 / m.k; x.strokeRect(20, 155, 97, 79); });
+    });
+    // les sceaux, dessinés une fois : vermillon irrégulier, papier qui transparaît, quelques kanji
+    const seals = cached('shS' + W + 'x' + H, x => {
+      onMap(x, m, () => P.forEach((q, i) => {
+        x.fillStyle = SHU[i % 4]; x.globalAlpha = 0.9; x.fill(q.p); x.globalAlpha = 1;
+        x.save(); x.clip(q.p); for (let k = 0; k < 60; k++) { x.fillStyle = `rgba(245,239,226,${rr(0.2, 0.6)})`; x.beginPath(); x.arc(q.c[0] + rr(-1, 1) * q.r, q.c[1] + rr(-1, 1) * q.r, rr(0.3, 1.4), 0, TAU); x.fill(); } x.restore();
+        x.strokeStyle = '#f5efe2'; x.lineWidth = 1.4 / m.k; x.stroke(q.p);
+      }));
+      x.fillStyle = 'rgba(255,248,236,.92)'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      P.forEach(q => { const ch = KANJI[q.id]; if (!ch) return; const [px, py] = toScreen(m, q.c); x.font = `${q.id === '1' ? 26 : 10}px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif`; x.fillText(ch, px, py); });
+    });
+    // à l'ouverture du style, les sceaux se posent un par un du nord au sud, puis « 完 »
+    if (this.st == null) this.st = t;
+    const e = t - this.st, N = [...sud()].reverse(), step = 0.08, done = N.length * step + 0.3;
+    if (e > done) g.drawImage(seals, 0, 0, W, H);
+    else N.forEach((q, i) => {
+      const u = Math.max(0, Math.min(1, (e - i * step) / 0.25)); if (!u) return;
+      const [cx, cy] = toScreen(m, q.c), s = 1 + 0.35 * (1 - u) ** 2;
+      g.save(); g.globalAlpha = u; g.translate(cx, cy); g.scale(s, s); g.translate(-cx, -cy);
+      g.translate(m.ox, m.oy); g.scale(m.k, m.k); g.clip(q.p); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(seals, 0, 0); g.restore();
+    });
+    // le sceau final, avec un petit rebond
+    const u = Math.max(0, Math.min(1, (e - done - 0.2) / 0.3));
+    if (u) { const s = 1 + 0.5 * (1 - u) ** 2, w = 74 * s, x = W - 64, y = m.oy + 560 * m.k + 70; g.globalAlpha = u; g.drawImage(kan(), x - w / 2, y - w / 2, w, w); g.globalAlpha = 1; }
   },
 };
