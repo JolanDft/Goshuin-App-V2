@@ -753,7 +753,7 @@ button.acc-card { cursor: pointer; }
 .u-state.bad { color: #d64545; }
 .pf-more { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 16px; }
 .btn.pf-del { color: #d0342c; }
-:root:is([data-theme="aki"], [data-theme="hotaru"], [data-theme="neo"], [data-theme="tanabata"], [data-theme="yuyake"], [data-theme="pachinko"], [data-theme="matsuri"], [data-theme="yozakura"], [data-theme="toro"], [data-theme="kitsune"]) .btn.pf-del { color: #ff8a80; }
+:root:is([data-theme="aki"], [data-theme="hotaru"], [data-theme="neo"], [data-theme="tanabata"], [data-theme="yuyake"], [data-theme="pachinko"], [data-theme="matsuri"], [data-theme="yozakura"], [data-theme="toro"], [data-theme="kitsune"], [data-theme="juhyo"], [data-theme="tottori"], [data-theme="sakurajima"]) .btn.pf-del { color: #ff8a80; }
 .fr-hero .acc-at { margin-top: -6px; }
 /* Interrupteur Animations */
 .set-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
@@ -1226,6 +1226,104 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
   .viewer img, .peek, .sel-bar { animation-name: fade; }
   .toast, .fr-notif, .fab, .tab-ind { transition-property: opacity; }
 }
+
+/* ---------- Styles des régions ---------- */
+[data-theme="biei"] {
+  --bg: #f3eef6; --bg-2: #e8e2f0; --card: rgba(255,255,255,.9); --ink: #2e3160; --ink-2: #6e6e94; --line: #ddd6ea;
+  --accent: #c8506a; --accent-2: #8a6ab0; --accent-soft: #f6dde4; --gold: #f2b8a0; --gold-soft: #fbe8e2; --on-accent: #fff;
+  --shadow: 0 8px 24px rgba(50,50,90,.13); --shadow-s: 0 2px 10px rgba(50,50,90,.09); --glass: rgba(255,255,255,.92);
+  --paper: linear-gradient(180deg, #a8b6de 0, #e6cfe4 40%, #fde4dc 60%, #f6f4fb 100%);
+  color-scheme: light;
+}
+.theme-swatch.t-biei i { background: url(../img/styles/biei.jpg) center / cover; }
+[data-theme="biei"] .page-title { background: linear-gradient(90deg, #8a6ab0, #c8506a 40%, #9fb0dc 60%, #8a6ab0); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 7s linear infinite; }
+[data-theme="biei"] .page-title .seal, [data-theme="biei"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
+[data-theme="biei"] .page-title .seal { color: var(--accent); }
+[data-theme="biei"] .fab { background: linear-gradient(150deg, #e8889c, #8a6ab0); color: var(--on-accent); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(0,0,0,.18); }
+[data-theme="biei"] .b-money { background: linear-gradient(120deg, #9fb0dc, #e6cfe4, #fde4dc, #b4aed4); color: #fff; }
+[data-theme="biei"] .btn.primary, [data-theme="biei"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
+[data-theme="biei"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
+[data-theme="juhyo"] {
+  --bg: #0b1430; --bg-2: #18264e; --card: rgba(16,26,62,.86); --ink: #f2f5ff; --ink-2: #b4c0e4; --line: rgba(160,196,255,.26);
+  --accent: #9fc4ff; --accent-2: #c8a4ff; --accent-soft: #283c74; --gold: #e0d0ff; --gold-soft: #2e3060; --on-accent: #0a1430;
+  --shadow: 0 8px 26px rgba(0,0,0,.45); --shadow-s: 0 2px 10px rgba(0,0,0,.35); --glass: rgba(16,26,62,.94);
+  --paper: linear-gradient(180deg, #050a1e 0, #13234a 45%, #7e93c4 75%, #d4def8 100%);
+  color-scheme: dark;
+}
+.theme-swatch.t-juhyo i { background: url(../img/styles/juhyo.jpg) center / cover; }
+[data-theme="juhyo"] .page-title { background: linear-gradient(90deg, #9fc4ff, #ffffff 45%, #d8b8ff 60%, #9fc4ff); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 7s linear infinite; }
+[data-theme="juhyo"] .page-title .seal, [data-theme="juhyo"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
+[data-theme="juhyo"] .page-title .seal { color: var(--accent); }
+[data-theme="juhyo"] .fab { background: radial-gradient(circle at 50% 70%, #eaf2ff, #9fc4ff 45%, #8a6ad8); color: var(--on-accent); box-shadow: 0 0 0 2px var(--gold), 0 0 22px var(--accent), 0 8px 24px rgba(0,0,0,.45); }
+[data-theme="juhyo"] .b-money { background: linear-gradient(120deg, #7e93c4, #b5c6ec, #e8eeff, #c8a4ff); color: var(--on-accent); }
+[data-theme="juhyo"] .btn.primary, [data-theme="juhyo"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
+[data-theme="juhyo"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
+[data-theme="juhyo"] .tab.on { color: var(--accent); text-shadow: 0 0 10px #9fc4ff99; }
+[data-theme="arashiyama"] {
+  --bg: #eef5e2; --bg-2: #e0ecd0; --card: rgba(255,255,255,.9); --ink: #1f3a1a; --ink-2: #5a7250; --line: #d2e2c0;
+  --accent: #4f8a34; --accent-2: #b8442e; --accent-soft: #dcecc8; --gold: #e8d890; --gold-soft: #f4f0d4; --on-accent: #fff;
+  --shadow: 0 8px 24px rgba(40,60,30,.13); --shadow-s: 0 2px 10px rgba(40,60,30,.09); --glass: rgba(255,255,255,.92);
+  --paper: linear-gradient(180deg, #fbfdf0 0, #e6f0d2 50%, #b9cf98 100%);
+  color-scheme: light;
+}
+.theme-swatch.t-arashiyama i { background: url(../img/styles/arashiyama.jpg) center / cover; }
+[data-theme="arashiyama"] .page-title { background: linear-gradient(90deg, #3e7a30, #7ab04a 40%, #b8442e 60%, #3e7a30); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 7s linear infinite; }
+[data-theme="arashiyama"] .page-title .seal, [data-theme="arashiyama"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
+[data-theme="arashiyama"] .page-title .seal { color: var(--accent); }
+[data-theme="arashiyama"] .fab { background: linear-gradient(150deg, #7ab04a, #3e7a30); color: var(--on-accent); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(0,0,0,.18); }
+[data-theme="arashiyama"] .b-money { background: linear-gradient(120deg, #3e7a30, #9cc96b, #e8f0c0, #4f8a34); color: #fff; }
+[data-theme="arashiyama"] .btn.primary, [data-theme="arashiyama"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
+[data-theme="arashiyama"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
+[data-theme="tottori"] {
+  --bg: #16123a; --bg-2: #261e52; --card: rgba(30,22,66,.86); --ink: #fff0e0; --ink-2: #d4bcc8; --line: rgba(255,180,140,.25);
+  --accent: #ffa070; --accent-2: #d9775e; --accent-soft: #4a2e5c; --gold: #f7b26a; --gold-soft: #3e2a40; --on-accent: #2a1020;
+  --shadow: 0 8px 26px rgba(0,0,0,.45); --shadow-s: 0 2px 10px rgba(0,0,0,.35); --glass: rgba(30,22,66,.94);
+  --paper: linear-gradient(180deg, #0d0f2e 0, #2c2152 30%, #d9775e 48%, #e3a37e 70%, #6a405c 100%);
+  color-scheme: dark;
+}
+.theme-swatch.t-tottori i { background: url(../img/styles/tottori.jpg) center / cover; }
+[data-theme="tottori"] .page-title { background: linear-gradient(90deg, #ffa070, #fff0e0 45%, #f7b26a 60%, #ffa070); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 7s linear infinite; }
+[data-theme="tottori"] .page-title .seal, [data-theme="tottori"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
+[data-theme="tottori"] .page-title .seal { color: var(--accent); }
+[data-theme="tottori"] .fab { background: radial-gradient(circle at 50% 70%, #f7b26a, #d9775e); color: var(--on-accent); box-shadow: 0 0 0 2px var(--gold), 0 0 22px var(--accent), 0 8px 24px rgba(0,0,0,.45); }
+[data-theme="tottori"] .b-money { background: linear-gradient(120deg, #7a3f6a, #d9775e, #f7b26a, #e3a37e); color: var(--on-accent); }
+[data-theme="tottori"] .btn.primary, [data-theme="tottori"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
+[data-theme="tottori"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
+[data-theme="tottori"] .tab.on { color: var(--accent); text-shadow: 0 0 10px #ffa07099; }
+[data-theme="iya"] {
+  --bg: #e8f1ee; --bg-2: #d8e8e2; --card: rgba(255,255,255,.9); --ink: #1f4436; --ink-2: #5a7a6c; --line: #cfe0d8;
+  --accent: #2f8a74; --accent-2: #c0472e; --accent-soft: #d4ece4; --gold: #f0a070; --gold-soft: #fae6da; --on-accent: #fff;
+  --shadow: 0 8px 24px rgba(30,60,50,.13); --shadow-s: 0 2px 10px rgba(30,60,50,.09); --glass: rgba(255,255,255,.92);
+  --paper: linear-gradient(180deg, #dfeef0 0, #a8c8bf 40%, #5f9381 65%, #3fb8a2 100%);
+  color-scheme: light;
+}
+.theme-swatch.t-iya i { background: url(../img/styles/iya.jpg) center / cover; }
+[data-theme="iya"] .page-title { background: linear-gradient(90deg, #2f8a74, #3fb8a2 40%, #c0472e 60%, #2f8a74); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 7s linear infinite; }
+[data-theme="iya"] .page-title .seal, [data-theme="iya"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
+[data-theme="iya"] .page-title .seal { color: var(--accent); }
+[data-theme="iya"] .fab { background: linear-gradient(150deg, #3fb8a2, #2f8a74); color: var(--on-accent); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(0,0,0,.18); }
+[data-theme="iya"] .b-money { background: linear-gradient(120deg, #1d8a7c, #3fb8a2, #f0a070, #2f8a74); color: #fff; }
+[data-theme="iya"] .btn.primary, [data-theme="iya"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
+[data-theme="iya"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
+[data-theme="sakurajima"] {
+  --bg: #120810; --bg-2: #24101c; --card: rgba(34,14,24,.86); --ink: #ffe6d2; --ink-2: #d4b0a8; --line: rgba(255,140,80,.25);
+  --accent: #ff7a3a; --accent-2: #c84a2a; --accent-soft: #4a1c24; --gold: #ffc070; --gold-soft: #3a1e20; --on-accent: #1a0808;
+  --shadow: 0 8px 26px rgba(0,0,0,.5); --shadow-s: 0 2px 10px rgba(0,0,0,.4); --glass: rgba(34,14,24,.94);
+  --paper: linear-gradient(180deg, #06040e 0, #1e0c20 30%, #6a2026 55%, #120a14 70%, #06040a 100%);
+  color-scheme: dark;
+}
+.theme-swatch.t-sakurajima i { background: url(../img/styles/sakurajima.jpg) center / cover; }
+[data-theme="sakurajima"] .page-title { background: linear-gradient(90deg, #ff7a3a, #ffe6d2 45%, #ffc070 60%, #ff7a3a); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 7s linear infinite; }
+[data-theme="sakurajima"] .page-title .seal, [data-theme="sakurajima"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
+[data-theme="sakurajima"] .page-title .seal { color: var(--accent); }
+[data-theme="sakurajima"] .fab { background: radial-gradient(circle at 50% 70%, #ffc070, #ff5a1f); color: var(--on-accent); box-shadow: 0 0 0 2px var(--gold), 0 0 22px var(--accent), 0 8px 24px rgba(0,0,0,.45); }
+[data-theme="sakurajima"] .b-money { background: linear-gradient(120deg, #c84a2a, #ff7a3a, #ffc070, #ff5a1f); color: var(--on-accent); }
+[data-theme="sakurajima"] .btn.primary, [data-theme="sakurajima"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
+[data-theme="sakurajima"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
+[data-theme="sakurajima"] .tab.on { color: var(--accent); text-shadow: 0 0 10px #ff7a3a99; }
+:is([data-theme="juhyo"], [data-theme="tottori"], [data-theme="sakurajima"]) :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { color: var(--ink); text-shadow: 0 1px 3px var(--bg), 0 0 12px var(--bg); }
+:is([data-theme="juhyo"], [data-theme="tottori"], [data-theme="sakurajima"]) .d-info { --ink-2: var(--ink); text-shadow: 0 0 2px var(--bg), 0 1px 3px var(--bg), 0 0 5px var(--bg), 0 0 12px var(--bg); }
+:is([data-theme="biei"], [data-theme="arashiyama"], [data-theme="iya"]) :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { text-shadow: 0 0 4px var(--bg), 0 0 12px var(--bg); }
 
 /* Le texte posé directement sur la scène reste lisible */
 :is([data-theme="toro"], [data-theme="kitsune"]) :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { color: var(--ink); text-shadow: 0 1px 3px #0b0c2c, 0 0 12px #0b0c2c; }

@@ -31,12 +31,12 @@ const THEMES = {
   aki: { name: 'Automne', sub: 'Érables rouges' },
   fuyu: { name: 'Hiver', sub: 'Neige & tsubaki' },
   okinawa: { name: 'Okinawa', sub: 'Mer turquoise' },
-  fujisan: { name: 'Yamanashi', sub: 'Fuji au matin' },
+  fujisan: { name: 'Fuji-san', sub: 'Fuji au matin' },
   sumie: { name: 'Sumi-e', sub: 'Encre & bambou' },
   ajisai: { name: 'Ajisai', sub: 'Pluie de juin' },
   kinpaku: { name: 'Kinpaku', sub: 'Paravent d\'or' },
   hotaru: { name: 'Hotaru', sub: 'Lucioles', dark: 1 },
-  neo: { name: 'Tokyo', sub: 'Néons et pluie', dark: 1 },
+  neo: { name: 'Neo Tokyo', sub: 'Néons et pluie', dark: 1 },
   tanabata: { name: 'Tanabata', sub: 'Voie lactée', dark: 1 },
   yuyake: { name: 'Yuyake', sub: 'Coucher de soleil', dark: 1 },
   koi: { name: 'Koi', sub: 'Bassin de carpes' },
@@ -46,20 +46,28 @@ const THEMES = {
   fujidana: { name: 'Fujidana', sub: 'Tunnel de glycines' },
   toro: { name: 'Toro', sub: 'Lanternes en mer', dark: 1 },
   kitsune: { name: 'Kitsune', sub: 'Renard sacré', dark: 1 },
+  biei: { name: 'Biei', sub: 'Collines enneigées' },
+  juhyo: { name: 'Juhyo', sub: 'Monstres de givre', dark: 1 },
+  arashiyama: { name: 'Arashiyama', sub: 'Forêt de bambous' },
+  tottori: { name: 'Tottori', sub: 'Dunes au crépuscule', dark: 1 },
+  iya: { name: 'Iya', sub: 'Pont de lianes' },
+  sakurajima: { name: 'Sakurajima', sub: 'Volcan en éruption', dark: 1 },
 };
 // anciens styles remplacés : un ami pas encore à jour peut encore envoyer leur nom
 const OLD_THEMES = { tsukimi: 'ajisai', unkai: 'toro', ryujin: 'kitsune' };
-const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', kinpaku: '#f3d48a', hotaru: '#071a1c', neo: '#0a0a16', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', pachinko: '#1a0e36', matsuri: '#1a0b2e', yozakura: '#0d0a24', fujidana: '#f8f2fc', toro: '#0b1030', kitsune: '#0a1032' };
+const THEME_BG = { sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', kinpaku: '#f3d48a', hotaru: '#071a1c', neo: '#0a0a16', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', pachinko: '#1a0e36', matsuri: '#1a0b2e', yozakura: '#0d0a24', fujidana: '#f8f2fc', toro: '#0b1030', kitsune: '#0a1032', biei: '#f3eef6', juhyo: '#0b1430', arashiyama: '#eef5e2', tottori: '#16123a', iya: '#e8f1ee', sakurajima: '#120810' };
 const FX_THEMES = Object.keys(THEMES);
 // Styles à débloquer. Sumi-e (0 goshuin) est le style de base.
 const UNLOCK = {
   sakura: { months: [3, 4, 5], txt: 'mars – mai' }, natsu: { months: [6, 7, 8], txt: 'juin – aout' },
   aki: { months: [9, 10, 11], txt: 'sept. – nov.' }, fuyu: { months: [12, 1, 2], txt: 'déc. – févr.' },
-  neo: { pref: 'Tokyo' }, fujisan: { pref: 'Yamanashi' }, okinawa: { pref: 'Okinawa' },
+  // régions : bornes dans PREFECTURES (ordre officiel, du nord au sud)
+  biei: { reg: [0, 0], txt: '北海道' }, juhyo: { reg: [1, 6], txt: '東北' }, neo: { reg: [7, 13], txt: '関東' }, fujisan: { reg: [14, 22], txt: '中部' },
+  arashiyama: { reg: [23, 29], txt: '関西' }, tottori: { reg: [30, 34], txt: '中国' }, iya: { reg: [35, 38], txt: '四国' }, sakurajima: { reg: [39, 45], txt: '九州' }, okinawa: { reg: [46, 46], txt: '沖縄' },
   sumie: { gos: 0 }, hotaru: { gos: 5 }, ajisai: { gos: 10 }, yuyake: { gos: 20 }, koi: { gos: 35 }, matsuri: { gos: 50 }, kinpaku: { gos: 75 }, tanabata: { gos: 100 }, fujidana: { gos: 110 }, toro: { gos: 120 }, yozakura: { gos: 135 }, kitsune: { gos: 150 },
   pachinko: { yen: 100000 },
 };
-const STYLE_CATS = [['Collection', ['sumie', 'hotaru', 'ajisai', 'yuyake', 'koi', 'matsuri', 'kinpaku', 'tanabata', 'fujidana', 'toro', 'yozakura', 'kitsune']], ['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Préfectures', ['neo', 'fujisan', 'okinawa']], ['Spéciaux', ['pachinko']]];
+const STYLE_CATS = [['Collection', ['sumie', 'hotaru', 'ajisai', 'yuyake', 'koi', 'matsuri', 'kinpaku', 'tanabata', 'fujidana', 'toro', 'yozakura', 'kitsune']], ['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Régions', ['biei', 'juhyo', 'neo', 'fujisan', 'arashiyama', 'tottori', 'iya', 'sakurajima', 'okinawa']], ['Spéciaux', ['pachinko']]];
 function progress() {
   const gos = S.purchases.filter(p => p.item === 'ecrit' || p.item === 'imprime');
   const prefOf = new Map(S.temples.map(t => [t.id, t.prefecture]));
@@ -70,14 +78,14 @@ function progress() {
     yen: S.purchases.reduce((s, p) => s + (Number(p.price) || 0), 0),
   };
 }
-const isOpen = (k, g) => { const u = UNLOCK[k]; return !u || (u.months ? u.months.some(m => g.months.has(m)) : u.pref ? g.prefs.has(u.pref) : u.gos != null ? g.gos >= u.gos : g.yen >= u.yen); };
+const isOpen = (k, g) => { const u = UNLOCK[k]; return !u || (u.months ? u.months.some(m => g.months.has(m)) : u.reg ? PREFECTURES.slice(u.reg[0], u.reg[1] + 1).some(p => g.prefs.has(p.fr)) : u.gos != null ? g.gos >= u.gos : g.yen >= u.yen); };
 // Mode développeur (compte @decoullanges seulement) : tous les styles ouverts pour les tester
 const isDev = () => cloud.state.profile?.username === 'decoullanges';
 const devOn = () => !!localStorage.getItem('devMode');
 cloud.state.onPush = (ev, res) => { if (devOn()) toast(`push ${ev} : ${res}`); };
 function unlockedThemes() { if (devOn()) return new Set(Object.keys(THEMES)); const g = progress(); return new Set(Object.keys(THEMES).filter(k => isOpen(k, g))); }
 // texte sous un style fermé : ce qu'il faut pour l'ouvrir
-const lockTxt = (k, g = progress()) => { const u = UNLOCK[k]; return u.txt || (u.pref && PREFECTURES.find(x => x.fr === u.pref)?.ja) || (u.gos != null ? `${g.gos} / ${u.gos} goshuins` : yen(u.yen)); };
+const lockTxt = (k, g = progress()) => { const u = UNLOCK[k]; return u.txt || (u.gos != null ? `${g.gos} / ${u.gos} goshuins` : yen(u.yen)); };
 const LOCK_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
 // Un style vient d'être débloqué (après un nouveau goshuin) : bannière, une seule fois. `quiet` (synchro, mode développeur) : on note sans rien dire.
@@ -104,7 +112,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.81';
+const APP_VERSION = '2.82';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -1076,6 +1084,18 @@ const MAP_PAL = {
     label: '#fbe2c6', halo: 'rgba(42,23,15,.9)', shadow: '#000000', light: '#6b4430', accent: '#3d2519', relief: [0.5, 0.42, 0.15] },
   fuyu: { bg: '#f1f5fa', water: '#b9cfe4', wood: '#e8eef4', grass: '#f0f4f8', res: '#eaeff5', mw: '#d6dfea', mwc: '#b8c6d6', road: '#ffffff', roadc: '#d6e0ea',
     label: '#2c3e52', halo: 'rgba(255,255,255,.95)', shadow: '#6b7f94', light: '#ffffff', accent: '#b4c2d2', relief: [0.4, 0.34, 0.12] },
+  biei: { bg: '#f4f0f6', water: '#b9c6e6', wood: '#e4e2ee', grass: '#eeecf4', res: '#f0ecf2', mw: '#f2b8c6', mwc: '#c8506a', road: '#ffffff', roadc: '#dcd6e6',
+    label: '#3c3f6e', halo: 'rgba(255,255,255,.92)', shadow: '#7a7a9e', light: '#ffffff', accent: '#c4bcd6', relief: [0.4, 0.34, 0.12] },
+  juhyo: { bg: '#101c3c', water: '#0a1430', wood: '#16244a', grass: '#18284e', res: '#142044', mw: '#9fc4ff', mwc: '#4a6aa8', road: '#28386a', roadc: '#1a284c',
+    label: '#f2f5ff', halo: 'rgba(11,20,48,.9)', shadow: '#000000', light: '#34467e', accent: '#1a2850', relief: [0.5, 0.42, 0.15] },
+  arashiyama: { bg: '#eef4e2', water: '#a9d3c4', wood: '#a8cc8a', grass: '#c6e0ac', res: '#eef2e4', mw: '#e8b08a', mwc: '#b8442e', road: '#ffffff', roadc: '#d4e2c2',
+    label: '#1f3a1a', halo: 'rgba(255,255,255,.92)', shadow: '#5a7a4e', light: '#ffffff', accent: '#a8c494', relief: [0.4, 0.34, 0.12] },
+  tottori: { bg: '#1c163e', water: '#120e30', wood: '#2a1e46', grass: '#2c2048', res: '#241a42', mw: '#ffa070', mwc: '#a0503a', road: '#45306a', roadc: '#2a1e4e',
+    label: '#fff0e0', halo: 'rgba(22,18,58,.9)', shadow: '#000000', light: '#5a3e7e', accent: '#2a1e4e', relief: [0.5, 0.42, 0.15] },
+  iya: { bg: '#e8f1ee', water: '#7cc8b8', wood: '#a8c8b4', grass: '#c4dccc', res: '#eaf0ec', mw: '#e8a07a', mwc: '#c0472e', road: '#ffffff', roadc: '#cfe0d6',
+    label: '#1f4436', halo: 'rgba(255,255,255,.92)', shadow: '#5a7a6c', light: '#ffffff', accent: '#a4c2b4', relief: [0.4, 0.34, 0.12] },
+  sakurajima: { bg: '#160c14', water: '#0c0610', wood: '#20121a', grass: '#22141c', res: '#1c1018', mw: '#ff7a3a', mwc: '#8a3a1a', road: '#3a2028', roadc: '#24141c',
+    label: '#ffe6d2', halo: 'rgba(18,8,16,.9)', shadow: '#000000', light: '#4a2a30', accent: '#24141c', relief: [0.5, 0.42, 0.15] },
 };
 // cartes reprises des thèmes voisins
 MAP_PAL.yozakura = { ...MAP_PAL.tanabata, mw: '#ff9ec4', mwc: '#a04a70' };

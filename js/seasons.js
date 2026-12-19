@@ -6,6 +6,7 @@
    Faire défiler la page donne un coup de vent.
    De temps en temps, un visiteur traverse : oiseau, papillon, libellule, vol d'oies, grue… */
 import { kinpaku, toro, kitsune } from './paliers.js';
+import { biei, juhyo, arashiyama, tottori, iya, sakurajima } from './regions.js';
 export { g, W, H, gust, cached, sprite };
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -1071,6 +1072,7 @@ const SCENES3 = {
   },
 
   kinpaku, toro, kitsune,
+  biei, juhyo, arashiyama, tottori, iya, sakurajima,
 };
 Object.assign(SCENES, SCENES3);
 
@@ -1167,6 +1169,12 @@ const SCENE_VISITORS = {
   yozakura: [['shooting', {}], ['petal', {}]],
   toro: [['shooting', {}]],
   kitsune: [['shooting', {}]],
+  biei: [['crane', {}], ['crane', {}], ['bird', { col: '#4b5a6b' }]],
+  juhyo: [['shooting', {}]],
+  arashiyama: [['butterfly', { col: '#fff7d6' }], ['bird', { col: '#3b4a3a' }]],
+  tottori: [['shooting', {}], ['shooting', {}]],
+  iya: [['crane', {}], ['bird', { col: '#2f4a3e' }]],
+  sakurajima: [['shooting', {}]],
   koi: [['dragonfly', {}], ['petal', {}], ['dragonfly', { body: '#3a7ad6', head: '#2a5ab0' }], ['petal', {}]],
 };
 function visit(dt, now) {
