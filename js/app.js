@@ -104,7 +104,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.80';
+const APP_VERSION = '2.81';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -2850,7 +2850,7 @@ function addFlow() {
       <div class="add-mine"></div>
       <div class="add-osm"></div>
       <button type="button" class="add-manual">Créer sans recherche</button>
-    </div>`, 'tall add-sheet');
+    </div>`, 'tall');
   const input = $('input', sh), mine = $('.add-mine', sh), osm = $('.add-osm', sh);
   let rs = [], token = 0, found = [];
   const paintMine = () => {
@@ -2893,7 +2893,6 @@ function addFlow() {
       if (noLink.length) romajiFor(noLink.slice(0, 40)).then(n => { if (n && tok === token) paint(); }).catch(() => {});
     } catch { if (tok === token) osm.innerHTML = `<p class="muted small pad-s">La recherche ne répond pas, réessaie.</p>`; }
   };
-  input.addEventListener('input', () => { token++; mine.innerHTML = ''; osm.innerHTML = ''; });
   $('.add-search', sh).addEventListener('submit', e => { e.preventDefault(); input.blur(); paintMine(); searchOSM(); });
   $('.add-near', sh).addEventListener('click', () => { input.blur(); paintMine(); searchOSM(true); });
   sh.addEventListener('click', async e => {
