@@ -363,6 +363,7 @@ body[data-view="explore"]:has(.peek:not([hidden])) .fab { translate: 0 -110px; }
 html:has(.sheet-backdrop.open) { overflow: hidden; }
 .sheet.full { height: calc(100% - var(--safe-t) - 10px); }
 .sheet.tall { max-height: calc(100% - var(--safe-t) - 40px); }
+.sheet.add-sheet { height: calc(100% - var(--safe-t) - 40px); }   /* hauteur fixe : ne descend pas sous le clavier quand la liste se vide */
 .sheet::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 0; flex: none; }
 .dialog-body { padding: 18px 20px 16px; }
 .dialog-body h2 { font-family: var(--title); margin: 0 0 8px; font-size: 1.3rem; }

@@ -104,7 +104,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.79';
+const APP_VERSION = '2.80';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -2850,7 +2850,7 @@ function addFlow() {
       <div class="add-mine"></div>
       <div class="add-osm"></div>
       <button type="button" class="add-manual">Créer sans recherche</button>
-    </div>`, 'tall');
+    </div>`, 'tall add-sheet');
   const input = $('input', sh), mine = $('.add-mine', sh), osm = $('.add-osm', sh);
   let rs = [], token = 0, found = [];
   const paintMine = () => {
