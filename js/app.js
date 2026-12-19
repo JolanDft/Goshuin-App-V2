@@ -41,8 +41,7 @@ const THEMES = {
   yuyake: { name: 'Yuyake', sub: 'Coucher de soleil', dark: 1 },
   koi: { name: 'Koi', sub: 'Bassin de carpes' },
   pachinko: { name: 'Pachinko', sub: 'Billes & néons', dark: 1 },
-  kintsugi: { name: 'Kintsugi', sub: 'Japon en fils d\'or', dark: 1 },
-  shuin: { name: 'Shuin', sub: 'Japon en 47 sceaux' },
+  kintsugi: { name: 'Kintsugi', sub: 'Les 47 préfectures', dark: 1 },
   matsuri: { name: 'Matsuri', sub: 'Feux d\'artifice', dark: 1 },
   yozakura: { name: 'Yozakura', sub: 'Cerisiers la nuit', dark: 1 },
   fujidana: { name: 'Fujidana', sub: 'Tunnel de glycines' },
@@ -57,7 +56,7 @@ const THEMES = {
 };
 // anciens styles remplacés : un ami pas encore à jour peut encore envoyer leur nom
 const OLD_THEMES = { tsukimi: 'ajisai', unkai: 'toro', ryujin: 'kitsune' };
-const THEME_BG = { kintsugi: '#060a24', shuin: '#f5efe2', sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', kinpaku: '#f3d48a', hotaru: '#071a1c', neo: '#0a0a16', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', pachinko: '#1a0e36', matsuri: '#1a0b2e', yozakura: '#0d0a24', fujidana: '#f8f2fc', toro: '#0b1030', kitsune: '#0a1032', biei: '#f3eef6', juhyo: '#0b1430', arashiyama: '#eef5e2', tottori: '#16123a', iya: '#e8f1ee', sakurajima: '#120810' };
+const THEME_BG = { kintsugi: '#060a24', sakura: '#fcf0f3', natsu: '#e6f4fb', aki: '#2a170f', fuyu: '#edf3f9', okinawa: '#e9fbf8', fujisan: '#e9f1fa', sumie: '#f6f1e6', ajisai: '#eef1fb', kinpaku: '#f3d48a', hotaru: '#071a1c', neo: '#0a0a16', tanabata: '#120e2e', yuyake: '#1e1844', koi: '#d9ece2', pachinko: '#1a0e36', matsuri: '#1a0b2e', yozakura: '#0d0a24', fujidana: '#f8f2fc', toro: '#0b1030', kitsune: '#0a1032', biei: '#f3eef6', juhyo: '#0b1430', arashiyama: '#eef5e2', tottori: '#16123a', iya: '#e8f1ee', sakurajima: '#120810' };
 const FX_THEMES = Object.keys(THEMES);
 // Styles à débloquer. Sumi-e (0 goshuin) est le style de base.
 const UNLOCK = {
@@ -67,9 +66,9 @@ const UNLOCK = {
   biei: { reg: [0, 0], txt: '北海道' }, juhyo: { reg: [1, 6], txt: '東北' }, neo: { reg: [7, 13], txt: '関東' }, fujisan: { reg: [14, 22], txt: '中部' },
   arashiyama: { reg: [23, 29], txt: '関西' }, tottori: { reg: [30, 34], txt: '中国' }, iya: { reg: [35, 38], txt: '四国' }, sakurajima: { reg: [39, 45], txt: '九州' }, okinawa: { reg: [46, 46], txt: '沖縄' },
   sumie: { gos: 0 }, hotaru: { gos: 5 }, ajisai: { gos: 10 }, yuyake: { gos: 20 }, koi: { gos: 35 }, matsuri: { gos: 50 }, kinpaku: { gos: 75 }, tanabata: { gos: 100 }, fujidana: { gos: 110 }, toro: { gos: 120 }, yozakura: { gos: 135 }, kitsune: { gos: 150 },
-  pachinko: { yen: 100000 }, kintsugi: { all: 1 }, shuin: { all: 1 },
+  pachinko: { yen: 100000 }, kintsugi: { all: 1 },
 };
-const STYLE_CATS = [['Collection', ['sumie', 'hotaru', 'ajisai', 'yuyake', 'koi', 'matsuri', 'kinpaku', 'tanabata', 'fujidana', 'toro', 'yozakura', 'kitsune']], ['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Régions', ['biei', 'juhyo', 'neo', 'fujisan', 'arashiyama', 'tottori', 'iya', 'sakurajima', 'okinawa']], ['Spéciaux', ['pachinko', 'kintsugi', 'shuin']]];
+const STYLE_CATS = [['Collection', ['sumie', 'hotaru', 'ajisai', 'yuyake', 'koi', 'matsuri', 'kinpaku', 'tanabata', 'fujidana', 'toro', 'yozakura', 'kitsune']], ['Saisons', ['sakura', 'natsu', 'aki', 'fuyu']], ['Régions', ['biei', 'juhyo', 'neo', 'fujisan', 'arashiyama', 'tottori', 'iya', 'sakurajima', 'okinawa']], ['Spéciaux', ['pachinko', 'kintsugi']]];
 function progress() {
   const gos = S.purchases.filter(p => p.item === 'ecrit' || p.item === 'imprime');
   const prefOf = new Map(S.temples.map(t => [t.id, t.prefecture]));
@@ -114,7 +113,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.83';
+const APP_VERSION = '2.84';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -1094,8 +1093,6 @@ const MAP_PAL = {
     label: '#1f3a1a', halo: 'rgba(255,255,255,.92)', shadow: '#5a7a4e', light: '#ffffff', accent: '#a8c494', relief: [0.4, 0.34, 0.12] },
   kintsugi: { bg: '#0a1030', water: '#060a22', wood: '#141a44', grass: '#161c48', res: '#121840', mw: '#f0c870', mwc: '#a07a30', road: '#2a2a5a', roadc: '#1a1c46',
     label: '#fff0d0', halo: 'rgba(6,10,36,.9)', shadow: '#000000', light: '#3a3e7a', accent: '#1a1e4e', relief: [0.5, 0.42, 0.15] },
-  shuin: { bg: '#f3ecdc', water: '#e0d8c6', wood: '#e6dcc8', grass: '#ebe3d0', res: '#f0e8d8', mw: '#e8a090', mwc: '#c8371d', road: '#fbf7ee', roadc: '#ddd2bc',
-    label: '#2a2420', halo: 'rgba(250,246,236,.95)', shadow: '#6d665c', light: '#ffffff', accent: '#c8b89c', relief: [0.3, 0.26, 0.1] },
   tottori: { bg: '#1c163e', water: '#120e30', wood: '#2a1e46', grass: '#2c2048', res: '#241a42', mw: '#ffa070', mwc: '#a0503a', road: '#45306a', roadc: '#2a1e4e',
     label: '#fff0e0', halo: 'rgba(22,18,58,.9)', shadow: '#000000', light: '#5a3e7e', accent: '#2a1e4e', relief: [0.5, 0.42, 0.15] },
   iya: { bg: '#e8f1ee', water: '#7cc8b8', wood: '#a8c8b4', grass: '#c4dccc', res: '#eaf0ec', mw: '#e8a07a', mwc: '#c0472e', road: '#ffffff', roadc: '#cfe0d6',

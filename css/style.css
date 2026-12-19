@@ -1,5 +1,4 @@
 /* =========================================================
-   Goshuin V2 — ambiances : washi (défaut), nuit, matsuri + 4 saisons
    ========================================================= */
 :root {
   --bg: #f3ecdf;
@@ -266,7 +265,6 @@ body[data-view="explore"]:has(.peek:not([hidden])) .fab { translate: 0 -110px; }
 .p-more .thumb { width: 54px; height: 72px; }
 .p-book { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; font-size: .85rem; font-weight: 700; color: var(--ink); text-decoration: none; padding: 3px 12px 3px 4px; border-radius: 999px; background: var(--bg-2); }
 .p-book i { font-style: normal; font-family: var(--title); width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: .78rem; }
-.add-goshuin { margin-top: 4px; }
 .credit { display: block; margin-top: 16px; font-size: .7rem; color: var(--ink-2); text-decoration: none; text-align: center; }
 .thumb { position: relative; padding: 0; border: 0; overflow: hidden; background: var(--bg-2); border-radius: 10px; cursor: pointer; display: block; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -501,7 +499,6 @@ input, textarea, .d-comment { -webkit-user-select: text; user-select: text; -web
 button.p-book { border: 0; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
 .dup-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 
-/* Goshuin double page */
 .acc-panel .acc-front.half-L, .acc-panel .acc-front.half-R { background-size: 200% 100%; }
 .acc-panel .acc-front.half-L { background-position: left center; }
 .acc-panel .acc-front.half-R { background-position: right center; }
@@ -509,7 +506,6 @@ button.p-book { border: 0; font: inherit; font-size: .85rem; font-weight: 700; c
 .purchase.is-wide .p-cover { aspect-ratio: auto; background: transparent; }
 .purchase.is-wide .p-cover img { height: auto; object-fit: contain; }
 
-/* Sélection de goshuins */
 .shot { position: relative; -webkit-touch-callout: none; }
 .shot.is-sel { outline: 3px solid var(--accent); outline-offset: -3px; }
 .shot.is-sel .shot-img img { opacity: .75; }
@@ -548,7 +544,6 @@ img { pointer-events: none; -webkit-user-drag: none; user-drag: none; -webkit-us
 input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
 .q-clear { flex: none; width: 28px; height: 28px; margin-right: -6px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--line); color: var(--ink-2); font-size: .8rem; line-height: 1; padding: 0; cursor: pointer; }
 .q-clear[hidden] { display: none; }
-.add-goshuin .plus-big { font-size: 1.9rem; font-weight: 800; line-height: 1; }
 .add-go { font-size: 1.5rem; font-weight: 800; line-height: 1; }
 
 /* ---------- Profil & paramètres ---------- */
@@ -1126,7 +1121,6 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 .st-card.locked i { filter: grayscale(.8) brightness(.8); opacity: .5; }
 .st-card.locked b, .st-card.locked span { opacity: .5; }
 
-/* ---------- Paliers 110 à 150 goshuins ---------- */
 [data-theme="yozakura"] {
   --bg: #0d0a24; --bg-2: #171034; --card: rgba(30,16,50,.9); --ink: #fff0f6; --ink-2: #c8a9c8; --line: #3a2450;
   --accent: #ffb3d1; --accent-2: #ff6fa8; --accent-soft: #3a2046; --gold: #ffd6a5; --gold-soft: #3a2a20; --on-accent: #2a0a1a;
@@ -1342,24 +1336,8 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 [data-theme="kintsugi"] .btn.primary, [data-theme="kintsugi"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
 [data-theme="kintsugi"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
 [data-theme="kintsugi"] .tab.on { color: var(--accent); text-shadow: 0 0 10px #f0c87099; }
-[data-theme="shuin"] {
-  --bg: #f5efe2; --bg-2: #ebe2cf; --card: rgba(252,248,238,.9); --ink: #2a2420; --ink-2: #6d6255; --line: rgba(120,90,60,.2);
-  --accent: #c8371d; --accent-2: #9e2814; --accent-soft: #f6dcd2; --gold: #c89a40; --gold-soft: #f2e4c4; --on-accent: #fff8ee;
-  --shadow: 0 8px 24px rgba(90,60,30,.14); --shadow-s: 0 2px 8px rgba(90,60,30,.1); --glass: rgba(250,246,236,.94);
-  --paper: linear-gradient(180deg, #f5efe2, #efe6d4);
-  color-scheme: light;
-}
-.theme-swatch.t-shuin i { background: url(../img/styles/shuin.jpg) center / cover; }
-[data-theme="shuin"] .page-title { background: linear-gradient(90deg, #2a2420, #c8371d 45%, #2a2420); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
-[data-theme="shuin"] .page-title .seal, [data-theme="shuin"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
-[data-theme="shuin"] .page-title .seal { background: #c8371d; color: #f5efe2; border-color: #c8371d; }
-[data-theme="shuin"] .fab { background: linear-gradient(150deg, #d8482a, #9e2814); color: var(--on-accent); box-shadow: 0 0 0 3px #f5efe2, 0 8px 24px rgba(158,40,20,.3); }
-[data-theme="shuin"] .b-money { background: linear-gradient(120deg, #9e2814, #c8371d, #d6aa50, #c8371d); color: #fff8ee; }
-[data-theme="shuin"] .btn.primary, [data-theme="shuin"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
-[data-theme="shuin"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
 [data-theme="kintsugi"] :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { color: var(--ink); text-shadow: 0 1px 3px var(--bg), 0 0 12px var(--bg); }
 [data-theme="kintsugi"] .d-info { --ink-2: var(--ink); text-shadow: 0 0 2px var(--bg), 0 1px 3px var(--bg), 0 0 5px var(--bg), 0 0 12px var(--bg); }
-[data-theme="shuin"] :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { text-shadow: 0 0 4px var(--bg), 0 0 12px var(--bg); }
 
 /* Le texte posé directement sur la scène reste lisible */
 :is([data-theme="toro"], [data-theme="kitsune"]) :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { color: var(--ink); text-shadow: 0 1px 3px #0b0c2c, 0 0 12px #0b0c2c; }
