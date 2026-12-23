@@ -25,6 +25,7 @@ const snow = (vy, vx, r0, r1) => ({
 });
 
 /* ---------- Biei : collines enneigées à l'aube, poudre de diamant ---------- */
+export { fond, lin, glow, ridge, spark, halo, twinkle, rr, rnd };   // outils repris par scenes.js
 export const biei = {
   max: 50, ...snow(26, -6, 1, 3),
   back(t) {

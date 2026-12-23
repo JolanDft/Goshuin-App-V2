@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@4.7.1/ https://cdn.jsdelivr.net/npm/ https://accounts.google.com/gsi/client; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com/maplibre-gl@4.7.1/ https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://vukcaoziasebbkbyntdz.supabase.co https://tiles.openfreemap.org https://s3.amazonaws.com https://*.tile.openstreetmap.fr https://nominatim.openstreetmap.org https://photon.komoot.io https://www.wikidata.org https://commons.wikimedia.org https://upload.wikimedia.org https://api.frankfurter.dev https://unpkg.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://accounts.google.com/gsi/ https://*.googleusercontent.com; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Goshuin</title>
   <meta name="description" content="Carnet de goshuins à travers le Japon">
   <meta name="theme-color" content="#fcf0f3">
-  <script>try{var t=localStorage.getItem("theme"),o={tsukimi:"ajisai",unkai:"toro",ryujin:"kitsune"}[t],c={sakura:"#fcf0f3",natsu:"#e6f4fb",aki:"#2a170f",fuyu:"#edf3f9",okinawa:"#e9fbf8",fujisan:"#e9f1fa",sumie:"#f6f1e6",ajisai:"#eef1fb",kinpaku:"#f3d48a",hotaru:"#071a1c",neo:"#0a0a16",tanabata:"#120e2e",yuyake:"#1e1844",koi:"#d9ece2",pachinko:"#1a0e36",matsuri:"#1a0b2e",yozakura:"#0d0a24",fujidana:"#f8f2fc",toro:"#0b1030",kitsune:"#0a1032",kintsugi:"#060a24",biei:"#f3eef6",juhyo:"#0b1430",arashiyama:"#eef5e2",tottori:"#16123a",iya:"#e8f1ee",sakurajima:"#120810"};if(o)localStorage.setItem("theme",t=o);t=c[t]?t:"sumie";document.querySelector("meta[name=theme-color]").content=c[t];document.documentElement.dataset.theme=t;document.documentElement.style.setProperty("--sp",c[t]);document.documentElement.dataset.fx="1";}catch(e){}</script>
+  <script src="js/boot.js"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -29,29 +30,28 @@
   <link rel="apple-touch-startup-image" href="img/launch/1260x2736.png" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
   <link rel="preload" href="img/torii.svg" as="image">
-  <style>#splash{position:fixed;inset:0;z-index:9999;background:var(--sp,#f6f1e6);display:flex;align-items:center;justify-content:center}#splash img{width:112px}#splash.go{pointer-events:none;animation:sp-out .3s .3s forwards}#splash.go img{animation:sp-pass .6s cubic-bezier(.6,0,.4,1) forwards}[data-anim=off] #splash img,[data-anim=off] #splash.go img{animation:none}@keyframes sp-pass{to{opacity:0;transform:scale(9) translateY(6%)}}@keyframes sp-out{to{opacity:0}}</style>
+  <style>#splash{position:fixed;inset:0;z-index:9999;background:var(--sp,#f6f1e6);display:flex;align-items:center;justify-content:center}#splash img{width:112px}#splash.go{pointer-events:none;animation:sp-out .24s .14s ease-out forwards}#splash.go img{animation:sp-pass .38s cubic-bezier(.5,0,.6,1) forwards}[data-anim=off] #splash img,[data-anim=off] #splash.go img{animation:none}@keyframes sp-pass{to{opacity:0;transform:scale(9) translateY(6%)}}@keyframes sp-out{to{opacity:0}}</style>
   <link rel="stylesheet" href="css/style.css">
   <link rel="modulepreload" href="js/app.js">
   <link rel="modulepreload" href="js/db.js">
   <link rel="modulepreload" href="js/data.js">
   <link rel="modulepreload" href="js/japan-map.js">
-  <link rel="modulepreload" href="js/editor.js">
-  <link rel="modulepreload" href="js/book3d.js">
-  <link rel="modulepreload" href="js/fx.js">
+  <link rel="modulepreload" href="js/scenes.js">
   <link rel="modulepreload" href="js/seasons.js">
   <link rel="modulepreload" href="js/paliers.js">
+  <link rel="modulepreload" href="js/regions.js">
   <link rel="modulepreload" href="js/cloud.js">
   <link rel="modulepreload" href="js/i18n.js">
   <!-- Polices et carte : chargées à côté, sans retarder l'affichage (crossorigin : pour que sw.js puisse les garder) -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" crossorigin="" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" crossorigin="" media="print">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="" media="print">
   <script id="maplib" src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="" async></script>
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
   <div id="splash" aria-hidden="true"><img src="img/torii.svg" alt=""></div>
-  <script>setTimeout(function(){var s=document.getElementById("splash");if(s)s.remove()},8000)</script>
   <canvas id="fx" aria-hidden="true"></canvas>
   <main id="app">
     <!-- Explorer : carte ou liste -->

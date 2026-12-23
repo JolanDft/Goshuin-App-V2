@@ -1,6 +1,7 @@
 /* Trois styles de la Collection : Kinpaku (paravent d'or), Toro (lanternes sur la mer), Kitsune (renard a neuf queues).
    Le decor fixe et les halos sont dessines une seule fois ; seul ce qui bouge est repeint a chaque image. */
 import { g, W, H, gust, cached, sprite } from './seasons.js';
+import { susuki, hang, wind } from './scenes.js';
 
 const TAU = Math.PI * 2, rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = i => { const n = Math.sin(i * 127.1 + 11.7) * 43758.5453; return n - Math.floor(n); };
@@ -143,10 +144,13 @@ export const kitsune = {
     fond('kiF', x => {
       const my = H * 0.42; x.fillStyle = grad(x, 0, H, ['#070b26', '#131d52', '#2c3a82', '#51579c']); x.fillRect(0, 0, W, H); stars(x, 130, H * 0.6);
       glow(x, cx, my, r * 2.4, '190,205,255', 0.42); x.fillStyle = grad(x, my - r, my + r, ['#fffdf0', '#f6e6c4']); x.beginPath(); x.arc(cx, my, r, 0, TAU); x.fill();
-      x.fillStyle = 'rgba(220,196,150,.38)'; for (const [a, b, d] of [[-0.45, -0.4, 0.17], [0.42, -0.52, 0.1], [0.62, 0.02, 0.14], [-0.66, 0.12, 0.09]]) { x.beginPath(); x.arc(cx + a * r, my + b * r, d * r, 0, TAU); x.fill(); }
+      // mers lunaires : taches douces, serrées par zones, coupées au bord du disque
+      x.save(); x.clip(); for (const [a, b, d, n] of [[-0.35, -0.42, 0.34, 16], [0.3, -0.5, 0.22, 9], [0.5, -0.05, 0.26, 10], [-0.62, 0.1, 0.22, 9], [-0.1, 0.1, 0.2, 6]]) for (let i = 0; i < n; i++) glow(x, cx + (a + (Math.random() - 0.5) * d * 1.7) * r, my + (b + (Math.random() - 0.5) * d * 1.3) * r, r * d * (0.35 + Math.random() * 0.6), '196,170,126', 0.2);
+      glow(x, cx + r * 0.5, my + r * 0.75, r * 0.9, '120,110,170', 0.22); x.restore();
       hills(x, H * 0.76, 26, '#27346f', 0.4); x.fillStyle = '#101842'; x.beginPath(); x.moveTo(0, H * 0.8); x.quadraticCurveTo(cx, by - 26, W, H * 0.8); x.lineTo(W, H); x.lineTo(0, H); x.fill();
     });
     g.save(); g.translate(cx, by); g.scale(s, s); renard(t); g.restore();
     for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + t * 0.09, d = Math.min(W, H * 0.62) * (0.4 + 0.07 * Math.sin(i * 2.1)); feu(cx + Math.cos(a) * d + gust * 16, H * 0.5 + Math.sin(a) * H * 0.3 + Math.sin(t + i) * 7, 0.55 + 0.35 * rnd(i + 2), t, i); }
+    for (let i = 0; i < 9; i++) hang(susuki(3 + i % 3), W * (i < 5 ? i * 0.075 : 0.7 + (i - 5) * 0.09), H + 10 - (i % 2) * 14, 65, 230, wind(t) * 0.05 + Math.sin(t * 1.2 + i) * 0.02, 0.62 + ((i * 37) % 10) / 24);
   },
 };

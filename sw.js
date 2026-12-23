@@ -1,7 +1,7 @@
 // Service worker : l'app fonctionne hors connexion après la première ouverture.
-const VERSION = 'gv2-126';
+const VERSION = 'gv2-127';
 const SHELL = [
-  './', 'index.html', 'css/style.css', 'js/app.js', 'js/db.js', 'js/data.js', 'js/japan-map.js', 'js/editor.js', 'js/book3d.js', 'js/fx.js', 'js/cloud.js', 'js/seasons.js', 'js/paliers.js', 'js/regions.js', 'js/i18n.js', 'js/onyomi.js', 'manifest.webmanifest',
+  './', 'index.html', 'css/style.css', 'js/boot.js', 'js/app.js', 'js/db.js', 'js/data.js', 'js/japan-map.js', 'js/editor.js', 'js/book3d.js', 'js/scenes.js', 'js/cloud.js', 'js/seasons.js', 'js/paliers.js', 'js/regions.js', 'js/i18n.js', 'js/onyomi.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'img/torii.svg',
   ...'sakura natsu aki fuyu okinawa fujisan sumie ajisai kinpaku hotaru neo tanabata yuyake koi pachinko matsuri yozakura fujidana toro kitsune biei juhyo arashiyama tottori iya sakurajima kintsugi'.split(' ').map(k => `img/styles/${k}.jpg`),
 ];
@@ -108,7 +108,8 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = new URL(e.notification.data?.url || './#/social', self.registration.scope).href;
+  let url = new URL(e.notification.data?.url || './#/social', self.registration.scope).href;
+  if (!url.startsWith(self.registration.scope)) url = self.registration.scope;   // jamais vers un autre site
   e.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const w = all[0];

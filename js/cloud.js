@@ -8,7 +8,7 @@ const SB_KEY = 'sb_publishable_Gi42dUq3WJcsZSpQTwdb0w_GTNEZ6Cj';
 export const GOOGLE_CLIENT_ID = '955490706765-jn89c8cfhbllchp4ijq170l944s318m8.apps.googleusercontent.com';
 const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm';
 const STORE = { temple: 'temples', purchase: 'purchases', photo: 'photos' };
-const QKEY = 'syncQueue', PULLKEY = 'syncPull', USERKEY = 'syncUser';
+const QKEY = 'syncQueue', PULLKEY = 'syncPull', USERKEY = 'syncUser', LOCALKEY = 'localIds';
 
 let sb = null, sbP = null;
 export const state = { user: null, profile: null, status: 'off', error: '', lastSync: +localStorage.getItem('syncLast') || 0 };
@@ -68,12 +68,45 @@ export async function signInGoogleRedirect() {
   const { error } = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
   if (error) throw error;
 }
+// Ce qui était sur ce téléphone avant la première connexion de ce compte (« sauvegarde locale »)
+const localIds = () => { try { return JSON.parse(localStorage.getItem(LOCALKEY)) || []; } catch { return []; } };
+export const hasLocalSave = () => localIds().length > 0;
+function reset() {
+  state.user = null; state.profile = null; state.lastSync = 0; lastStats = ''; tried.clear(); repaired = false;
+  [PULLKEY, USERKEY, QKEY, LOCALKEY, 'socialCache', 'pushOn', 'pushAsked', 'syncSaved', 'syncLast', 'profilePrivate', 'myAvatar', 'frSeen'].forEach(k => localStorage.removeItem(k));
+  setStatus('off');
+}
+// Avant d'effacer ce téléphone : tout ce qui est ici est-il vraiment en ligne ? Ce qui manque est renvoyé.
+// Vrai seulement si le contrôle est allé au bout et qu'il ne reste rien à envoyer.
+export async function checkSaved() {
+  await sync();
+  const c = await client(), online = new Set();
+  for (let n = 1000; n === 1000;) {
+    const { data, error } = await c.from('items').select('kind,id').eq('user_id', state.user.id).eq('deleted', false).in('kind', ['temple', 'purchase'])
+      .order('kind').order('id').range(online.size, online.size + 999);
+    if (error) throw error;
+    data.forEach(r => online.add(`${r.kind}:${r.id}`));
+    n = data.length;
+  }
+  const here = (await Promise.all(['temple', 'purchase'].map(async k => (await db.allKeys(STORE[k])).map(id => `${k}:${id}`)))).flat(), q = readQ();
+  here.forEach(k => { if (!online.has(k)) q[k] = 'up'; });
+  writeQ(q);
+  repaired = false;   // refait aussi le contrôle des photos
+  await sync();
+  return repaired && !pending();
+}
+
+// Déconnecte ce téléphone seulement et y efface les données du compte. Rien n'est effacé en ligne.
 export async function signOut() {
   const c = await client();
-  await c.auth.signOut();
-  state.user = null; state.profile = null;
-  localStorage.removeItem(PULLKEY); localStorage.removeItem(USERKEY); localStorage.removeItem(QKEY); localStorage.removeItem('socialCache'); localStorage.removeItem('pushOn');
-  setStatus('off');
+  closing = true; clearTimeout(pushTimer);
+  try {
+    await running;
+    const { error } = await c.auth.signOut({ scope: 'local' });
+    if (error) Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k));   // hors connexion : la session reste sinon
+    await db.keepOnly(new Set(localIds()));
+    reset();
+  } finally { closing = false; }
 }
 
 // Supprime le compte et tout ce qu'il a en ligne. On vérifie d'abord que la fonction existe (update-5.sql) :
@@ -103,9 +136,7 @@ export async function deleteAccount() {
     const { error } = await c.rpc('delete_account', { sure: true });
     if (error) throw error;
     await c.auth.signOut({ scope: 'local' });
-    state.user = null; state.profile = null; lastStats = ''; tried.clear();
-    [PULLKEY, USERKEY, QKEY, 'socialCache', 'pushOn', 'syncSaved', 'syncLast', 'profilePrivate'].forEach(k => localStorage.removeItem(k));
-    state.lastSync = 0; setStatus('off');
+    reset();
   } finally { closing = false; }
 }
 
@@ -157,6 +188,9 @@ export const onLogin = fn => { onLoginCb = fn; };
 async function afterLogin() {
   // Premier passage de ce compte sur ce téléphone : tout ce qui est déjà là doit partir en ligne
   if (localStorage.getItem(USERKEY) !== state.user.id) {
+    // session d'un autre compte expirée sans déconnexion : ses données ne partent pas dans celui-ci
+    if (localStorage.getItem(USERKEY) && !pending()) { await db.keepOnly(new Set(localIds())); onPulled?.(); }
+    localStorage.setItem(LOCALKEY, JSON.stringify([...await db.allKeys('temples'), ...await db.allKeys('purchases')]));
     const q = readQ();
     for (const [kind, st] of Object.entries(STORE)) (await db.allKeys(st)).forEach(k => { q[`${kind}:${k}`] = 'up'; });
     writeQ(q);
@@ -186,6 +220,7 @@ export async function start() {
 
 /* ---------- Photos : version allégée pour le cloud ---------- */
 async function shrink(blob, max = 1600, q = 0.82) {
+  const asJpeg = () => blob.type === 'image/jpeg' ? blob : new Blob([blob], { type: 'image/jpeg' });   // le serveur refuse un fichier sans type
   try {
     const bm = await createImageBitmap(blob);
     const k = Math.min(1, max / Math.max(bm.width, bm.height));
@@ -193,8 +228,8 @@ async function shrink(blob, max = 1600, q = 0.82) {
     const c = document.createElement('canvas');
     c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
     c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
-    return await new Promise(r => c.toBlob(b => r(b || blob), 'image/jpeg', q));
-  } catch { return blob; }
+    return await new Promise(r => c.toBlob(b => r(b || asJpeg()), 'image/jpeg', q));
+  } catch { return asJpeg(); }
 }
 
 /* ---------- Synchronisation ---------- */
@@ -261,6 +296,7 @@ async function push(c, photos) {
   }
   // Photos : chacune est envoyée puis notée tout de suite (une coupure ne fait rien perdre)
   for (const key of keys) {
+    if (closing) return;
     const op = q[key], id = key.slice(6), path = `${uid}/${id}.jpg`;
     if (op === 'up') {
       const rec = await db.get('photos', id);
@@ -300,11 +336,14 @@ async function pull(c) {
     const { data, error } = await c.from('items').select('kind,id,data,deleted,updated_at')
       .eq('user_id', uid).gt('updated_at', from).order('updated_at').range(page * 1000, page * 1000 + 999);
     if (error) throw error;
+    if (!data.length) break;
+    const keys = {};
+    for (const st of Object.values(STORE)) keys[st] = new Set(await db.allKeys(st));
     // Sécurité : une vague de suppressions venue d'ailleurs ne vide jamais ce téléphone
-    const dels = [];
-    for (const r of data) if (r.deleted && STORE[r.kind] && r.kind !== 'photo' && !q[`${r.kind}:${r.id}`] && await db.get(STORE[r.kind], r.id)) dels.push(r);
-    const localCount = (await db.allKeys('temples')).length + (await db.allKeys('purchases')).length;
-    const blockDel = dels.length > 20 && dels.length > localCount * 0.8;   // ressemble à un effacement complet
+    const dels = data.filter(r => r.deleted && STORE[r.kind] && r.kind !== 'photo' && !q[`${r.kind}:${r.id}`] && keys[STORE[r.kind]].has(r.id));
+    const localCount = keys.temples.size + keys.purchases.size;
+    // ressemble à un effacement complet : presque tout, ou presque tous les lieux (des goshuins modifiés ici ne doivent pas masquer la vague)
+    const blockDel = dels.length > 20 && (dels.length > localCount * 0.8 || dels.filter(r => r.kind === 'temple').length > keys.temples.size * 0.8);
     if (blockDel) {
       const q2 = readQ();
       dels.forEach(r => { q2[`${r.kind}:${r.id}`] = 'up'; });
@@ -312,22 +351,27 @@ async function pull(c) {
       Object.assign(q, q2);
       restoredAny = true;
     }
+    // Lieux et achats : lus puis écrits en une seule fois (un par un, une première connexion durait plusieurs secondes)
+    const local = {}, fresh = { temples: [], purchases: [], photos: [] };
+    for (const st of ['temples', 'purchases']) {
+      const ids = data.filter(r => STORE[r.kind] === st && !r.deleted && keys[st].has(r.id)).map(r => r.id), recs = await db.getMany(st, ids);
+      local[st] = new Map(ids.map((id, i) => [id, JSON.stringify(recs[i])]));
+    }
     for (const r of data) {
       max = Math.max(max, Date.parse(r.updated_at));
-      const key = `${r.kind}:${r.id}`;
-      if (q[key] || readQ()[key]) continue;        // changement local pas encore envoyé (même fait à l'instant) : il gagne
-      const st = STORE[r.kind];
-      if (!st) continue;
+      const key = `${r.kind}:${r.id}`, st = STORE[r.kind];
+      if (!st || q[key]) continue;
       if (r.deleted) {
         if (r.kind === 'photo' && blockDel) continue;
-        if (await db.get(st, r.id)) { await db.del(st, r.id, true); changed = true; }
-      } else if (r.kind === 'photo') {
-        photos.push(r);
-      } else {
-        const cur = await db.get(st, r.id);
-        if (JSON.stringify(cur) !== JSON.stringify(r.data)) { await db.put(st, r.data, true); changed = true; }
-      }
+        if (keys[st].has(r.id) && !readQ()[key]) { await db.del(st, r.id, true); changed = true; }
+      } else if (r.kind === 'photo') photos.push(r);
+      else if (local[st].get(r.id) !== JSON.stringify(r.data)) fresh[st].push(r.data);
     }
+    // changement local pas encore envoyé (même fait à l'instant) : il gagne
+    const mine = readQ();
+    fresh.temples = fresh.temples.filter(d => !mine[`temple:${d.id}`]);
+    fresh.purchases = fresh.purchases.filter(d => !mine[`purchase:${d.id}`]);
+    if (fresh.temples.length + fresh.purchases.length) { await db.bulkPut(fresh, true); changed = true; }
     if (data.length < 1000) break;
     page++;
   }
@@ -335,7 +379,7 @@ async function pull(c) {
   return { changed, photos, restored: restoredAny };
 }
 
-// Photos manquantes sur ce téléphone : téléchargées une par une
+// Photos manquantes sur ce téléphone : quatre à la fois, les plus récentes d'abord
 const tried = new Set();
 async function fetchPhotos(c, rows) {
   const uid = state.user.id;
@@ -345,13 +389,15 @@ async function fetchPhotos(c, rows) {
   const used = [...(await db.getAll('purchases')).flatMap(p => p.photoIds || []), ...(await db.getAll('temples')).map(t => t.photoId).filter(Boolean)];
   const ids = new Set(rows.map(r => r.id));
   for (const id of used) if (!have.has(id) && !ids.has(id) && !tried.has(id)) { tried.add(id); rows.push({ id, data: {} }); }
-  for (const r of rows) {
-    if (await db.get('photos', r.id)) continue;
-    const { data: blob, error } = await c.storage.from('photos').download(`${uid}/${r.id}.jpg`);
-    if (error || !blob) continue;
-    await db.put('photos', { id: r.id, blob, createdAt: r.data?.createdAt || Date.now() }, true);
-    changed = true;
-  }
+  await Promise.all([1, 2, 3, 4].map(async () => {
+    for (let r; !closing && (r = rows.pop());) {
+      if (have.has(r.id)) continue;
+      const { data: blob, error } = await c.storage.from('photos').download(`${uid}/${r.id}.jpg`);
+      if (error || !blob) continue;
+      await db.put('photos', { id: r.id, blob, createdAt: r.data?.createdAt || Date.now() }, true);
+      changed = true;
+    }
+  }));
   return changed;
 }
 
@@ -481,25 +527,22 @@ export async function removeFriend(id) {
 }
 export async function friendData(id) {
   const c = await client();
-  const [p, it] = await Promise.all([
-    c.from('profiles').select('*').eq('id', id).maybeSingle(),
-    c.from('items').select('kind,id,data').eq('user_id', id).eq('deleted', false).in('kind', ['temple', 'purchase']).limit(5000),
-  ]);
+  // le serveur rend 1000 lignes au plus : on demande la suite tant qu'il y en a. Seulement les champs affichés, jamais les prix.
+  const items = async () => {
+    const data = [];
+    for (;;) {
+      const r = await c.from('items').select('kind,id,name:data->name,prefecture:data->prefecture,city:data->city,toat:data->toat,item:data->item,templeId:data->templeId')
+        .eq('user_id', id).eq('deleted', false).in('kind', ['temple', 'purchase']).order('kind').order('id').range(data.length, data.length + 999);
+      if (r.error) throw r.error;
+      data.push(...r.data.map(({ kind, ...d }) => ({ kind, data: d })));
+      if (r.data.length < 1000) return { data };
+    }
+  };
+  const [p, it] = await Promise.all([c.from('profiles').select('*').eq('id', id).maybeSingle(), items()]);
   if (p.error) throw p.error;
-  if (it.error) throw it.error;
   return {
     profile: cleanProfile(p.data),
     temples: it.data.filter(r => r.kind === 'temple').map(r => r.data),
     purchases: it.data.filter(r => r.kind === 'purchase').map(r => r.data),
   };
-}
-const signed = new Map();
-export async function friendPhotoURLs(uid, ids) {
-  const need = ids.filter(id => !signed.has(`${uid}/${id}`));
-  if (need.length) {
-    const c = await client();
-    const { data } = await c.storage.from('photos').createSignedUrls(need.map(id => `${uid}/${id}.jpg`), 3600);
-    (data || []).forEach(d => { if (d.signedUrl) signed.set(d.path, d.signedUrl); });
-  }
-  return Object.fromEntries(ids.map(id => [id, signed.get(`${uid}/${id}`) || '']));
 }

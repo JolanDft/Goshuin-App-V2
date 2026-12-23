@@ -46,6 +46,7 @@ const changed = (store, id, op) => { if (hook && KIND[store] && id != null) hook
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export const getAll = store => tx([store], 'readonly', t => reqP(t.objectStore(store).getAll()));
+export const getMany = (store, ids) => tx([store], 'readonly', t => Promise.all(ids.map(id => reqP(t.objectStore(store).get(id)))));
 export const get = (store, id) => tx([store], 'readonly', t => reqP(t.objectStore(store).get(id)));
 // silent : écriture venue du cloud, à ne pas renvoyer. Pas de coupure globale : ce que l'utilisateur
 // enregistre pendant une synchronisation reste noté et part en ligne.
@@ -82,6 +83,20 @@ export async function deleteTemple(id) {
   purchases.forEach(p => { changed('purchases', p.id, 'del'); (p.photoIds || []).forEach(pid => changed('photos', pid, 'del')); });
 }
 
+// Garde seulement ces lieux et achats, avec leurs photos. Comme clearAll : ce téléphone seulement, rien n'est noté pour le cloud
+export async function keepOnly(ids) {
+  const [ts, ps] = await Promise.all([getAll('temples'), getAll('purchases')]);
+  const pics = new Set([...ts.filter(t => ids.has(t.id)).map(t => t.photoId), ...ps.filter(p => ids.has(p.id)).flatMap(p => p.photoIds || [])]);
+  const photos = await allKeys('photos');
+  await tx(['temples', 'purchases', 'photos', 'thumbs'], 'readwrite', t => {
+    const drop = (st, ks) => ks.forEach(k => t.objectStore(st).delete(k));
+    drop('temples', ts.map(x => x.id).filter(k => !ids.has(k)));
+    drop('purchases', ps.map(x => x.id).filter(k => !ids.has(k)));
+    drop('photos', photos.filter(k => !pics.has(k)));
+    t.objectStore('thumbs').clear();
+  });
+}
+
 // Vide ce téléphone seulement : rien n'est jamais effacé en ligne par ce biais
 export async function clearAll() {
   await tx(['temples', 'purchases', 'photos', 'thumbs'], 'readwrite', t => {
@@ -89,12 +104,13 @@ export async function clearAll() {
   });
 }
 
-export async function bulkPut(data) {
+export async function bulkPut(data, silent) {
   await tx(['temples', 'purchases', 'photos'], 'readwrite', t => {
     data.temples.forEach(o => t.objectStore('temples').put(o));
     data.purchases.forEach(o => t.objectStore('purchases').put(o));
     data.photos.forEach(o => t.objectStore('photos').put(o));
   });
+  if (silent) return;
   data.temples.forEach(o => changed('temples', o.id, 'up'));
   data.purchases.forEach(o => changed('purchases', o.id, 'up'));
   data.photos.forEach(o => changed('photos', o.id, 'up'));

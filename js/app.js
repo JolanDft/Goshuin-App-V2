@@ -1,9 +1,6 @@
 import * as db from './db.js';
 import { PREFECTURES, matchPrefecture, ITEMS, KINDS, TOAT_MAX, cleanName, cleanCity, romajiOf, isForeign, isCJK, kmBetween, mergePlaces, samePlace, readName } from './data.js';
 import { JAPAN_VIEWBOX, INSET, PREF_PATHS, PREF_BOUNDS } from './japan-map.js';
-import { editPhoto as openEditor } from './editor.js';
-import { mountAccordion } from './book3d.js';
-import { setFireworks, pauseFireworks } from './fx.js';
 import { setSeason, pauseSeason } from './seasons.js';
 import * as cloud from './cloud.js';
 import { startI18n, setLang, LOC, LANG, tr } from './i18n.js';
@@ -26,31 +23,31 @@ const S = {
 
 /* ---------- Thèmes ---------- */
 const THEMES = {
-  sakura: { name: 'Printemps', sub: 'Cerisiers en fleurs' },
-  natsu: { name: 'Été', sub: 'Plaine verdoyante' },
-  aki: { name: 'Automne', sub: 'Érables rouges' },
-  fuyu: { name: 'Hiver', sub: 'Neige & tsubaki' },
-  okinawa: { name: 'Okinawa', sub: 'Mer turquoise' },
-  fujisan: { name: 'Fuji-san', sub: 'Fuji au matin' },
-  sumie: { name: 'Sumi-e', sub: 'Encre & bambou' },
+  sakura: { name: 'Printemps', sub: 'Pétales au vent' },
+  natsu: { name: 'Été', sub: 'Rizières au soleil' },
+  aki: { name: 'Automne', sub: 'Pagode et érables' },
+  fuyu: { name: 'Hiver', sub: 'Silence de neige' },
+  okinawa: { name: 'Okinawa', sub: 'Lagon de corail' },
+  fujisan: { name: 'Fuji-san', sub: 'Reflet du matin' },
+  sumie: { name: 'Sumi-e', sub: 'Encre et brume' },
   ajisai: { name: 'Ajisai', sub: 'Pluie de juin' },
-  kinpaku: { name: 'Kinpaku', sub: 'Paravent d\'or' },
-  hotaru: { name: 'Hotaru', sub: 'Lucioles', dark: 1 },
-  neo: { name: 'Neo Tokyo', sub: 'Néons et pluie', dark: 1 },
-  tanabata: { name: 'Tanabata', sub: 'Voie lactée', dark: 1 },
-  yuyake: { name: 'Yuyake', sub: 'Coucher de soleil', dark: 1 },
-  koi: { name: 'Koi', sub: 'Bassin de carpes' },
-  pachinko: { name: 'Pachinko', sub: 'Billes & néons', dark: 1 },
-  kintsugi: { name: 'Kintsugi', sub: 'Les 47 préfectures', dark: 1 },
+  kinpaku: { name: 'Kinpaku', sub: 'Paravent aux grues' },
+  hotaru: { name: 'Hotaru', sub: 'Nuit des lucioles', dark: 1 },
+  neo: { name: 'Neo Tokyo', sub: 'Néons sous la pluie', dark: 1 },
+  tanabata: { name: 'Tanabata', sub: 'Vœux aux étoiles', dark: 1 },
+  yuyake: { name: 'Yuyake', sub: 'Dernier train', dark: 1 },
+  koi: { name: 'Koi', sub: 'Bassin aux carpes' },
+  pachinko: { name: 'Pachinko', sub: 'Billes et néons', dark: 1 },
+  kintsugi: { name: 'Kintsugi', sub: 'Japon réparé à l\'or', dark: 1 },
   matsuri: { name: 'Matsuri', sub: 'Feux d\'artifice', dark: 1 },
-  yozakura: { name: 'Yozakura', sub: 'Cerisiers la nuit', dark: 1 },
+  yozakura: { name: 'Yozakura', sub: 'Cerisiers de nuit', dark: 1 },
   fujidana: { name: 'Fujidana', sub: 'Tunnel de glycines' },
-  toro: { name: 'Toro', sub: 'Lanternes en mer', dark: 1 },
-  kitsune: { name: 'Kitsune', sub: 'Renard sacré', dark: 1 },
-  biei: { name: 'Biei', sub: 'Collines enneigées' },
-  juhyo: { name: 'Juhyo', sub: 'Monstres de givre', dark: 1 },
+  toro: { name: 'Toro', sub: 'Lanternes sur l\'eau', dark: 1 },
+  kitsune: { name: 'Kitsune', sub: 'Renard à 9 queues', dark: 1 },
+  biei: { name: 'Biei', sub: 'Collines de neige' },
+  juhyo: { name: 'Juhyo', sub: 'Géants de givre', dark: 1 },
   arashiyama: { name: 'Arashiyama', sub: 'Forêt de bambous' },
-  tottori: { name: 'Tottori', sub: 'Dunes au crépuscule', dark: 1 },
+  tottori: { name: 'Tottori', sub: 'Dunes au couchant', dark: 1 },
   iya: { name: 'Iya', sub: 'Pont de lianes' },
   sakurajima: { name: 'Sakurajima', sub: 'Volcan en éruption', dark: 1 },
 };
@@ -63,8 +60,8 @@ const UNLOCK = {
   sakura: { months: [3, 4, 5], txt: 'mars – mai' }, natsu: { months: [6, 7, 8], txt: 'juin – aout' },
   aki: { months: [9, 10, 11], txt: 'sept. – nov.' }, fuyu: { months: [12, 1, 2], txt: 'déc. – févr.' },
   // régions : bornes dans PREFECTURES (ordre officiel, du nord au sud)
-  biei: { reg: [0, 0], txt: '北海道' }, juhyo: { reg: [1, 6], txt: '東北' }, neo: { reg: [7, 13], txt: '関東' }, fujisan: { reg: [14, 22], txt: '中部' },
-  arashiyama: { reg: [23, 29], txt: '関西' }, tottori: { reg: [30, 34], txt: '中国' }, iya: { reg: [35, 38], txt: '四国' }, sakurajima: { reg: [39, 45], txt: '九州' }, okinawa: { reg: [46, 46], txt: '沖縄' },
+  biei: { reg: [0, 0], txt: 'Hokkaido' }, juhyo: { reg: [1, 6], txt: 'Tohoku' }, neo: { reg: [7, 13], txt: 'Kanto' }, fujisan: { reg: [14, 22], txt: 'Chubu' },
+  arashiyama: { reg: [23, 29], txt: 'Kansai' }, tottori: { reg: [30, 34], txt: 'Chugoku' }, iya: { reg: [35, 38], txt: 'Shikoku' }, sakurajima: { reg: [39, 45], txt: 'Kyushu' }, okinawa: { reg: [46, 46], txt: 'Okinawa' },
   sumie: { gos: 0 }, hotaru: { gos: 5 }, ajisai: { gos: 10 }, yuyake: { gos: 20 }, koi: { gos: 35 }, matsuri: { gos: 50 }, kinpaku: { gos: 75 }, tanabata: { gos: 100 }, fujidana: { gos: 110 }, toro: { gos: 120 }, yozakura: { gos: 135 }, kitsune: { gos: 150 },
   pachinko: { yen: 100000 }, kintsugi: { all: 1 },
 };
@@ -86,7 +83,7 @@ const devOn = () => !!localStorage.getItem('devMode');
 cloud.state.onPush = (ev, res) => { if (devOn()) toast(`push ${ev} : ${res}`); };
 function unlockedThemes() { if (devOn()) return new Set(Object.keys(THEMES)); const g = progress(); return new Set(Object.keys(THEMES).filter(k => isOpen(k, g))); }
 // texte sous un style fermé : ce qu'il faut pour l'ouvrir
-const lockTxt = (k, g = progress()) => { const u = UNLOCK[k]; return u.txt || (u.all ? `${PREFECTURES.filter(p => g.prefs.has(p.fr)).length} / 47 都道府県` : u.gos != null ? `${g.gos} / ${u.gos} goshuins` : yen(u.yen)); };
+const lockTxt = (k, g = progress()) => { const u = UNLOCK[k]; return u.txt || (u.all ? `${PREFECTURES.filter(p => g.prefs.has(p.fr)).length} / 47 préfectures` : u.gos != null ? `${g.gos} / ${u.gos} goshuins` : yen(u.yen)); };
 const LOCK_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
 // Un style vient d'être débloqué (après un nouveau goshuin) : bannière, une seule fois. `quiet` (synchro, mode développeur) : on note sans rien dire.
@@ -113,22 +110,21 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.84';
+const APP_VERSION = '2.9';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
   const on = animOn() && !lessMotion();
-  setFireworks(theme === 'matsuri' && on);
   setSeason(on ? theme : null);
 }
 const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Fond animé en pause dès qu'il est entièrement caché : tout le téléphone est pour la carte, le carnet ou la photo
 function syncFx() {
   const hidden = (S.view === 'explore' && S.mode === 'map') || S.view === 'book' || !!document.querySelector('.viewer, .editor');
-  pauseFireworks(hidden); pauseSeason(hidden);
+  pauseSeason(hidden);
 }
 async function editPhoto(...a) {
-  const p = openEditor(...a);
+  const p = (await import('./editor.js')).editPhoto(...a);
   syncFx();
   try { return await p; } finally { syncFx(); }
 }
@@ -181,7 +177,7 @@ const pinTop = () => {
   if (on && scrollY) window.scrollTo(0, 0);
   const off = on ? Math.max(0, Math.round(window.visualViewport?.offsetTop || 0)) : 0;
   const v = document.querySelector('.view-explore');
-  if (v) v.style.transform = off ? `translateY(${off}px)` : '';
+  if (v && !v.classList.contains('tab-drag')) v.style.transform = off ? `translateY(${off}px)` : '';
 };
 document.addEventListener('focusout', () => setTimeout(pinTop, 50));
 window.addEventListener('scroll', pinTop, { passive: true });
@@ -298,8 +294,14 @@ async function load(quiet = false) {
   checkUnlocks(quiet);
 }
 
+// Achats rangés par lieu, une seule fois par chargement (sinon chaque lieu relit tous les achats)
+let byTemple = null, byTempleOf = null;
+function purchasesOf(id) {
+  if (byTempleOf !== S.purchases) { byTemple = Map.groupBy ? Map.groupBy(S.purchases, p => p.templeId) : S.purchases.reduce((m, p) => m.set(p.templeId, [...(m.get(p.templeId) || []), p]), new Map()); byTempleOf = S.purchases; }
+  return byTemple.get(id) || [];
+}
 function info(t) {
-  const ps = S.purchases.filter(p => p.templeId === t.id)
+  const ps = [...purchasesOf(t.id)]
     .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
   return {
     ...t,
@@ -381,6 +383,8 @@ function thumbURL(id, max) {
   return thumbCache.get(key);
 }
 function forgetPhoto(id) {
+  // l'adresse n'est libérée qu'après coup : la photo est peut-être encore à l'écran
+  [urlCache.get(id), ...[THUMB_SMALL, THUMB_BIG].map(m => thumbCache.get(`${id}@${m}`))].forEach(p => Promise.resolve(p).then(u => u && setTimeout(() => URL.revokeObjectURL(u), 5000)));
   urlCache.delete(id); dimCache.delete(id); markerSig = '';
   [THUMB_SMALL, THUMB_BIG].forEach(m => thumbCache.delete(`${id}@${m}`));
 }
@@ -665,9 +669,9 @@ function goBackOnce(from) {
   if (sessionStorage.getItem('nav')) history.back(); else location.hash = '#/explore';
 }
 function swipeBack(view) {
-  let x0 = null, y0 = 0, dx = 0, t0 = 0, dragging = false, from = '';
+  let x0 = null, y0 = 0, dx = 0, t0 = 0, dragging = false, from = '', top = false;
   view.addEventListener('touchstart', e => {
-    x0 = null;
+    x0 = null; top = scrollY <= 0 && e.touches.length === 1; y0 = e.touches[0].clientY;
     if (e.touches.length > 1 || sheets.length || $('.viewer')) return;
     if (e.target.closest('input, textarea, select, .p-more')) return;
     // depuis le bord gauche, c'est l'iPhone qui fait son propre retour animé : on ne s'en mêle pas
@@ -675,8 +679,11 @@ function swipeBack(view) {
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; dragging = false; from = location.hash;
   }, { passive: true });
   view.addEventListener('touchmove', e => {
+    const dy = e.touches[0].clientY - y0;
+    // déjà tout en haut : tirer vers le bas ne décolle pas la page
+    if (top && !dragging) { if (dy < 0) top = false; else if (e.cancelable && dy > Math.abs(e.touches[0].clientX - (x0 ?? e.touches[0].clientX))) { e.preventDefault(); if (dy > 10) x0 = null; return; } }
     if (x0 == null) return;
-    const d = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    const d = e.touches[0].clientX - x0;
     if (!dragging) {
       if (Math.abs(dy) > 10 || d < -10 || !e.cancelable) { x0 = null; return; }   // la page défile déjà : pas de retour
       if (d > Math.abs(dy)) e.preventDefault();   // dès le premier mouvement, sinon l'iPhone lance aussi le défilement vertical
@@ -1046,8 +1053,6 @@ const JAPAN_LIMITS = [[23.5, 121.5], [46.5, 150.5]];
 
 // Couleurs du fond de carte pour chaque thème
 const MAP_PAL = {
-  inari: { bg: '#f8efe4', water: '#bcd8e6', wood: '#d4e2c2', grass: '#e2ebd2', res: '#f3e6d8', mw: '#f0a07a', mwc: '#e5481f', road: '#fffaf3', roadc: '#ecd8c4',
-    label: '#4a2a1c', halo: 'rgba(255,250,243,.92)', shadow: '#8a6a58', light: '#ffffff', accent: '#d8bfa8', relief: [0.4, 0.34, 0.12] },
   okinawa: { bg: '#f4f1e4', water: '#7fd9d2', wood: '#bfe6b0', grass: '#d4efc6', res: '#eef3ea', mw: '#ffb08a', mwc: '#ff5a6e', road: '#ffffff', roadc: '#d6ece6',
     label: '#123a3a', halo: 'rgba(255,255,255,.92)', shadow: '#4f7f7c', light: '#ffffff', accent: '#a8d4cc', relief: [0.4, 0.34, 0.12] },
   fujisan: { bg: '#eef2f6', water: '#a9cce4', wood: '#cfdcc4', grass: '#dfe7d6', res: '#eceff2', mw: '#f2c4a0', mwc: '#e2703a', road: '#ffffff', roadc: '#d3dde8',
@@ -1073,8 +1078,6 @@ const MAP_PAL = {
 
   washi: { bg: '#f1ebdf', water: '#bcd5e3', wood: '#d6e2c6', grass: '#dfe8d1', res: '#e9e2d4', mw: '#f1d49a', mwc: '#dfc086', road: '#fffdf8', roadc: '#e0d6c4',
     label: '#4a3f35', halo: 'rgba(255,253,248,.92)', shadow: '#6f655a', light: '#ffffff', accent: '#8c8174', relief: [0.42, 0.36, 0.12] },
-  nuit: { bg: '#121a28', water: '#0a1626', wood: '#16231f', grass: '#172620', res: '#1a2232', mw: '#7a5f2a', mwc: '#4a3b1f', road: '#2a3448', roadc: '#1b2434',
-    label: '#d9cdb8', halo: 'rgba(10,15,25,.9)', shadow: '#000000', light: '#3d4a66', accent: '#202838', relief: [0.5, 0.42, 0.15] },
   matsuri: { bg: '#1d0d33', water: '#120a3a', wood: '#24183e', grass: '#261a40', res: '#2a1546', mw: '#ff6a2b', mwc: '#9a3a1a', road: '#3e2160', roadc: '#2a1548',
     label: '#ffe6c2', halo: 'rgba(26,11,46,.9)', shadow: '#000000', light: '#5a2f80', accent: '#2c1648', relief: [0.5, 0.42, 0.15] },
   sakura: { bg: '#fbf0f2', water: '#c9e1ef', wood: '#e4ecd8', grass: '#ecf1e2', res: '#f6e8ec', mw: '#f4b8ca', mwc: '#e597ae', road: '#fffafb', roadc: '#efd8df',
@@ -1126,7 +1129,7 @@ function softenStyle(st, P) {
     if (mz) l.minzoom = mz;
     const p = l.paint = l.paint || {};
     if (id === 'background') p['background-color'] = P.bg;
-    if (id === 'natural_earth') p['raster-opacity'] = theme === 'nuit' ? 0.15 : 0.6;
+    if (id === 'natural_earth') p['raster-opacity'] = THEMES[theme].dark ? 0.15 : 0.6;
     if (id === 'water') p['fill-color'] = P.water;
     if (/^waterway/.test(id) && l.type === 'line') p['line-color'] = P.water;
     if (id === 'landcover_wood') { p['fill-color'] = P.wood; p['fill-opacity'] = 0.7; }
@@ -1159,11 +1162,13 @@ function softenStyle(st, P) {
   return st;
 }
 
-let rawStyle = null;
+let rawStyle = null, rawReady = null;
+const themed = st => st && softenStyle(structuredClone(st), MAP_PAL[theme]);
 function getStyle() {
-  if (!rawStyle) rawStyle = fetch(STYLE_URL).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => { rawStyle = null; return null; });
-  return rawStyle.then(st => st && softenStyle(structuredClone(st), MAP_PAL[theme]));
+  if (!rawStyle) rawStyle = fetch(STYLE_URL).then(r => { if (!r.ok) throw 0; return r.json(); }).then(st => rawReady = st).catch(() => { rawStyle = null; return null; });
+  return rawStyle.then(themed);
 }
+if (S.mode === 'map') getStyle();   // demandé tout de suite, pendant que la bibliothèque de la carte arrive
 
 const llb = b => [[b[0][1], b[0][0]], [b[1][1], b[1][0]]];   // [[lat,lng],[lat,lng]] -> [[lng,lat],[lng,lat]]
 const blankStyle = () => ({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': MAP_PAL[theme].bg } }] });
@@ -1176,8 +1181,9 @@ const FALLBACK_STYLE = {
 
 const liveMaps = new Set();
 function createMap(el, opts = {}) {
+  const now = themed(rawReady);
   const m = new maplibregl.Map({
-    container: el, style: blankStyle(), bounds: llb(JAPAN), maxBounds: llb(JAPAN_LIMITS),
+    container: el, style: now || blankStyle(), bounds: llb(JAPAN), maxBounds: llb(JAPAN_LIMITS),
     minZoom: 3, maxZoom: 18, dragRotate: false, pitchWithRotate: false, touchPitch: false,
     attributionControl: false, fadeDuration: 0, pixelRatio: Math.min(window.devicePixelRatio || 1, 2), ...opts,
   });
@@ -1189,11 +1195,17 @@ function createMap(el, opts = {}) {
   credit.classList.add('maplibregl-compact'); credit.classList.remove('maplibregl-compact-show'); credit.removeAttribute('open');
   liveMaps.add(m);
   m.on('remove', () => liveMaps.delete(m));
-  getStyle().then(style => m.setStyle(style || FALLBACK_STYLE));
+  m._theme = theme;
+  if (!now) getStyle().then(style => m.setStyle(style || FALLBACK_STYLE));
   return m;
 }
+// Changement de style : la carte cachée n'est recolorée qu'au moment où on y revient
 function restyleMaps() {
-  liveMaps.forEach(m => getStyle().then(style => { if (style) m.setStyle(style); }));
+  if (S.mode === 'map' && !$('.view-explore').hidden) liveMaps.forEach(m => {
+    if (m._theme === theme) return;
+    m._theme = theme;
+    getStyle().then(style => { if (style) m.setStyle(style); });
+  });
 }
 
 // Zoom à partir duquel l'épingle complète s'affiche (sinon un simple point)
@@ -1212,7 +1224,8 @@ function pinEl(t) {
 function updatePinModes() {
   if (!map) return;
   const z = map.getZoom();
-  markerObjs.forEach(mk => mk.getElement().classList.toggle('as-dot', z < +mk.getElement().dataset.minz));
+  // seulement les épingles qui changent de forme : cette fonction tourne à chaque image du zoom
+  for (const mk of markerObjs) if (mk._dot !== z < mk._minz) mk.getElement().classList.toggle('as-dot', mk._dot = z < mk._minz);
 }
 
 // Mêmes filtres que la liste (recherche, filtres, type d'achat)
@@ -1239,21 +1252,27 @@ const mapLib = new Promise(res => {
   s.addEventListener('load', end); s.addEventListener('error', end);
   window.addEventListener('load', end);
 });
-let markerObjs = [], lastPinTap = 0, markerSig = '';
+let markerObjs = [], lastPinTap = 0, markerSig = '', mapBox = '';
+function fitMapBox() {
+  const el = $('#map'), k = `${el.clientWidth}x${el.clientHeight}`;
+  if (el.clientWidth && k !== mapBox) { mapBox = k; map.resize(); }
+}
 function renderMap() {
   const empty = $('#map-empty');
   if (!window.maplibregl && !mapLibDone) { mapLib.then(() => { if (S.view === 'explore' && S.mode === 'map') renderMap(); }); return; }
   if (!window.maplibregl) {
     empty.hidden = false;
-    empty.innerHTML = `<p>La carte a besoin d'internet pour se charger la première fois.</p><button class="btn" onclick="location.reload()">Réessayer</button>`;
+    empty.innerHTML = `<p>La carte a besoin d'internet pour se charger la première fois.</p><button class="btn" data-action="reload">Réessayer</button>`;
     return;
   }
   if (!map) {
-    map = createMap('map');
+    map = createMap('map', { trackResize: false });   // sinon la carte est redessinée à chaque fois qu'on la cache
     map.on('click', () => { if (Date.now() - lastPinTap > 400) hidePeek(); });
     map.on('zoom', updatePinModes);
+    addEventListener('resize', () => requestAnimationFrame(fitMapBox));
   }
-  requestAnimationFrame(() => map.resize());
+  restyleMaps();
+  requestAnimationFrame(fitMapBox);
   const ts = mapTemples();
   // épingles refaites seulement si quelque chose a changé (retour sur la carte immédiat)
   const sig = JSON.stringify(ts.map(t => [t.id, t.lat, t.lng, t.kind, t.photoId, t.toat, t.rating, t.name]));
@@ -1261,12 +1280,11 @@ function renderMap() {
   if (sig !== markerSig) markerObjs = ts.sort((a, b) => (a.toat ? 1 : 0) - (b.toat ? 1 : 0)).map(t => {
     const el = pinEl(t);
     el.title = t.name;
-    el.dataset.minz = pinZoom(t);
     el.addEventListener('click', e => { e.stopPropagation(); lastPinTap = Date.now(); showPeek(t.id); });
-    return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([t.lng, t.lat]).addTo(map);
+    return Object.assign(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([t.lng, t.lat]), { _minz: pinZoom(t), _dot: false });
   });
+  if (sig !== markerSig) { updatePinModes(); markerObjs.forEach(mk => mk.addTo(map)); }
   markerSig = sig;
-  updatePinModes();
   empty.hidden = !!S.temples.length;
   if (!S.temples.length) empty.innerHTML = `<p><span class="seal-lg">御朱印</span>Ta carte est vide.</p>`;
 
@@ -1383,7 +1401,7 @@ function activeFilterCount() {
 // Une seule fenêtre de filtres, utilisée par la carte et la liste
 function filterSheet() {
   const draw = () => {
-    const f = S.f;
+    const f = S.f, n = filteredTemples().length;
     const prefs = [...new Set(S.temples.map(t => t.prefecture).filter(Boolean))].sort((a, b) => prefIndex(a) - prefIndex(b));
     const cities = [...new Set(S.temples.filter(t => !f.pref || t.prefecture === f.pref).map(t => t.city).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
     const chip = (k, v, label) => `<button type="button" class="fchip${String(f[k]) === String(v) ? ' on' : ''}" data-k="${k}" data-v="${esc(v)}">${label}</button>`;
@@ -1402,7 +1420,7 @@ function filterSheet() {
         </div>
         <div class="fgroup"><span class="flabel">Année</span><div class="fchips">${chip('year', '', 'Toutes')}${yearsPresent().map(y => chip('year', y, y)).join('')}</div></div>
       </div>
-      <footer class="sheet-foot"><button class="btn primary wide" data-close>Voir ${filteredTemples().length} lieu${filteredTemples().length > 1 ? 'x' : ''}</button></footer>`;
+      <footer class="sheet-foot"><button class="btn primary wide" data-close>Voir ${n} lieu${n > 1 ? 'x' : ''}</button></footer>`;
   };
   const sh = openSheet(draw(), 'tall');
   const redraw = () => { sh.innerHTML = draw(); renderExplore(); };
@@ -1674,7 +1692,7 @@ function renderDetail() {
           </div>`).join('')}
       </div>
       <button class="btn primary wide add-goshuin" data-action="add-purchase" aria-label="Ajouter un achat"><span class="plus-big">＋</span></button>
-      ${t.photoCredit ? `<a class="credit" href="${esc(t.photoCredit.url)}" target="_blank" rel="noopener">Photo : ${esc(t.photoCredit.author || 'auteur inconnu')}${t.photoCredit.license ? ` · ${esc(t.photoCredit.license)}` : ''} · Wikimedia Commons</a>` : ''}
+      ${t.photoCredit ? `<a class="credit" href="${/^https:/.test(t.photoCredit.url) ? esc(t.photoCredit.url) : '#'}" target="_blank" rel="noopener">Photo : ${esc(t.photoCredit.author || 'auteur inconnu')}${t.photoCredit.license ? ` · ${esc(t.photoCredit.license)}` : ''} · Wikimedia Commons</a>` : ''}
     </div>`;
   hydratePhotos(el);
   // Écouteur posé sur le champ lui-même : au retour de l'appareil photo la page a pu être redessinée
@@ -1846,7 +1864,7 @@ function boardHTML() {
 // Redessine seulement ce qui a changé (pas de clignotement)
 function paintSocial() {
   const el = $('.view-social');
-  if (S.view !== 'social' || !el) return;
+  if ((S.view !== 'social' && !el?.classList.contains('tab-peek')) || !el) return;
   if (!cloud.state.user && !cloud.state.booting) {
     el.innerHTML = `<h1 class="page-title"><span class="seal">友</span>Social</h1>
       <button type="button" class="acc-card acc-login" data-action="login"><span class="avatar">?</span><b>Se connecter</b><span class="acc-go">›</span></button><div class="spacer"></div>`;
@@ -1899,7 +1917,8 @@ const pushToggleHTML = () => cloud.state.user && (pushOK() || isIOS)
   ? `<button type="button" class="set-toggle" data-set="push" role="switch" aria-checked="${pushIsOn()}"><span>Notifications</span><i class="sw${pushIsOn() ? ' on' : ''}"></i></button>` : '';
 async function disablePush() {
   localStorage.removeItem('pushOn');
-  try { await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe(); } catch {}
+  pushChecked = false;
+  try { await (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription())?.unsubscribe(); } catch {}   // pas « ready » : il attend sans fin s'il n'y a pas de service worker
 }
 const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
 async function subscribePush() {
@@ -2206,11 +2225,8 @@ function profileSheet(first = false) {
     if (e.target.closest('[data-pic-remove]')) { removed = true; file = null; repaint(); return; }
     const b = e.target.closest('[data-pf]');
     if (!b) return;
-    if (b.dataset.pf === 'switch') { await closeSheet(); await cloud.signOut(); render(); loginSheet(); }
-    else if (b.dataset.pf === 'logout') {
-      const ok = await ask('Se déconnecter ?', 'Ta collection reste sur ce téléphone.', [{ label: 'Se déconnecter', value: true }]);
-      if (ok) { await closeSheet(); await cloud.signOut(); render(); }
-    }
+    if (b.dataset.pf === 'switch') { await closeSheet(); if (await logout()) loginSheet(); }
+    else if (b.dataset.pf === 'logout') { await closeSheet(); logout(); }
     else if (b.dataset.pf === 'delete') deleteAccount(b);
   });
   $('.pf', sh).addEventListener('submit', async e => {
@@ -2245,31 +2261,34 @@ async function deleteAccount(btn) {
   } catch (err) { toast(err.message || 'Erreur'); btn.disabled = false; btn.textContent = 'Supprimer mon compte'; }
 }
 
-function accountSheet() {
-  const st = cloud.state, p = st.profile || {};
-  const sh = openSheet(`
-    <header class="sheet-head"><h2>Compte</h2></header>
-    <div class="sheet-body acc-sheet">
-      <div class="fr-hero">${avatarHTML({ ...p, id: st.user?.id }, 'xl')}<h1>${p.username ? '@' + esc(p.username) : '…'}</h1><span class="muted small">${esc(st.user?.email || '')}</span></div>
-      <div class="btn-col">
-        <button class="btn primary wide" data-ac="edit">Modifier le profil</button>
-        <button class="btn wide" data-ac="switch">Changer de compte</button>
-        <button class="btn ghost wide" data-ac="logout">Se déconnecter</button>
-      </div>
-    </div>`, 'account');
-  sh.addEventListener('click', async e => {
-    const b = e.target.closest('[data-ac]');
-    if (!b) return;
-    const a = b.dataset.ac;
-    if (a === 'code') return shareCode();
-    await closeSheet();
-    if (a === 'edit') profileSheet();
-    else if (a === 'switch') { await cloud.signOut(); render(); loginSheet(); }
-    else if (a === 'logout') {
-      const ok = await ask('Se déconnecter ?', 'Ta collection reste sur ce téléphone.', [{ label: 'Se déconnecter', value: true }]);
-      if (ok) { await cloud.signOut(); render(); }
-    }
-  });
+// Se déconnecter : d'abord tout envoyer en ligne, puis ce téléphone oublie le compte (sauf ce qui y était avant lui)
+async function logout() {
+  toast('Synchronisation…');
+  const safe = await Promise.race([cloud.checkSaved(), new Promise(r => setTimeout(r, 20e3))]).catch(() => false);
+  const lost = !safe;
+  const ok = await ask('Se déconnecter ?', cloud.pending() ? 'Des ajouts ne sont pas encore sauvegardés en ligne : ils seront perdus.'
+    : lost ? 'Sauvegarde en ligne impossible à vérifier : ce qui n\'y est pas sera perdu.'
+    : cloud.hasLocalSave() ? 'Ce qui était sur ce téléphone avant ce compte y reste.' : 'Ta collection reste en ligne et quitte ce téléphone.',
+  [{ label: 'Se déconnecter', value: true, cls: lost ? 'danger' : '' }]);
+  if (!ok) return false;
+  try {
+    await disablePush().catch(() => {});   // l'ancien compte ne reçoit plus les notifications de ce téléphone
+    await cloud.signOut();
+  } catch (e) { toast(e?.message || 'Erreur'); return false; }
+  await forgetAll();
+  return true;
+}
+// Après un effacement : plus aucune photo, aucun ami ni aucune page de l'ancienne collection en mémoire
+async function forgetAll() {
+  [urlCache, dimCache, thumbCache, friendCache].forEach(m => m.clear());
+  ['friends', 'all'].forEach(k => delete soc[k]);
+  $('.tab[data-tab=social]')?.classList.remove('has-req');
+  hidePeek(); markerSig = ''; fitted = false;
+  S.f = { q: '', pref: '', city: '', kind: '', year: '', rating: '' }; S.type = 'all'; $('#q').value = '';
+  await load(true);
+  if (!S.temples.length) { localStorage.removeItem('stylesSeen'); localStorage.removeItem('lastExport'); }
+  ['.view-books', '.view-social', '.view-bilan', '.view-ami', '.view-detail'].forEach(v => { $(v).innerHTML = ''; });
+  render();
 }
 
 async function addFriendSheet(prefill = '') {
@@ -2498,20 +2517,16 @@ function settingsSheet() {
     if (b.dataset.set === 'profile') { await closeSheet(); profileSheet(); return; }
     if (b.dataset.set === 'sync') { b.textContent = SYNC_LABEL.syncing; await cloud.sync(); b.textContent = cloud.state.status === 'error' ? 'Erreur' : SYNC_LABEL[cloud.state.status]; if (cloud.state.status === 'error') toast(cloud.state.error); return; }
     if (b.dataset.set === 'logout') {
-      const ok = await ask('Se déconnecter ?', 'Ta collection reste sur ce téléphone.', [{ label: 'Se déconnecter', value: true }]);
-      if (!ok) return;
-      await disablePush();   // l'ancien compte ne reçoit plus les notifications de ce téléphone
-      await cloud.signOut(); await closeSheet(); render(); return;
+      await closeSheet(); logout(); return;
     }
     if (b.dataset.set === 'export') exportData();
     else if (b.dataset.set === 'wipe') {
       const ok = await ask('Tout effacer ?', 'Tous les lieux, goshuins et photos seront supprimés de ce téléphone.',
         [{ label: 'Tout effacer', value: true, cls: 'danger' }]);
       if (!ok) return;
-      await db.clearAll(); urlCache.clear(); await load(); fitted = false;
-      if (cloud.state.user) await cloud.signOut();   // la sauvegarde en ligne n'est pas touchée
-      await closeSheet();
-      toast('Collection effacée'); render();
+      if (cloud.state.user) { await disablePush().catch(() => {}); await cloud.signOut(); }   // la sauvegarde en ligne n'est pas touchée
+      await db.clearAll(); await closeSheet(); await forgetAll();
+      toast('Collection effacée');
     }
   });
 }
@@ -2663,6 +2678,7 @@ function setupShelf(shelf) {
 let bookView = null;
 // Sens japonais (droite → gauche) par défaut ; l'autre sens se choisit dans les Paramètres
 const bookRtl = () => localStorage.getItem('bookDir') !== 'ltr';
+const book3d = () => import('./book3d.js');   // chargés seulement quand on en a besoin
 async function renderBook() {
   const el = $('.view-book');
   const b = S.purchases.find(p => p.id === S.detailId && p.item === 'goshuincho');
@@ -2671,6 +2687,7 @@ async function renderBook() {
   if (el.dataset.id !== b.id) { el.innerHTML = ''; el.dataset.id = b.id; }
   const gs = bookPages(b.id);
   const dims = await Promise.all(gs.map(g => g.photoIds?.[0] ? photoDims(g.photoIds[0]) : null));
+  const { mountAccordion } = await book3d();
   if (S.view !== 'book' || S.detailId !== b.id) return;
   const pages = [{ photoId: b.photoIds?.[0], cls: 'is-cover' }];
   let no = 0;   // numéro de page réel : triple page = 1, double page = 2
@@ -3332,14 +3349,31 @@ async function exportData() {
   toast('Sauvegarde exportée');
   const line = $('.b-backup p');
   if (line?.firstChild) { line.className = 'muted'; line.firstChild.textContent = 'Sauvegardé aujourd\'hui'; }
-  updateBackupDot();
   if (S.view === 'bilan') renderBilan();
 }
 
+const okId = v => typeof v === 'string' && /^[\w-]{1,64}$/.test(v);
+function cleanRecord(r) {
+  if (!r || typeof r !== 'object' || !okId(r.id)) return null;
+  const o = { ...r };
+  for (const k of ['photoId', 'templeId', 'bookId']) if (o[k] && !okId(o[k])) delete o[k];
+  if (o.photoIds) o.photoIds = Array.isArray(o.photoIds) ? o.photoIds.filter(okId) : [];
+  for (const k of ['name', 'nameJp', 'nameBefore', 'city', 'prefecture', 'address', 'comment', 'note', 'date']) if (o[k] != null && typeof o[k] !== 'string') o[k] = String(o[k]);
+  if (o.date && !/^\d{4}-\d\d-\d\d$/.test(o.date)) o.date = '';
+  if (o.rating != null) o.rating = Math.min(4, Math.max(0, Math.round(+o.rating) || 0));
+  if (o.price !== '' && o.price != null) o.price = Number.isFinite(+o.price) ? +o.price : '';
+  if (o.item != null && !ITEMS[o.item]) o.item = 'autre';
+  if (o.kind != null && !KINDS[o.kind]) o.kind = 'tera';
+  if (o.photoCredit && !/^https:\/\//.test(o.photoCredit.url || '')) delete o.photoCredit;
+  return o;
+}
 async function importData(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch { toast('Ce fichier n\'est pas une sauvegarde valide'); return; }
   if (data?.app !== 'goshuin' || !Array.isArray(data.temples)) { toast('Ce fichier n\'est pas une sauvegarde Goshuin'); return; }
+  data.temples = data.temples.map(cleanRecord).filter(Boolean);
+  data.purchases = (Array.isArray(data.purchases) ? data.purchases : []).map(cleanRecord).filter(Boolean);
+  data.photos = (Array.isArray(data.photos) ? data.photos : []).filter(p => okId(p?.id) && /^data:(image\/(?!svg)[\w.+-]+|application\/octet-stream)?;base64,/.test(p.data));
   const mode = await ask('Importer la sauvegarde',
     `Le fichier contient ${data.temples.length} temple(s), ${data.purchases?.length || 0} achat(s) et ${data.photos?.length || 0} photo(s)${data.exportedAt ? `, exporté le ${new Date(data.exportedAt).toLocaleDateString('fr-FR')}` : ''}.`,
     [{ label: 'Ajouter à ma collection', value: 'merge' },
@@ -3350,7 +3384,7 @@ async function importData(file) {
   for (const p of data.photos || []) {
     try { photos.push({ id: p.id, createdAt: p.createdAt, blob: await (await fetch(p.data)).blob() }); } catch {}
   }
-  if (mode === 'replace') { await db.clearAll(); urlCache.clear(); }
+  if (mode === 'replace') { await db.clearAll(); [urlCache, dimCache, thumbCache].forEach(m => m.clear()); }
   await db.bulkPut({ temples: data.temples, purchases: data.purchases || [], photos });
   await load(true);
   fitted = false;
@@ -3360,8 +3394,6 @@ async function importData(file) {
   toast(n > TOAT_MAX ? `Import terminé. Attention : ${n} TOAT, le maximum est ${TOAT_MAX}.` : 'Import terminé');
   render();
 }
-
-function updateBackupDot() {}
 
 /* ---------- Navigation ---------- */
 const VIEWS = ['explore', 't', 'books', 'book', 'social', 'bilan', 'ami', 'add'];
@@ -3385,6 +3417,7 @@ function route() {
   if (S.view !== 'ami' && THEMES[mine] && theme !== mine) applyTheme(mine, false);
   // clavier fermé avant de cacher la page de son champ, sinon iOS garde l'écran décalé
   if (from && from !== S.view && document.activeElement?.matches('input, textarea')) document.activeElement.blur();
+  clearDrag();
   $$('.view').forEach(v => { v.hidden = v.dataset.view !== S.view; });
   const tab = { t: 'explore', book: 'books', ami: 'social', add: 'social' }[S.view] || S.view;
   $$('.tab[data-tab]').forEach(a => { const on = a.dataset.tab === tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -3394,19 +3427,20 @@ function route() {
   syncFx();
   render();
   if (S.view === 't' || (from && from !== S.view && !isBack)) window.scrollTo(0, 0);
-  if (from && from !== S.view && !isBack) enterView();
+  if (from && from !== S.view && !isBack && landed !== S.view) enterView(from);
+  landed = null;
 }
-// Un onglet apparaît en fondu, une page intérieure glisse depuis la droite. Rien au retour (l'iPhone a sa propre animation)
-// ni sur la carte (vue la plus ouverte).
-function enterView() {
+// Un onglet arrive du côté où il se trouve dans la barre, une page intérieure depuis la droite.
+// Rien au retour (l'iPhone a sa propre animation) ni sur la carte (vue la plus ouverte).
+function enterView(from) {
   const v = $(`.view[data-view="${S.view}"]`);
   if (!v || S.view === 'explore' || !animOn()) return;
-  const slide = !TAB_ROOTS.includes(S.view) && !lessMotion();
-  v.animate([{ opacity: 0, transform: slide ? 'translateX(28px)' : 'none' }, { opacity: 1, transform: 'none' }], { duration: slide ? 260 : 150, easing: EASE_OUT });
+  const a = TAB_ROOTS.indexOf(from), b = TAB_ROOTS.indexOf(S.view), x = lessMotion() ? 0 : b < 0 ? 28 : a < 0 ? 0 : Math.sign(b - a) * 18;
+  v.animate([{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], { duration: x ? 240 : 150, easing: EASE_OUT });
 }
 
 function render() {
-  updateBackupDot();
+  if (landed === S.view) return;   // déjà dessiné pendant le glissement
   if (S.view === 'explore') renderExplore();
   else if (S.view === 't') renderDetail();
   else if (S.view === 'bilan') renderBilan();
@@ -3479,7 +3513,87 @@ function placeTabInd(anim = true) {
   ind.style.transform = `translateX(${on.offsetLeft}px)`;
 }
 
-// Sur les 3 onglets, le geste « bord gauche » d'iOS ne sert à rien (pas de retour) : on le bloque
+// Glisser d'un onglet à l'autre : la page suit le doigt, sa voisine arrive à côté.
+// Sur la carte, qui a besoin du doigt pour bouger, le geste part du bord de l'écran.
+let landed = null, dragged = [];
+function clearDrag() {
+  dragged.forEach(v => { v.classList.remove('tab-drag', 'tab-peek'); v.style.transform = v.style.transition = ''; });
+  dragged = [];
+}
+function swipeTabs() {
+  const EDGE = 30, viewOf = n => $(`.view[data-view="${n}"]`), RENDER = { explore: renderExplore, books: renderBooks, social: renderSocial, bilan: renderBilan };
+  let st = null, done = null;
+  const slidesX = el => { for (; el && !el.classList.contains('view'); el = el.parentElement) if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true; return false; };
+  const move = (v, x, anim) => { v.style.transition = anim || 'none'; v.style.transform = x ? `translate3d(${x}px, 0, 0)` : ''; };
+  const indicator = (dx, anim) => {
+    const ind = $('.tab-ind'), w = ind.offsetWidth;
+    ind.style.transition = anim || 'none';
+    ind.style.transform = `translateX(${Math.max(0, Math.min(w * 3, (st.i - dx / innerWidth) * w))}px)`;
+  };
+  document.addEventListener('touchstart', e => {
+    done?.();   // on repose le doigt pendant l'arrivée : elle se termine tout de suite
+    st = null;
+    if (e.touches.length > 1 || !TAB_ROOTS.includes(S.view) || sheets.length || S.sel || e.target.closest?.('.tabbar, .fab, .fr-notif') || $('.viewer, .editor, .src-pick')) return;
+    const x = e.touches[0].clientX, y = e.touches[0].clientY, edge = x < EDGE || x > innerWidth - EDGE;
+    if (e.target.closest('#map')) { if (!edge) return; e.stopPropagation(); }   // la carte ne bouge pas en même temps
+    else if (e.target.closest('select, .pref-map.zoomed') || slidesX(e.target)) return;
+    st = { x, y, i: TAB_ROOTS.indexOf(S.view), cur: viewOf(S.view), nb: null, dir: 0, dx: 0, pts: [[x, e.timeStamp]] };
+  }, { passive: true, capture: true });
+  const onMove = e => {
+    if (!st) return;
+    if (e.touches.length > 1) return end(e);
+    const x = e.touches[0].clientX, dx = x - st.x, dy = e.touches[0].clientY - st.y;
+    if (!st.on) {
+      if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) { st = null; return; }
+      if (Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();   // sinon l'iPhone lance aussi le défilement vertical
+      if (Math.abs(dx) < 10) return;
+      if ($('.bk.lifted')) { st = null; return; }
+      st.on = true; st.x = x; dragged = [st.cur]; st.cur.classList.add('tab-drag');
+      if (document.activeElement?.matches('input, textarea')) document.activeElement.blur();
+      hidePeek();
+      return;
+    }
+    if (e.cancelable) e.preventDefault();
+    st.pts.push([x, e.timeStamp]); if (st.pts.length > 6) st.pts.shift();
+    const dir = dx < 0 ? 1 : -1, n = TAB_ROOTS[st.i + dir];
+    if (dir !== st.dir) {
+      if (st.nb) { st.nb.hidden = true; st.nb.classList.remove('tab-peek', 'tab-drag'); move(st.nb, 0); }
+      st.dir = dir; st.nb = n ? viewOf(n) : null;
+      dragged = [st.cur, st.nb].filter(Boolean);
+      if (st.nb) { st.nb.hidden = false; st.nb.classList.add('tab-peek', 'tab-drag'); RENDER[n](); }
+    }
+    st.dx = st.nb ? dx : dx * 0.2;   // au bout : ça résiste
+    move(st.cur, st.dx);
+    if (st.nb) move(st.nb, st.dx + dir * innerWidth);
+    indicator(st.dx);
+  };
+  const end = e => {
+    const s = st;
+    if (!s?.on) { st = null; return; }
+    const [x0, t0] = s.pts[0], [x1, t1] = s.pts.at(-1), v = (x1 - x0) / Math.max(1, t1 - t0) * (e.timeStamp - t1 < 80 ? 1 : 0);   // doigt arrêté avant de lâcher : pas d'élan
+    const go = s.nb && e.type === 'touchend' && (Math.abs(v) > 0.3 ? Math.sign(v) === -s.dir : Math.abs(s.dx) > innerWidth * 0.4);
+    const left = go ? innerWidth - Math.abs(s.dx) : Math.abs(s.dx);
+    const ms = lessMotion() || !left ? 0 : Math.round(Math.max(180, Math.min(340, left / Math.max(0.9, Math.abs(v)) * 1.6))), tr = `transform ${ms}ms cubic-bezier(.32, .72, 0, 1)`;
+    move(s.cur, go ? -s.dir * innerWidth : 0, tr);
+    if (s.nb) move(s.nb, go ? 0 : s.dir * innerWidth, tr);
+    indicator(go ? -s.dir * innerWidth : 0, tr);
+    st = null;
+    const timer = setTimeout(() => done?.(), ms + 20);
+    done = () => {
+      done = null; clearTimeout(timer);
+      if (go) { landed = TAB_ROOTS[s.i + s.dir]; location.replace(`#/${landed}`); return; }
+      clearDrag();
+      if (s.nb) s.nb.hidden = true;
+      placeTabInd(false);
+    };
+  };
+  // Android règle ça avec touch-action (style.css) : un écouteur bloquant y ralentirait le défilement
+  document.addEventListener('touchmove', onMove, { passive: !isIOS });
+  document.addEventListener('touchend', end);
+  document.addEventListener('touchcancel', end);
+}
+
+// Sur les onglets, le geste « bord gauche » d'iOS ne sert à rien (pas de retour) : on le bloque
 function blockEdgeBack() {
   document.addEventListener('touchstart', e => {
     if (!TAB_ROOTS.includes(S.view) || $('.viewer, .editor')) return;
@@ -3493,6 +3607,7 @@ function bind() {
   blockPageZoom();
   blockEdgeBack();
   slideTabs();
+  swipeTabs();
   // Les 3 onglets ne s'empilent pas dans l'historique : « retour » ne fait jamais passer d'un onglet à l'autre
   $('.tabbar').addEventListener('click', e => {
     const tab = e.target.closest('.tab');
@@ -3570,12 +3685,12 @@ function bind() {
   });
 
   document.addEventListener('click', async e => {
-    const tp = e.target.closest('[data-theme-pick]');
     const b = e.target.closest('[data-action]');
     if (!b || b.closest('.sheet')) return;
     const a = b.dataset.action;
     const t = S.temples.find(x => x.id === S.detailId);
     if (a === 'add') addFlow();
+    else if (a === 'reload') location.reload();
     else if (a === 'settings') settingsSheet();
     else if (a === 'styles') stylesSheet();
     else if (a === 'login') loginSheet();
@@ -3604,13 +3719,6 @@ function bind() {
     else if (a === 'toggle-currency') {
       localStorage.setItem('currency', localStorage.getItem('currency') === 'eur' ? 'jpy' : 'eur');
       renderBilan();
-    }
-    else if (a === 'wipe') {
-      const ok = await ask('Tout effacer ?', 'Tous les lieux, goshuins et photos seront supprimés de ce téléphone.',
-        [{ label: 'Tout effacer', value: true, cls: 'danger' }]);
-      if (!ok) return;
-      await db.clearAll(); urlCache.clear(); await load(); fitted = false;
-      toast('Collection effacée'); render();
     }
   });
 
@@ -3668,13 +3776,13 @@ if (/Android/i.test(navigator.userAgent)) document.addEventListener('click', e =
 }, true);
 
 /* ---------- Démarrage ---------- */
-// Écran de lancement : le torii apparaît, puis on « passe » à travers quand l'app est prête (au moins 0,75 s)
+// Écran de lancement : le torii apparaît, puis on « passe » à travers dès que l'app est prête (au moins 0,3 s, sinon ça clignote)
 function endSplash() {
   const s = document.getElementById('splash');
   if (!s) return;
-  setTimeout(() => { s.classList.add('go'); setTimeout(() => s.remove(), 700); }, Math.max(0, 750 - performance.now()));
+  setTimeout(() => { s.classList.add('go'); setTimeout(() => s.remove(), 400); }, Math.max(0, 300 - performance.now()));
 }
-// Pendant l'écran de lancement : couvertures des carnets, premières photos et photos de profil déjà prêtes (au plus 2,5 s)
+// Pendant l'écran de lancement : couvertures des carnets, premières photos et photos de profil déjà prêtes (au plus 0,2 s)
 const warm = [];
 function preload() {
   const img = u => { const i = new Image(); warm.push(i); i.src = u; return i.decode().catch(() => {}); };
@@ -3682,7 +3790,7 @@ function preload() {
   const avs = [localStorage.getItem('myAvatar'), ...(soc.friends || []).map(f => f.profile?.avatar)].filter(u => /^https?:/.test(u || ''));
   return Promise.race([
     Promise.all([...ids.map(id => thumbURL(id, THUMB_SMALL).then(u => u && img(u))), ...avs.map(img)]),
-    new Promise(r => setTimeout(r, 2500)),
+    new Promise(r => setTimeout(r, 200)),
   ]).catch(() => {});
 }
 async function start() {
@@ -3710,6 +3818,7 @@ async function start() {
   setTimeout(autoFillPhotos, 1500);
   setTimeout(fixNames, 4000);
   setTimeout(warmThumbs, 2500);
+  setTimeout(() => { book3d(); import('./editor.js'); }, 3000);   // prêts avant qu'on les ouvre
   refreshRate();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').then(reg => {
