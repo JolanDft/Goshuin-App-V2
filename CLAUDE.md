@@ -16,7 +16,7 @@ Je suis Jolan (GitHub **JolanDft**). Réponds-moi toujours **en français**, cou
 - Tout nouveau texte affiché va dans `js/i18n.js`, dictionnaires `D` (anglais) **et** `SL` (slovène).
 - **Sécurité** : le dépôt est public. Aucun secret dedans. Ne jamais me demander la clé `service_role` Supabase, le secret Google, le mot de passe Gmail, celui de la base ni la clé VAPID privée.
 - **CSP** dans `index.html` : pas de script ni d'`onclick` dans le HTML ; toute nouvelle adresse appelée par `fetch` s'ajoute à `connect-src`, sinon elle est bloquée en silence.
-- Se déconnecter vide ce téléphone, sauf ce qui y était avant la première connexion du compte (`localIds`), et seulement après avoir vérifié que tout est en ligne (`checkSaved`).
+- **Ne jamais vider le téléphone** : se déconnecter, changer de compte ou perdre la session ne retire rien de la collection locale. Seul le bouton « Tout effacer », confirmé, efface.
 - Ne jamais toucher aux données du cloud de façon destructive (« Tout effacer » et « Importer » restent locaux ; garde-fou contre les suppressions de masse).
 
 ## Technique

@@ -110,7 +110,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.9';
+const APP_VERSION = '2.91';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -2261,28 +2261,26 @@ async function deleteAccount(btn) {
   } catch (err) { toast(err.message || 'Erreur'); btn.disabled = false; btn.textContent = 'Supprimer mon compte'; }
 }
 
-// Se déconnecter : d'abord tout envoyer en ligne, puis ce téléphone oublie le compte (sauf ce qui y était avant lui)
+// Se déconnecter ne retire JAMAIS rien de ce téléphone : la collection, les photos et les carnets y restent
 async function logout() {
-  toast('Synchronisation…');
-  const safe = await Promise.race([cloud.checkSaved(), new Promise(r => setTimeout(r, 20e3))]).catch(() => false);
-  const lost = !safe;
-  const ok = await ask('Se déconnecter ?', cloud.pending() ? 'Des ajouts ne sont pas encore sauvegardés en ligne : ils seront perdus.'
-    : lost ? 'Sauvegarde en ligne impossible à vérifier : ce qui n\'y est pas sera perdu.'
-    : cloud.hasLocalSave() ? 'Ce qui était sur ce téléphone avant ce compte y reste.' : 'Ta collection reste en ligne et quitte ce téléphone.',
-  [{ label: 'Se déconnecter', value: true, cls: lost ? 'danger' : '' }]);
-  if (!ok) return false;
+  if (!await ask('Se déconnecter ?', 'Ta collection reste sur ce téléphone.', [{ label: 'Se déconnecter', value: true }])) return false;
   try {
     await disablePush().catch(() => {});   // l'ancien compte ne reçoit plus les notifications de ce téléphone
     await cloud.signOut();
   } catch (e) { toast(e?.message || 'Erreur'); return false; }
-  await forgetAll();
+  forgetFriends();
+  render();
   return true;
 }
-// Après un effacement : plus aucune photo, aucun ami ni aucune page de l'ancienne collection en mémoire
-async function forgetAll() {
-  [urlCache, dimCache, thumbCache, friendCache].forEach(m => m.clear());
+function forgetFriends() {
+  friendCache.clear();
   ['friends', 'all'].forEach(k => delete soc[k]);
   $('.tab[data-tab=social]')?.classList.remove('has-req');
+}
+// Après « Tout effacer » : plus aucune photo, aucun ami ni aucune page de l'ancienne collection en mémoire
+async function forgetAll() {
+  [urlCache, dimCache, thumbCache].forEach(m => m.clear());
+  forgetFriends();
   hidePeek(); markerSig = ''; fitted = false;
   S.f = { q: '', pref: '', city: '', kind: '', year: '', rating: '' }; S.type = 'all'; $('#q').value = '';
   await load(true);
@@ -3417,7 +3415,7 @@ function route() {
   if (S.view !== 'ami' && THEMES[mine] && theme !== mine) applyTheme(mine, false);
   // clavier fermé avant de cacher la page de son champ, sinon iOS garde l'écran décalé
   if (from && from !== S.view && document.activeElement?.matches('input, textarea')) document.activeElement.blur();
-  clearDrag();
+  tabsRest();
   $$('.view').forEach(v => { v.hidden = v.dataset.view !== S.view; });
   const tab = { t: 'explore', book: 'books', ami: 'social', add: 'social' }[S.view] || S.view;
   $$('.tab[data-tab]').forEach(a => { const on = a.dataset.tab === tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -3436,11 +3434,13 @@ function enterView(from) {
   const v = $(`.view[data-view="${S.view}"]`);
   if (!v || S.view === 'explore' || !animOn()) return;
   const a = TAB_ROOTS.indexOf(from), b = TAB_ROOTS.indexOf(S.view), x = lessMotion() ? 0 : b < 0 ? 28 : a < 0 ? 0 : Math.sign(b - a) * 18;
-  v.animate([{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], { duration: x ? 240 : 150, easing: EASE_OUT });
+  const an = v.animate([{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], { duration: x ? 240 : 150, easing: EASE_OUT });
+  setTimeout(() => an.cancel(), 400);   // une animation bloquée par le téléphone ne doit jamais laisser la page invisible
 }
 
 function render() {
   if (landed === S.view) return;   // déjà dessiné pendant le glissement
+  if (swipe?.on) { swipe.late = true; return; }   // jamais redessiner sous le doigt : ce sera fait à l'arrivée
   if (S.view === 'explore') renderExplore();
   else if (S.view === 't') renderDetail();
   else if (S.view === 'bilan') renderBilan();
@@ -3496,7 +3496,7 @@ function slideTabs() {
     blockClick = Date.now();
     const x = e.changedTouches?.[0]?.clientX;
     const t = x == null ? null : under(x);
-    if (t && location.hash !== t.dataset.go) location.replace(t.dataset.go);
+    if (t && t.dataset.tab !== S.view) goTab(t.dataset.tab);
     else placeTabInd(true);
   };
   bar.addEventListener('touchend', end);
@@ -3514,78 +3514,91 @@ function placeTabInd(anim = true) {
 }
 
 // Glisser d'un onglet à l'autre : la page suit le doigt, sa voisine arrive à côté.
-// Sur la carte, qui a besoin du doigt pour bouger, le geste part du bord de l'écran.
-let landed = null, dragged = [];
-function clearDrag() {
-  dragged.forEach(v => { v.classList.remove('tab-drag', 'tab-peek'); v.style.transform = v.style.transition = ''; });
-  dragged = [];
+// Sur la carte, qui a besoin du doigt pour bouger, le geste part du bord droit de l'écran.
+// `swipe` = le geste, puis l'arrivée, en cours. Toute page affichée passe par tabsRest() : aucune vue ne peut rester décalée.
+let swipe = null, landed = null;
+const tabView = n => $(`.view[data-view="${n}"]`);
+function tabsRest() {
+  clearTimeout(swipe?.timer); swipe?.off.abort(); swipe = null;
+  TAB_ROOTS.forEach(n => { const v = tabView(n); v.classList.remove('tab-drag', 'tab-peek'); v.style.transform = v.style.transition = ''; });
+}
+// Change d'onglet tout de suite (sans attendre « hashchange », pendant lequel un nouveau geste partait de l'ancienne page)
+function goTab(name) {
+  if (S.view === name && location.hash === `#/${name}`) return;
+  history.replaceState(history.state, '', `#/${name}`);
+  route();
 }
 function swipeTabs() {
-  const EDGE = 30, viewOf = n => $(`.view[data-view="${n}"]`), RENDER = { explore: renderExplore, books: renderBooks, social: renderSocial, bilan: renderBilan };
-  let st = null, done = null;
+  const EDGE = 30, RENDER = { explore: renderExplore, books: renderBooks, social: renderSocial, bilan: renderBilan };
   const slidesX = el => { for (; el && !el.classList.contains('view'); el = el.parentElement) if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true; return false; };
-  const move = (v, x, anim) => { v.style.transition = anim || 'none'; v.style.transform = x ? `translate3d(${x}px, 0, 0)` : ''; };
-  const indicator = (dx, anim) => {
-    const ind = $('.tab-ind'), w = ind.offsetWidth;
-    ind.style.transition = anim || 'none';
-    ind.style.transform = `translateX(${Math.max(0, Math.min(w * 3, (st.i - dx / innerWidth) * w))}px)`;
+  const move = (v, x, anim = 'none') => { v.style.transition = anim; v.style.transform = `translate3d(${x}px, 0, 0)`; };
+  const indicator = (dx, anim = 'none') => {
+    const ind = $('.tab-ind');
+    ind.style.transition = anim;
+    ind.style.transform = `translateX(${(swipe.i - dx / innerWidth) * swipe.tabW}px)`;
+  };
+  const drop = v => { if (v) { v.hidden = true; v.classList.remove('tab-peek', 'tab-drag'); v.style.transform = v.style.transition = ''; } };
+  const finish = () => {
+    const { go, nb, late, i, dir } = swipe;
+    if (go) { goTab(landed = TAB_ROOTS[i + dir]); if (late) render(); return; }
+    tabsRest(); drop(nb); placeTabInd(false);
+    if (late) render();
   };
   document.addEventListener('touchstart', e => {
-    done?.();   // on repose le doigt pendant l'arrivée : elle se termine tout de suite
-    st = null;
+    if (swipe?.timer) finish();   // on repose le doigt pendant l'arrivée : elle se termine tout de suite
+    if (swipe) { if (swipe.on) end(e); else tabsRest(); return; }   // un deuxième doigt annule
     if (e.touches.length > 1 || !TAB_ROOTS.includes(S.view) || sheets.length || S.sel || e.target.closest?.('.tabbar, .fab, .fr-notif') || $('.viewer, .editor, .src-pick')) return;
-    const x = e.touches[0].clientX, y = e.touches[0].clientY, edge = x < EDGE || x > innerWidth - EDGE;
-    if (e.target.closest('#map')) { if (!edge) return; e.stopPropagation(); }   // la carte ne bouge pas en même temps
+    const x = e.touches[0].clientX, y = e.touches[0].clientY;
+    if (e.target.closest('#map')) { if (x < innerWidth - EDGE) return; e.stopPropagation(); }   // la carte ne bouge pas en même temps
     else if (e.target.closest('select, .pref-map.zoomed') || slidesX(e.target)) return;
-    st = { x, y, i: TAB_ROOTS.indexOf(S.view), cur: viewOf(S.view), nb: null, dir: 0, dx: 0, pts: [[x, e.timeStamp]] };
+    swipe = { x, y, i: TAB_ROOTS.indexOf(S.view), cur: tabView(S.view), nb: null, dir: 0, dx: 0, pts: [[x, e.timeStamp]], off: new AbortController(), tabW: $('.tab-ind').offsetWidth };
+    // si la page est redessinée sous le doigt, l'élément touché quitte le document et ses événements n'y remontent plus : on l'écoute aussi
+    const o = { passive: !isIOS, signal: swipe.off.signal };
+    e.target.addEventListener('touchmove', onMove, o); e.target.addEventListener('touchend', end, o); e.target.addEventListener('touchcancel', end, o);
   }, { passive: true, capture: true });
   const onMove = e => {
-    if (!st) return;
+    const s = swipe;
+    if (!s || s.timer || s.ev === e) return;
+    s.ev = e;
     if (e.touches.length > 1) return end(e);
-    const x = e.touches[0].clientX, dx = x - st.x, dy = e.touches[0].clientY - st.y;
-    if (!st.on) {
-      if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) { st = null; return; }
+    const x = e.touches[0].clientX, dx = x - s.x, dy = e.touches[0].clientY - s.y;
+    if (!s.on) {
+      if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) return tabsRest();
       if (Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();   // sinon l'iPhone lance aussi le défilement vertical
       if (Math.abs(dx) < 10) return;
-      if ($('.bk.lifted')) { st = null; return; }
-      st.on = true; st.x = x; dragged = [st.cur]; st.cur.classList.add('tab-drag');
+      if ($('.bk.lifted')) return tabsRest();
+      s.on = true; s.x = x;
+      s.cur.getAnimations().forEach(a => a.cancel());   // l'arrivée de la page (enterView) masquerait le suivi du doigt
+      s.cur.classList.add('tab-drag');
       if (document.activeElement?.matches('input, textarea')) document.activeElement.blur();
       hidePeek();
       return;
     }
     if (e.cancelable) e.preventDefault();
-    st.pts.push([x, e.timeStamp]); if (st.pts.length > 6) st.pts.shift();
-    const dir = dx < 0 ? 1 : -1, n = TAB_ROOTS[st.i + dir];
-    if (dir !== st.dir) {
-      if (st.nb) { st.nb.hidden = true; st.nb.classList.remove('tab-peek', 'tab-drag'); move(st.nb, 0); }
-      st.dir = dir; st.nb = n ? viewOf(n) : null;
-      dragged = [st.cur, st.nb].filter(Boolean);
-      if (st.nb) { st.nb.hidden = false; st.nb.classList.add('tab-peek', 'tab-drag'); RENDER[n](); }
+    s.pts.push([x, e.timeStamp]); if (s.pts.length > 6) s.pts.shift();
+    const dir = dx < 0 ? 1 : -1, n = TAB_ROOTS[s.i + dir];
+    if (dir !== s.dir) {
+      drop(s.nb);
+      s.dir = dir; s.nb = n ? tabView(n) : null;
+      if (s.nb) { s.nb.hidden = false; s.nb.classList.add('tab-peek', 'tab-drag'); RENDER[n](); }
     }
-    st.dx = st.nb ? dx : dx * 0.2;   // au bout : ça résiste
-    move(st.cur, st.dx);
-    if (st.nb) move(st.nb, st.dx + dir * innerWidth);
-    indicator(st.dx);
+    s.dx = s.nb ? dx : 0;   // premier et dernier onglet : rien à côté, la page ne bouge pas
+    move(s.cur, s.dx);
+    if (s.nb) move(s.nb, s.dx + dir * innerWidth);
+    indicator(s.dx);
   };
   const end = e => {
-    const s = st;
-    if (!s?.on) { st = null; return; }
+    const s = swipe;
+    if (!s || s.timer) return;
+    if (!s.on || !s.nb) { const n = s.nb; tabsRest(); drop(n); placeTabInd(false); if (s.late) render(); return; }
     const [x0, t0] = s.pts[0], [x1, t1] = s.pts.at(-1), v = (x1 - x0) / Math.max(1, t1 - t0) * (e.timeStamp - t1 < 80 ? 1 : 0);   // doigt arrêté avant de lâcher : pas d'élan
-    const go = s.nb && e.type === 'touchend' && (Math.abs(v) > 0.3 ? Math.sign(v) === -s.dir : Math.abs(s.dx) > innerWidth * 0.4);
-    const left = go ? innerWidth - Math.abs(s.dx) : Math.abs(s.dx);
+    s.go = e.type === 'touchend' && (Math.abs(v) > 0.3 ? Math.sign(v) === -s.dir : Math.abs(s.dx) > innerWidth * 0.4);
+    const left = s.go ? innerWidth - Math.abs(s.dx) : Math.abs(s.dx);
     const ms = lessMotion() || !left ? 0 : Math.round(Math.max(180, Math.min(340, left / Math.max(0.9, Math.abs(v)) * 1.6))), tr = `transform ${ms}ms cubic-bezier(.32, .72, 0, 1)`;
-    move(s.cur, go ? -s.dir * innerWidth : 0, tr);
-    if (s.nb) move(s.nb, go ? 0 : s.dir * innerWidth, tr);
-    indicator(go ? -s.dir * innerWidth : 0, tr);
-    st = null;
-    const timer = setTimeout(() => done?.(), ms + 20);
-    done = () => {
-      done = null; clearTimeout(timer);
-      if (go) { landed = TAB_ROOTS[s.i + s.dir]; location.replace(`#/${landed}`); return; }
-      clearDrag();
-      if (s.nb) s.nb.hidden = true;
-      placeTabInd(false);
-    };
+    move(s.cur, s.go ? -s.dir * innerWidth : 0, tr);
+    move(s.nb, s.go ? 0 : s.dir * innerWidth, tr);
+    indicator(s.go ? -s.dir * innerWidth : 0, tr);
+    s.timer = setTimeout(finish, ms + 20);
   };
   // Android règle ça avec touch-action (style.css) : un écouteur bloquant y ralentirait le défilement
   document.addEventListener('touchmove', onMove, { passive: !isIOS });
@@ -3612,7 +3625,7 @@ function bind() {
   $('.tabbar').addEventListener('click', e => {
     const tab = e.target.closest('.tab');
     if (!tab) return;
-    if (location.hash !== tab.dataset.go) location.replace(tab.dataset.go);
+    goTab(tab.dataset.tab);
   });
   document.addEventListener('click', e => {
     const g = e.target.closest('[data-go]');

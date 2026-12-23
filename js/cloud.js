@@ -8,7 +8,7 @@ const SB_KEY = 'sb_publishable_Gi42dUq3WJcsZSpQTwdb0w_GTNEZ6Cj';
 export const GOOGLE_CLIENT_ID = '955490706765-jn89c8cfhbllchp4ijq170l944s318m8.apps.googleusercontent.com';
 const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm';
 const STORE = { temple: 'temples', purchase: 'purchases', photo: 'photos' };
-const QKEY = 'syncQueue', PULLKEY = 'syncPull', USERKEY = 'syncUser', LOCALKEY = 'localIds';
+const QKEY = 'syncQueue', PULLKEY = 'syncPull', USERKEY = 'syncUser';
 
 let sb = null, sbP = null;
 export const state = { user: null, profile: null, status: 'off', error: '', lastSync: +localStorage.getItem('syncLast') || 0 };
@@ -68,35 +68,12 @@ export async function signInGoogleRedirect() {
   const { error } = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
   if (error) throw error;
 }
-// Ce qui était sur ce téléphone avant la première connexion de ce compte (« sauvegarde locale »)
-const localIds = () => { try { return JSON.parse(localStorage.getItem(LOCALKEY)) || []; } catch { return []; } };
-export const hasLocalSave = () => localIds().length > 0;
 function reset() {
   state.user = null; state.profile = null; state.lastSync = 0; lastStats = ''; tried.clear(); repaired = false;
-  [PULLKEY, USERKEY, QKEY, LOCALKEY, 'socialCache', 'pushOn', 'pushAsked', 'syncSaved', 'syncLast', 'profilePrivate', 'myAvatar', 'frSeen'].forEach(k => localStorage.removeItem(k));
+  [PULLKEY, USERKEY, QKEY, 'localIds', 'socialCache', 'pushOn', 'pushAsked', 'syncSaved', 'syncLast', 'profilePrivate', 'myAvatar', 'frSeen'].forEach(k => localStorage.removeItem(k));
   setStatus('off');
 }
-// Avant d'effacer ce téléphone : tout ce qui est ici est-il vraiment en ligne ? Ce qui manque est renvoyé.
-// Vrai seulement si le contrôle est allé au bout et qu'il ne reste rien à envoyer.
-export async function checkSaved() {
-  await sync();
-  const c = await client(), online = new Set();
-  for (let n = 1000; n === 1000;) {
-    const { data, error } = await c.from('items').select('kind,id').eq('user_id', state.user.id).eq('deleted', false).in('kind', ['temple', 'purchase'])
-      .order('kind').order('id').range(online.size, online.size + 999);
-    if (error) throw error;
-    data.forEach(r => online.add(`${r.kind}:${r.id}`));
-    n = data.length;
-  }
-  const here = (await Promise.all(['temple', 'purchase'].map(async k => (await db.allKeys(STORE[k])).map(id => `${k}:${id}`)))).flat(), q = readQ();
-  here.forEach(k => { if (!online.has(k)) q[k] = 'up'; });
-  writeQ(q);
-  repaired = false;   // refait aussi le contrôle des photos
-  await sync();
-  return repaired && !pending();
-}
-
-// Déconnecte ce téléphone seulement et y efface les données du compte. Rien n'est effacé en ligne.
+// Déconnecte ce téléphone seulement. Rien n'est effacé, ni ici ni en ligne.
 export async function signOut() {
   const c = await client();
   closing = true; clearTimeout(pushTimer);
@@ -104,7 +81,6 @@ export async function signOut() {
     await running;
     const { error } = await c.auth.signOut({ scope: 'local' });
     if (error) Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k));   // hors connexion : la session reste sinon
-    await db.keepOnly(new Set(localIds()));
     reset();
   } finally { closing = false; }
 }
@@ -188,9 +164,6 @@ export const onLogin = fn => { onLoginCb = fn; };
 async function afterLogin() {
   // Premier passage de ce compte sur ce téléphone : tout ce qui est déjà là doit partir en ligne
   if (localStorage.getItem(USERKEY) !== state.user.id) {
-    // session d'un autre compte expirée sans déconnexion : ses données ne partent pas dans celui-ci
-    if (localStorage.getItem(USERKEY) && !pending()) { await db.keepOnly(new Set(localIds())); onPulled?.(); }
-    localStorage.setItem(LOCALKEY, JSON.stringify([...await db.allKeys('temples'), ...await db.allKeys('purchases')]));
     const q = readQ();
     for (const [kind, st] of Object.entries(STORE)) (await db.allKeys(st)).forEach(k => { q[`${kind}:${k}`] = 'up'; });
     writeQ(q);

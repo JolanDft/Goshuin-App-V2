@@ -1,5 +1,5 @@
 // Service worker : l'app fonctionne hors connexion après la première ouverture.
-const VERSION = 'gv2-127';
+const VERSION = 'gv2-128';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'js/boot.js', 'js/app.js', 'js/db.js', 'js/data.js', 'js/japan-map.js', 'js/editor.js', 'js/book3d.js', 'js/scenes.js', 'js/cloud.js', 'js/seasons.js', 'js/paliers.js', 'js/regions.js', 'js/i18n.js', 'js/onyomi.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'img/torii.svg',

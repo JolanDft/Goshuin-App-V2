@@ -83,20 +83,6 @@ export async function deleteTemple(id) {
   purchases.forEach(p => { changed('purchases', p.id, 'del'); (p.photoIds || []).forEach(pid => changed('photos', pid, 'del')); });
 }
 
-// Garde seulement ces lieux et achats, avec leurs photos. Comme clearAll : ce téléphone seulement, rien n'est noté pour le cloud
-export async function keepOnly(ids) {
-  const [ts, ps] = await Promise.all([getAll('temples'), getAll('purchases')]);
-  const pics = new Set([...ts.filter(t => ids.has(t.id)).map(t => t.photoId), ...ps.filter(p => ids.has(p.id)).flatMap(p => p.photoIds || [])]);
-  const photos = await allKeys('photos');
-  await tx(['temples', 'purchases', 'photos', 'thumbs'], 'readwrite', t => {
-    const drop = (st, ks) => ks.forEach(k => t.objectStore(st).delete(k));
-    drop('temples', ts.map(x => x.id).filter(k => !ids.has(k)));
-    drop('purchases', ps.map(x => x.id).filter(k => !ids.has(k)));
-    drop('photos', photos.filter(k => !pics.has(k)));
-    t.objectStore('thumbs').clear();
-  });
-}
-
 // Vide ce téléphone seulement : rien n'est jamais effacé en ligne par ce biais
 export async function clearAll() {
   await tx(['temples', 'purchases', 'photos', 'thumbs'], 'readwrite', t => {
