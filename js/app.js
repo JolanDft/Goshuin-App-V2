@@ -110,7 +110,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.96';
+const APP_VERSION = '2.97';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -1599,11 +1599,6 @@ async function deleteSelected() {
     const p = await db.get('purchases', pid);
     if (!p) continue;
     await db.deletePurchase(p); (p.photoIds || []).forEach(id => urlCache.delete(id));
-    // Les goshuins rangés dans un carnet supprimé ne sont plus rangés nulle part
-    for (const g of S.purchases.filter(x => x.bookId === pid)) {
-      const q = await db.get('purchases', g.id);
-      if (q) { q.bookId = ''; delete q.bookPage; await db.put('purchases', q); }
-    }
   }
   S.sel = null;
   await load();
@@ -1873,7 +1868,7 @@ function accountCard(status = cloud.state.status) {
   const p = st.profile;
   return `<div class="acc-card" data-action="account" role="button">
     ${avatarHTML(p || { id: st.user.id, username: st.user.email }, 'lg')}
-    <div class="acc-txt"><b>${esc(p ? dispName(p) : '…')}</b>${p?.username ? `<span class="acc-at">@${esc(p.username)}</span>` : ''}</div>
+    <div class="acc-txt"><b>${esc(p ? dispName(p) : 'Profil')}</b>${p?.username ? `<span class="acc-at">@${esc(p.username)}</span>` : ''}</div>
     <button type="button" class="sync-dot s-${status}" data-action="sync-now" aria-label="${SYNC_LABEL[status] || 'Synchroniser'}"></button>
   </div>`;
 }
@@ -2229,6 +2224,7 @@ function cropAvatar(src) {
 }
 
 function profileSheet(first = false) {
+  if (!first && !cloud.state.profile) { toast('Pas de connexion'); return; }   // profil pas encore lu : l'enregistrer effacerait la photo
   const p = cloud.state.profile || {};
   const meta = cloud.state.user?.user_metadata || {};
   let file = null, removed = false;
@@ -2315,8 +2311,7 @@ function profileSheet(first = false) {
       let avatar = removed ? null : (/^https?:/.test(p.avatar || '') ? p.avatar : null);
       if (file) avatar = await cloud.uploadAvatar(file);
       else if (!removed && !avatar && /^https?:/.test(preview)) avatar = preview;   // photo du compte Google
-      await cloud.saveProfile({ username, avatar, display_name: e.target.n.value.trim() || null });
-      if (priv) localStorage.setItem('profilePrivate', '1'); else localStorage.removeItem('profilePrivate');
+      await cloud.saveProfile({ username, avatar, display_name: e.target.n.value.trim() || null, stats: { ...cloud.state.profile?.stats, private: priv || undefined } });
       await closeSheet();
       if (cloud.state.noDisplayName && e.target.n.value.trim()) toast('Prénom non enregistré : il manque la ligne SQL dans Supabase');
       cloud.sync();
@@ -2603,7 +2598,7 @@ function settingsSheet() {
         [{ label: 'Tout effacer', value: true, cls: 'danger' }]);
       if (!ok) return;
       if (cloud.state.user) { await disablePush().catch(() => {}); await cloud.signOut(); }   // la sauvegarde en ligne n'est pas touchée
-      await db.clearAll(); await closeSheet(); await forgetAll();
+      cloud.forgetSync(); await db.clearAll(); await closeSheet(); await forgetAll();
       toast('Collection effacée');
     }
   });
@@ -3250,17 +3245,18 @@ function templeForm(existing, preset = null) {
     }
     delete t.toatRank;
     if (photo.mode === 'new') {
-      if (t.photoId) { await db.del('photos', t.photoId); urlCache.delete(t.photoId); }
       t.photoId = db.uid();
       await db.put('photos', { id: t.photoId, blob: photo.blob, createdAt: Date.now() }); forgetPhoto(t.photoId);
       urlCache.set(t.photoId, photo.url);
       t.photoCredit = photo.credit || null;
     } else if (photo.mode === 'none' && t.photoId) {
-      await db.del('photos', t.photoId); urlCache.delete(t.photoId);
       delete t.photoId; delete t.photoCredit;
     }
     t.updatedAt = Date.now();
     await db.put('temples', t);
+    // l'ancienne photo part en dernier : si le stockage est plein, elle est toujours là
+    const old = existing?.photoId;
+    if (old && old !== t.photoId) { await db.del('photos', old); urlCache.delete(old); }
     if (replaced) {
       const r = await db.get('temples', replaced.id);
       if (r) { r.toat = false; delete r.toatRank; await db.put('temples', r); }
@@ -3405,11 +3401,11 @@ function purchaseForm(templeId, existing, presetDate) {
     } else { delete p.bookId; delete p.bookPage; }
     if (!p.fold3 || !BOOKABLE.includes(p.item)) delete p.fold3;
     for (const ph of photos) if (!ph.existing) await db.put('photos', { id: ph.id, blob: ph.blob, createdAt: Date.now() });
-    for (const id of removed) { await db.del('photos', id); urlCache.delete(id); }
     p.photoIds = photos.map(ph => ph.id);
     photos.forEach(ph => { if (ph.url) urlCache.set(ph.id, ph.url); });
     p.updatedAt = Date.now();
     await db.put('purchases', p);
+    for (const id of removed) { await db.del('photos', id); urlCache.delete(id); }
     navigator.storage?.persist?.().catch(() => {});
     await load();
     await closeSheet();
@@ -3481,8 +3477,9 @@ async function importData(file) {
   for (const p of data.photos || []) {
     try { photos.push({ id: p.id, createdAt: p.createdAt, blob: await (await fetch(p.data)).blob() }); } catch {}
   }
-  if (mode === 'replace') { await db.clearAll(); [urlCache, dimCache, thumbCache].forEach(m => m.clear()); }
-  await db.bulkPut({ temples: data.temples, purchases: data.purchases || [], photos });
+  try { await db.bulkPut({ temples: data.temples, purchases: data.purchases || [], photos }, false, mode === 'replace'); }
+  catch (e) { console.warn('import', e); toast('Import impossible, rien n\'a changé'); return; }
+  if (mode === 'replace') [urlCache, dimCache, thumbCache].forEach(m => m.clear());
   await load(true);
   fitted = false;
   setTimeout(autoFillPhotos, 500);
@@ -3909,6 +3906,12 @@ function preload() {
     new Promise(r => setTimeout(r, 200)),
   ]).catch(() => {});
 }
+// Écriture refusée par le téléphone : on le dit, au lieu d'un bouton OK qui ne fait rien
+addEventListener('unhandledrejection', e => {
+  const n = e.reason?.name;
+  if (n === 'QuotaExceededError') toast('Stockage plein : non enregistré');
+  else if (n === 'UnknownError' || n === 'InvalidStateError') toast('Erreur');
+});
 async function start() {
   bind();
   await load();

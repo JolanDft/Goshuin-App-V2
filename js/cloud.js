@@ -39,9 +39,11 @@ const readQ = () => { try { return JSON.parse(localStorage.getItem(QKEY)) || {};
 const writeQ = q => localStorage.setItem(QKEY, JSON.stringify(q));
 let pushTimer = 0;
 db.onChange((kind, id, op) => {
-  const q = readQ(); q[`${kind}:${id}`] = op; writeQ(q);
+  // chaque changement a son numéro : modifié pendant l'envoi, il n'est pas pris pour celui qui vient de partir
+  const q = readQ(); q[`${kind}:${id}`] = `${op}@${db.uid()}`; writeQ(q);
   if (state.user) { clearTimeout(pushTimer); pushTimer = setTimeout(() => sync(), 3000); }
 });
+const isUp = v => String(v).startsWith('up');
 export const pending = () => Object.keys(readQ()).length;
 
 /* ---------- Connexion ---------- */
@@ -70,9 +72,12 @@ export async function signInGoogleRedirect() {
 }
 function reset() {
   state.user = null; state.profile = null; state.lastSync = 0; lastStats = ''; tried.clear(); repaired = false;
-  [PULLKEY, USERKEY, QKEY, 'localIds', 'socialCache', 'pushOn', 'pushAsked', 'syncSaved', 'syncLast', 'profilePrivate', 'myAvatar', 'frSeen'].forEach(k => localStorage.removeItem(k));
+  // la file et la position restent : à la reconnexion, on reprend où on en était au lieu de tout renvoyer
+  ['localIds', 'socialCache', 'pushOn', 'pushAsked', 'syncSaved', 'syncLast', 'profilePrivate', 'myAvatar', 'frSeen'].forEach(k => localStorage.removeItem(k));
   setStatus('off');
 }
+// Après « Tout effacer » ou la suppression du compte : la prochaine connexion repart de zéro
+export const forgetSync = () => [PULLKEY, USERKEY, QKEY].forEach(k => localStorage.removeItem(k));
 // Déconnecte ce téléphone seulement. Rien n'est effacé, ni ici ni en ligne.
 export async function signOut() {
   const c = await client();
@@ -112,17 +117,24 @@ export async function deleteAccount() {
     const { error } = await c.rpc('delete_account', { sure: true });
     if (error) throw error;
     await c.auth.signOut({ scope: 'local' });
-    reset();
+    reset(); forgetSync();
   } finally { closing = false; }
 }
 
 /* ---------- Profil ---------- */
+// « Profil privé » : c'est la version en ligne qui fait foi, sur tous les appareils
+function setProfile(p) {
+  state.profile = p;
+  if (p?.stats?.private) localStorage.setItem('profilePrivate', '1');
+  else if (p) localStorage.removeItem('profilePrivate');
+  emit();
+}
 export async function loadProfile() {
   if (!state.user) return null;
   const c = await client();
   const { data, error } = await c.from('profiles').select('*').eq('id', state.user.id).maybeSingle();
   if (error) throw error;
-  state.profile = data; emit();
+  setProfile(data);
   return data;
 }
 export async function pseudoFree(u) {
@@ -141,7 +153,7 @@ export async function saveProfile(fields) {
     if (!error) state.noDisplayName = true;
   }
   if (error) throw error.code === '23505' ? new Error('Ce pseudo est déjà pris') : error;
-  state.profile = data; emit();
+  setProfile(data);
   return data;
 }
 
@@ -161,19 +173,32 @@ export async function uploadAvatar(blob) {
 
 let onLoginCb = null;
 export const onLogin = fn => { onLoginCb = fn; };
+// Accueil seulement une fois le profil lu : sans réponse du réseau, on ne sait pas s'il existe (la synchro réessaie)
+let greeting = null;
+const greet = () => greeting ||= loadProfile().then(() => { state.booting = false; emit(); try { onLoginCb?.(state); } catch (e) { console.warn(e); } }).catch(e => { greeting = null; throw e; });
 async function afterLogin() {
-  // Premier passage de ce compte sur ce téléphone : tout ce qui est déjà là doit partir en ligne
-  if (localStorage.getItem(USERKEY) !== state.user.id) {
-    const q = readQ();
-    for (const [kind, st] of Object.entries(STORE)) (await db.allKeys(st)).forEach(k => { q[`${kind}:${k}`] = 'up'; });
-    writeQ(q);
-    localStorage.removeItem(PULLKEY);
-    localStorage.setItem(USERKEY, state.user.id);
-  }
-  try { await loadProfile(); } catch {}
-  state.booting = false; emit();
-  onLoginCb?.(state);
+  greeting = null;
+  try { await greet(); } catch { state.booting = false; emit(); }
   sync();
+}
+// Premier passage de ce compte sur ce téléphone : ce qui n'est pas encore en ligne part, le reste est repris d'en ligne
+async function adopt(c) {
+  const uid = state.user.id, online = new Set();
+  for (let off = 0; ; off += 1000) {
+    const { data, error } = await c.from('items').select('kind,id').eq('user_id', uid).eq('deleted', false).order('id').order('kind').range(off, off + 999);
+    if (error) throw error;
+    data.forEach(r => online.add(`${r.kind}:${r.id}`));
+    if (data.length < 1000) break;
+  }
+  const mine = [];
+  for (const [kind, st] of Object.entries(STORE)) (await db.allKeys(st)).forEach(k => mine.push(`${kind}:${k}`));
+  const q = readQ();
+  // les suppressions en attente visaient le compte d'avant
+  if (localStorage.getItem(USERKEY)) for (const k in q) if (!isUp(q[k])) delete q[k];
+  mine.forEach(k => { if (!online.has(k)) q[k] ||= 'up'; });
+  writeQ(q);
+  localStorage.removeItem(PULLKEY);
+  localStorage.setItem(USERKEY, uid);
 }
 
 export async function start() {
@@ -220,6 +245,8 @@ export function sync() {
       setStatus('syncing');
       try {
         const c = await client();
+        await greet();
+        if (localStorage.getItem(USERKEY) !== state.user.id) await adopt(c);
         // 1) les données (rapide) dans les deux sens, 2) puis les photos, une par une
         await push(c, false);
         const { changed, photos, restored } = await pull(c);
@@ -258,7 +285,8 @@ async function push(c, photos) {
         const op = q[key], j = key.indexOf(':'), kind = key.slice(0, j), id = key.slice(j + 1);
         done.push([key, op]);
         if (!STORE[kind]) continue;
-        const rec = op === 'up' ? await db.get(STORE[kind], id) : null;
+        const rec = isUp(op) ? await db.get(STORE[kind], id) : null;
+        if (isUp(op) && !rec) continue;   // vidé d'ici (import, « Tout effacer ») : jamais effacé en ligne
         rows.push(rec ? { user_id: uid, kind, id, data: rec, deleted: false, updated_at: now() }
                       : { user_id: uid, kind, id, data: {}, deleted: true, updated_at: now() });
       }
@@ -271,7 +299,7 @@ async function push(c, photos) {
   for (const key of keys) {
     if (closing) return;
     const op = q[key], id = key.slice(6), path = `${uid}/${id}.jpg`;
-    if (op === 'up') {
+    if (isUp(op)) {
       const rec = await db.get('photos', id);
       if (rec?.blob) {
         const { error } = await c.storage.from('photos').upload(path, await shrink(rec.blob), { upsert: true, contentType: 'image/jpeg' });
@@ -407,9 +435,10 @@ let statsFn = null, lastStats = '';
 export const setStatsSource = fn => { statsFn = fn; };
 async function pushStats(c) {
   if (!statsFn || !state.profile) return;
-  const stats = statsFn();
-  const s = JSON.stringify(stats);
-  if (s === lastStats) return;
+  if (JSON.stringify(statsFn()) === lastStats) return;
+  await loadProfile();   // « privé » a pu changer sur un autre appareil
+  if (!state.profile) return;
+  const stats = statsFn(), s = JSON.stringify(stats);
   const { error } = await c.from('profiles').update({ stats, updated_at: new Date().toISOString() }).eq('id', state.user.id);
   if (!error) { lastStats = s; state.profile.stats = stats; }
 }
