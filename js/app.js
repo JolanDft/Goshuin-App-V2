@@ -110,7 +110,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.95';
+const APP_VERSION = '2.96';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -382,21 +382,18 @@ function thumbURL(id, max) {
   })());
   return thumbCache.get(key);
 }
-// Photo d'un ami : téléchargée quand on la regarde, puis gardée avec les miniatures (jamais mêlée à ma collection)
-// shortcut: une photo remplacée sous le même numéro reste l'ancienne ici, à dater si ça se voit
+// Photo d'un ami : téléchargée quand on la regarde, en mémoire seulement. Rien n'est écrit sur le téléphone.
 function friendPhoto(uid, id) {
   const key = `ami/${uid}/${id}`;
-  if (!thumbCache.has(key)) thumbCache.set(key, (async () => {
-    let blob = (await db.get('thumbs', key).catch(() => null))?.blob;
-    if (!blob) { blob = await cloud.friendPhoto(uid, id); db.put('thumbs', { key, blob }).catch(() => {}); }
-    return URL.createObjectURL(blob);
-  })().catch(() => { thumbCache.delete(key); return ''; }));
+  if (!thumbCache.has(key)) thumbCache.set(key, cloud.friendPhoto(uid, id).then(b => URL.createObjectURL(b)).catch(() => { thumbCache.delete(key); return ''; }));
   return thumbCache.get(key);
 }
-async function dropFriendPhotos(uid = '') {
-  const pre = `ami/${uid}`;
-  [...thumbCache.keys()].filter(k => k.startsWith(pre)).forEach(k => thumbCache.delete(k));
-  for (const k of await db.allKeys('thumbs').catch(() => [])) if (k.startsWith(pre)) await db.del('thumbs', k);
+function dropFriendPhotos(uid = '') {
+  for (const [k, p] of thumbCache) if (k.startsWith(`ami/${uid}`)) { thumbCache.delete(k); p.then(u => u && setTimeout(() => URL.revokeObjectURL(u), 5000)); }
+}
+// les versions 2.94 et 2.95 enregistraient les photos d'amis : on les efface du téléphone
+async function purgeFriendPhotos() {
+  for (const k of await db.allKeys('thumbs').catch(() => [])) if (k.startsWith('ami/')) await db.del('thumbs', k).catch(() => {});
 }
 function forgetPhoto(id) {
   // l'adresse n'est libérée qu'après coup : la photo est peut-être encore à l'écran
@@ -3936,7 +3933,7 @@ async function start() {
   cloud.start();
   setTimeout(autoFillPhotos, 1500);
   setTimeout(fixNames, 4000);
-  setTimeout(warmThumbs, 2500);
+  setTimeout(() => purgeFriendPhotos().then(warmThumbs), 2500);
   setTimeout(() => { book3d(); import('./editor.js'); }, 3000);   // prêts avant qu'on les ouvre
   refreshRate();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

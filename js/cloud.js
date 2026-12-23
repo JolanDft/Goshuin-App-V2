@@ -501,7 +501,7 @@ export async function removeFriend(id) {
 const ID_RE = /^[\w-]{1,64}$/;
 // Photos d'un ami : le serveur ne les donne qu'à ses amis (règle « photos lire »)
 export async function friendPhoto(uid, id) {
-  const { data, error } = await (await client()).storage.from('photos').download(`${uid}/${id}.jpg`);
+  const { data, error } = await (await client()).storage.from('photos').download(`${uid}/${id}.jpg`, {}, { cache: 'no-store' });   // pas non plus dans le cache du navigateur
   if (error) throw error;
   return data;
 }
@@ -519,7 +519,7 @@ export async function photoSizes(uid, ids) {
   if (error) throw error;
   return Promise.all(data.map(async s => {
     if (!s.signedUrl) return null;
-    try { return jpegSize(new Uint8Array(await (await fetch(s.signedUrl, { headers: { Range: 'bytes=0-16383' } })).arrayBuffer())); } catch { return null; }
+    try { return jpegSize(new Uint8Array(await (await fetch(s.signedUrl, { cache: 'no-store', headers: { Range: 'bytes=0-16383' } })).arrayBuffer())); } catch { return null; }
   }));
 }
 export async function friendData(id) {
