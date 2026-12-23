@@ -225,14 +225,10 @@ body[data-view="explore"]:has(.peek:not([hidden])) .fab { translate: 0 -110px; }
 .pin-wrap .pin { position: absolute; left: 3px; top: 0; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
   background: var(--card); border: 3px solid var(--card); color: var(--accent); font-family: var(--title); font-weight: 800; box-shadow: 0 3px 8px rgba(0, 0, 0, .35); }
 .pin-wrap .pin img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pin-wrap::after { content: ""; position: absolute; left: 50%; top: 39px; margin-left: -7px; border: 7px solid transparent; border-top: 11px solid var(--card); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .25)); }
+.pin-wrap::after { content: ""; position: absolute; left: 50%; top: 39px; margin-left: -7px; border: 7px solid transparent; border-top: 11px solid var(--card); }
 .pin-wrap.is-toat { z-index: 2; }
 .pin-wrap.is-toat .pin { border-color: var(--gold); box-shadow: 0 0 0 2px var(--card), 0 4px 12px rgba(0, 0, 0, .4); }
 .pin-wrap.is-toat::after { border-top-color: var(--gold); }
-.pin-dot { display: none; }
-.pin-wrap.as-dot { width: 14px; height: 14px; }
-.pin-wrap.as-dot .pin, .pin-wrap.as-dot::after { display: none; }
-.pin-wrap.as-dot .pin-dot { display: block; position: absolute; inset: 0; border-radius: 50%; background: var(--ink); border: 2px solid var(--card); box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
 
 /* ---------- Fiche d'un lieu ---------- */
 .view-detail { padding: 0; }
@@ -1159,14 +1155,14 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 [data-theme="kitsune"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
 [data-theme="kitsune"] .tab.on { color: var(--accent); text-shadow: 0 0 10px #8fd0ff99; }
 [data-theme="fujidana"] {
-  --bg: #f8f2fc; --bg-2: #efe6f8; --card: rgba(255,255,255,.9); --ink: #2e2440; --ink-2: #74688e; --line: #e2d8f2;
-  --accent: #7a5cc8; --accent-2: #b07ad8; --accent-soft: #ece4fa; --gold: #e8c87a; --gold-soft: #f6eedc; --on-accent: #fff;
+  --bg: #f8f2fc; --bg-2: #efe6f8; --card: rgba(255,255,255,.9); --ink: #22143e; --ink-2: #63557f; --line: #e2d8f2;
+  --accent: #5f3fb4; --accent-2: #a562cc; --accent-soft: #ece4fa; --gold: #e8c87a; --gold-soft: #f6eedc; --on-accent: #fff;
   --shadow: 0 8px 24px rgba(60,40,90,.13); --shadow-s: 0 2px 10px rgba(60,40,90,.09); --glass: rgba(255,255,255,.9);
   --paper: linear-gradient(180deg, #fffaf2 0, #efe6f8 100%);
   color-scheme: light;
 }
 .theme-swatch.t-fujidana i { background: url(../img/styles/fujidana.jpg) center / cover; }
-[data-theme="fujidana"] .page-title { background: linear-gradient(90deg, #7a5cc8, #b89ae8 45%, #d8a8e8 60%, #7a5cc8); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 1.8s var(--ease-out); }
+[data-theme="fujidana"] .page-title { background: linear-gradient(90deg, #2c1766, #7a2a8c 45%, #2c1766); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: mt-shine 1.8s var(--ease-out); }
 [data-theme="fujidana"] .page-title .seal, [data-theme="fujidana"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
 [data-theme="fujidana"] .page-title .seal { color: var(--accent); }
 [data-theme="fujidana"] .fab { background: linear-gradient(150deg, #9a7ae0, #7a5cc8); color: var(--on-accent); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(0,0,0,.18); }
@@ -1223,7 +1219,7 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 [data-theme="biei"] .page-title .seal, [data-theme="biei"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
 [data-theme="biei"] .page-title .seal { color: var(--accent); }
 [data-theme="biei"] .fab { background: linear-gradient(150deg, #e8889c, #8a6ab0); color: var(--on-accent); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(0,0,0,.18); }
-[data-theme="biei"] .b-money { background: linear-gradient(120deg, #9fb0dc, #e6cfe4, #fde4dc, #b4aed4); color: #fff; }
+[data-theme="biei"] .b-money { background: linear-gradient(120deg, #9fb0dc, #e6cfe4, #fde4dc, #b4aed4); color: #34376a; }
 [data-theme="biei"] .btn.primary, [data-theme="biei"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
 [data-theme="biei"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
 [data-theme="juhyo"] {
@@ -1254,7 +1250,7 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 [data-theme="arashiyama"] .page-title .seal, [data-theme="arashiyama"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
 [data-theme="arashiyama"] .page-title .seal { color: var(--accent); }
 [data-theme="arashiyama"] .fab { background: linear-gradient(150deg, #7ab04a, #3e7a30); color: var(--on-accent); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(0,0,0,.18); }
-[data-theme="arashiyama"] .b-money { background: linear-gradient(120deg, #3e7a30, #9cc96b, #e8f0c0, #4f8a34); color: #fff; }
+[data-theme="arashiyama"] .b-money { background: linear-gradient(120deg, #2f6626, #5f9a3c, #86b456, #3e7a30); color: #fff; }
 [data-theme="arashiyama"] .btn.primary, [data-theme="arashiyama"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
 [data-theme="arashiyama"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
 [data-theme="tottori"] {
@@ -1285,7 +1281,7 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 [data-theme="iya"] .page-title .seal, [data-theme="iya"] .page-title .icon-btn { -webkit-text-fill-color: initial; color: var(--ink); }
 [data-theme="iya"] .page-title .seal { color: var(--accent); }
 [data-theme="iya"] .fab { background: linear-gradient(150deg, #3fb8a2, #2f8a74); color: var(--on-accent); box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(0,0,0,.18); }
-[data-theme="iya"] .b-money { background: linear-gradient(120deg, #1d8a7c, #3fb8a2, #f0a070, #2f8a74); color: #fff; }
+[data-theme="iya"] .b-money { background: linear-gradient(120deg, #14695e, #2a917f, #c4683c, #1f7362); color: #fff; }
 [data-theme="iya"] .btn.primary, [data-theme="iya"] #type-chips button.on { background: linear-gradient(150deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--on-accent); }
 [data-theme="iya"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
 [data-theme="sakurajima"] {
@@ -1348,13 +1344,24 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 [data-theme="toro"] .d-info { --ink-2: var(--ink); text-shadow: 0 0 2px #0b0c2c, 0 1px 3px #0b0c2c, 0 0 5px #0b0c2c, 0 0 12px #0b0c2c; }
 [data-theme="kinpaku"] .d-info { --ink-2: var(--ink); text-shadow: 0 0 2px #fbe9b4, 0 0 3px #fbe9b4, 0 0 5px #fbe9b4, 0 0 12px #fbe9b4; }
 /* Nouvelles scènes : texte posé dessus, couleur pleine et halo de la couleur du fond */
-:is([data-theme="sakura"], [data-theme="natsu"], [data-theme="aki"], [data-theme="fuyu"], [data-theme="sumie"], [data-theme="hotaru"], [data-theme="ajisai"], [data-theme="tanabata"], [data-theme="yozakura"], [data-theme="matsuri"], [data-theme="neo"], [data-theme="fujisan"], [data-theme="okinawa"], [data-theme="yuyake"], [data-theme="koi"], [data-theme="pachinko"], [data-theme="arashiyama"], [data-theme="iya"], [data-theme="sakurajima"]) :is(.d-info, .ex-count, .empty, .ex-list-head, .fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .st-h, .credit) {
+:is([data-theme="fujidana"], [data-theme="sakura"], [data-theme="natsu"], [data-theme="aki"], [data-theme="fuyu"], [data-theme="sumie"], [data-theme="hotaru"], [data-theme="ajisai"], [data-theme="tanabata"], [data-theme="yozakura"], [data-theme="matsuri"], [data-theme="neo"], [data-theme="fujisan"], [data-theme="okinawa"], [data-theme="yuyake"], [data-theme="koi"], [data-theme="pachinko"], [data-theme="arashiyama"], [data-theme="iya"], [data-theme="sakurajima"]) :is(.d-info, .ex-count, .empty, .ex-list-head, .fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .st-h, .credit) {
   --ink-2: var(--ink); color: var(--ink);
   text-shadow: 0 0 1px var(--bg), 0 0 2px var(--bg), 0 0 3px var(--bg), 0 0 4px var(--bg), 0 0 7px var(--bg), 0 0 12px var(--bg);
 }
 :is(.ex-list-head, .empty) :is(button, .btn, select) { text-shadow: none; }
 .d-info { font-weight: 500; }
-:is([data-theme="yozakura"], [data-theme="koi"], [data-theme="pachinko"], [data-theme="arashiyama"], [data-theme="iya"], [data-theme="yuyake"]) .d-info :is(span, div, button) { font-weight: 700; }
-:is([data-theme="yozakura"], [data-theme="koi"], [data-theme="pachinko"], [data-theme="arashiyama"], [data-theme="iya"], [data-theme="yuyake"]) :is(.d-info, .ex-count) { text-shadow: 0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 3px var(--bg), 0 0 4px var(--bg), 0 0 6px var(--bg), 0 0 9px var(--bg), 0 0 14px var(--bg); }
-/* titre de page en dégradé : le halo passe par un filtre, son texte étant transparent */
-:is([data-theme="arashiyama"], [data-theme="iya"], [data-theme="pachinko"], [data-theme="yozakura"], [data-theme="koi"]) .page-title { filter: drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 2px var(--bg)) drop-shadow(0 0 5px var(--bg)); }
+:is([data-theme="fujidana"], [data-theme="toro"], [data-theme="yozakura"], [data-theme="koi"], [data-theme="pachinko"], [data-theme="arashiyama"], [data-theme="iya"], [data-theme="yuyake"]) .d-info :is(span, div, button) { font-weight: 700; }
+:is([data-theme="fujidana"], [data-theme="toro"], [data-theme="yozakura"], [data-theme="koi"], [data-theme="pachinko"], [data-theme="arashiyama"], [data-theme="iya"], [data-theme="yuyake"]) :is(.d-info, .ex-count) { text-shadow: 0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 3px var(--bg), 0 0 4px var(--bg), 0 0 6px var(--bg), 0 0 9px var(--bg), 0 0 14px var(--bg); }
+/* titre de page en dégradé, sceau et « + Photo » : le halo passe par un filtre */
+html[data-fx="1"]:not([data-theme="neo"]) .page-title, html[data-fx="1"] .d-hero-add { filter: drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 2px var(--bg)) drop-shadow(0 0 5px var(--bg)); }
+html[data-fx="1"] .d-hero-add { color: var(--ink); }
+html[data-fx="1"]:not([data-theme="kitsune"]) .d-info .star:not(.on) { color: color-mix(in srgb, var(--ink) 34%, var(--bg)); }
+/* glycines : le blanc du halo est plus dense, le fond est lui aussi violet */
+html[data-theme="fujidana"] :is(.page-title, .d-hero-add) { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px #fff); }
+html[data-theme="fujidana"] :is(.d-info, .ex-count, .empty, .ex-list-head, .fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .st-h, .credit) { text-shadow: 0 0 1px #fff, 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 6px #fff, 0 0 9px #fff, 0 0 14px #fff; }
+html[data-theme="fujidana"] .d-info svg { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 3px #fff); }
+/* sous les carnets : nom, pages et prix */
+html[data-fx="1"]:not([data-theme="kitsune"]) .bk-txt { --halo: var(--bg); --ink-2: var(--ink); color: var(--ink); text-shadow: 0 0 1px var(--halo), 0 0 2px var(--halo), 0 0 2px var(--halo), 0 0 3px var(--halo), 0 0 4px var(--halo), 0 0 6px var(--halo), 0 0 9px var(--halo), 0 0 14px var(--halo); }
+html[data-fx="1"] .bk-txt :is(span, div) { font-weight: 700; color: inherit; }
+html[data-fx="1"]:not([data-theme="kitsune"]) .d-info svg { filter: drop-shadow(0 0 2px var(--bg)) drop-shadow(0 0 3px var(--bg)); }
+html[data-theme="fujidana"] .bk-txt { --halo: #fff; }

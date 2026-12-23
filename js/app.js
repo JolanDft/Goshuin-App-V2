@@ -110,7 +110,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.92';
+const APP_VERSION = '2.93';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -1110,16 +1110,18 @@ MAP_PAL.toro = { ...MAP_PAL.yuyake, mw: '#ffb765' };
 MAP_PAL.fujidana = { ...MAP_PAL.ajisai, mw: '#b89ae8', mwc: '#7a5cc8' };
 
 function softenStyle(st, P) {
-  const drop = /building-3d|highway-shield|road_shield|one_way|hatching|highway-name-path|poi_r20|poi_r7/;
+  // ponts et tunnels sont dessinés par les calques « road_ » : moitié moins de calques à calculer à chaque image
+  const drop = /^bridge_|^tunnel_|building-3d|highway-shield|road_shield|one_way|hatching|highway-name-path|poi_r20|poi_r7/;
+  const noBrunnel = f => Array.isArray(f) && f[0] === 'all' ? f.filter(c => !JSON.stringify(c).includes('"brunnel"')) : f;
   const roadPlain = /trunk_primary|secondary_tertiary|minor|street|service|link/;
   st.layers = st.layers.filter(l => !drop.test(l.id)).map(l => {
     const id = l.id;
+    if (/^road_/.test(id)) l.filter = noBrunnel(l.filter);
     let mz = l.minzoom || 0;
     if (/service_track|path_pedestrian|street|_link|minor/.test(id)) mz = Math.max(mz, 13);
     else if (/secondary_tertiary/.test(id)) mz = Math.max(mz, 11);
     else if (/trunk_primary/.test(id)) mz = Math.max(mz, 7);
     else if (/rail/.test(id)) mz = Math.max(mz, 11);
-    if (/^tunnel_/.test(id)) mz = Math.max(mz, 12);
     if (/^landuse_(?!residential)/.test(id) || /aeroway/.test(id)) mz = Math.max(mz, 12);
     if (id === 'landuse_residential') mz = Math.max(mz, 10);
     if (id === 'label_village') mz = 11;
@@ -1148,7 +1150,7 @@ function softenStyle(st, P) {
     }
     return l;
   });
-  st.sources.dem = { type: 'raster-dem', tiles: [DEM_URL], encoding: 'terrarium', tileSize: 256, maxzoom: 12 };
+  st.sources.dem = { type: 'raster-dem', tiles: [DEM_URL], encoding: 'terrarium', tileSize: 512, maxzoom: 11 };
   const i = st.layers.findIndex(l => l.id === 'water');
   const [r0, r1, r2] = P.relief;
   st.layers.splice(i, 0, {
@@ -1185,7 +1187,8 @@ function createMap(el, opts = {}) {
   const m = new maplibregl.Map({
     container: el, style: now || blankStyle(), bounds: llb(JAPAN), maxBounds: llb(JAPAN_LIMITS),
     minZoom: 3, maxZoom: 18, dragRotate: false, pitchWithRotate: false, touchPitch: false,
-    attributionControl: false, fadeDuration: 0, pixelRatio: Math.min(window.devicePixelRatio || 1, 2), ...opts,
+    // fadeDuration à 0 forcerait le replacement de tous les noms à chaque image
+    attributionControl: false, fadeDuration: 200, renderWorldCopies: false, refreshExpiredTiles: false, pixelRatio: Math.min(window.devicePixelRatio || 1, 2), ...opts,
   });
   m.touchZoomRotate.disableRotation();
   m.keyboard.disableRotation?.();
@@ -1196,7 +1199,7 @@ function createMap(el, opts = {}) {
   liveMaps.add(m);
   m.on('remove', () => liveMaps.delete(m));
   m._theme = theme;
-  if (!now) getStyle().then(style => m.setStyle(style || FALLBACK_STYLE));
+  if (!now) getStyle().then(style => m.setStyle(style || FALLBACK_STYLE, { diff: false }));
   return m;
 }
 // Changement de style : la carte cachée n'est recolorée qu'au moment où on y revient
@@ -1204,28 +1207,58 @@ function restyleMaps() {
   if (S.mode === 'map' && !$('.view-explore').hidden) liveMaps.forEach(m => {
     if (m._theme === theme) return;
     m._theme = theme;
-    getStyle().then(style => { if (style) m.setStyle(style); });
+    getStyle().then(style => { if (style) m.setStyle(style, { diff: false }); });
   });
 }
 
 // Zoom à partir duquel l'épingle complète s'affiche (sinon un simple point)
-const pinZoom = t => t.toat ? 0 : ({ 4: 6, 3: 7.5, 2: 9 })[t.rating || 0] ?? 11;
+const PIN_Z = { 4: 6, 3: 7.5, 2: 9 }, PIN_FAR = 11;
+const pinZoom = t => t.toat ? 0 : PIN_Z[t.rating || 0] ?? PIN_FAR;
+const DOT_LAYERS = [...Object.values(PIN_Z), PIN_FAR].map(z => ({ id: `lieux-${z}`, z }));
+
+// Les points sont dessinés par la carte elle-même (carte graphique), pas un élément HTML chacun
+const dotData = () => ({ type: 'FeatureCollection', features: pins.map(p => ({ type: 'Feature', properties: { id: p.t.id, z: p.z }, geometry: { type: 'Point', coordinates: [p.t.lng, p.t.lat] } })) });
+function addDots() {
+  const css = getComputedStyle(document.documentElement), v = k => css.getPropertyValue(k).trim();
+  map.addSource('lieux', { type: 'geojson', data: dotData() });
+  for (const { id, z } of DOT_LAYERS) map.addLayer({ id, type: 'circle', source: 'lieux', maxzoom: z, filter: ['==', ['get', 'z'], z],
+    paint: { 'circle-radius': 5, 'circle-color': v('--ink'), 'circle-stroke-width': 2, 'circle-stroke-color': v('--card') } });
+}
+function dotAt({ x, y }) {
+  const layers = DOT_LAYERS.map(l => l.id).filter(id => map.getLayer(id));
+  const hits = layers.length ? map.queryRenderedFeatures([[x - 14, y - 14], [x + 14, y + 14]], { layers }) : [];
+  const far = f => { const p = map.project(f.geometry.coordinates); return Math.hypot(p.x - x, p.y - y); };
+  return hits.sort((a, b) => far(a) - far(b))[0]?.properties.id;
+}
 
 function pinEl(t) {
   const d = document.createElement('div');
   d.className = `pin-wrap${t.toat ? ' is-toat' : ''}`;
-  d.innerHTML = `<div class="pin"><span>${kindMark(t.kind)}</span></div><i class="pin-dot"></i>`;
+  d.innerHTML = `<div class="pin"><span>${kindMark(t.kind)}</span></div>`;
   if (t.photoId) thumbURL(t.photoId, 160).then(u => {
     if (u) $('.pin', d).innerHTML = `<img src="${u}" alt="">`;
   });
   return d;
 }
 
-function updatePinModes() {
-  if (!map) return;
-  const z = map.getZoom();
-  // seulement les épingles qui changent de forme : cette fonction tourne à chaque image du zoom
-  for (const mk of markerObjs) if (mk._dot !== z < mk._minz) mk.getElement().classList.toggle('as-dot', mk._dot = z < mk._minz);
+// Seules les épingles visibles (écran et un peu autour) existent dans la page
+let pins = [], pinsAt = 0;
+function updatePins(e) {
+  if (!map || (e?.type === 'move' && performance.now() - pinsAt < 80)) return;
+  pinsAt = performance.now();
+  const z = map.getZoom(), b = map.getBounds(), w = b.getWest(), s = b.getSouth(), mx = (b.getEast() - w) * 0.3, my = (b.getNorth() - s) * 0.3;
+  for (const p of pins) {
+    const { lat, lng } = p.t, on = z >= p.z && lng > w - mx && lng < b.getEast() + mx && lat > s - my && lat < b.getNorth() + my;
+    if (on === !!p.on) continue;
+    p.on = on;
+    if (on) (p.mk ||= pinMarker(p.t)).addTo(map); else p.mk.remove();
+  }
+}
+function pinMarker(t) {
+  const el = pinEl(t);
+  el.title = t.name;
+  el.addEventListener('click', e => { e.stopPropagation(); lastPinTap = Date.now(); showPeek(t.id); });
+  return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([t.lng, t.lat]);
 }
 
 // Mêmes filtres que la liste (recherche, filtres, type d'achat)
@@ -1252,7 +1285,7 @@ const mapLib = new Promise(res => {
   s.addEventListener('load', end); s.addEventListener('error', end);
   window.addEventListener('load', end);
 });
-let markerObjs = [], lastPinTap = 0, markerSig = '', mapBox = '';
+let lastPinTap = 0, markerSig = '', mapBox = '';
 function fitMapBox() {
   const el = $('#map'), k = `${el.clientWidth}x${el.clientHeight}`;
   if (el.clientWidth && k !== mapBox) { mapBox = k; map.resize(); }
@@ -1267,8 +1300,9 @@ function renderMap() {
   }
   if (!map) {
     map = createMap('map', { trackResize: false });   // sinon la carte est redessinée à chaque fois qu'on la cache
-    map.on('click', () => { if (Date.now() - lastPinTap > 400) hidePeek(); });
-    map.on('zoom', updatePinModes);
+    map.on('click', e => { if (Date.now() - lastPinTap < 400) return; const id = dotAt(e.point); if (id) showPeek(id); else hidePeek(); });
+    map.on('style.load', addDots);
+    map.on('move', updatePins); map.on('moveend', updatePins);
     addEventListener('resize', () => requestAnimationFrame(fitMapBox));
   }
   restyleMaps();
@@ -1276,14 +1310,12 @@ function renderMap() {
   const ts = mapTemples();
   // épingles refaites seulement si quelque chose a changé (retour sur la carte immédiat)
   const sig = JSON.stringify(ts.map(t => [t.id, t.lat, t.lng, t.kind, t.photoId, t.toat, t.rating, t.name]));
-  if (sig !== markerSig) markerObjs.forEach(mk => mk.remove());
-  if (sig !== markerSig) markerObjs = ts.sort((a, b) => (a.toat ? 1 : 0) - (b.toat ? 1 : 0)).map(t => {
-    const el = pinEl(t);
-    el.title = t.name;
-    el.addEventListener('click', e => { e.stopPropagation(); lastPinTap = Date.now(); showPeek(t.id); });
-    return Object.assign(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([t.lng, t.lat]), { _minz: pinZoom(t), _dot: false });
-  });
-  if (sig !== markerSig) { updatePinModes(); markerObjs.forEach(mk => mk.addTo(map)); }
+  if (sig !== markerSig) {
+    pins.forEach(p => p.mk?.remove());
+    pins = ts.sort((a, b) => (a.toat ? 1 : 0) - (b.toat ? 1 : 0)).map(t => ({ t, z: pinZoom(t) }));
+    map.getSource('lieux')?.setData(dotData());
+    updatePins();
+  }
   markerSig = sig;
   empty.hidden = !!S.temples.length;
   if (!S.temples.length) empty.innerHTML = `<p><span class="seal-lg">御朱印</span>Ta carte est vide.</p>`;
@@ -2776,15 +2808,21 @@ function setupPrefMap(box, data = null) {
   const svg = $('svg', box), tip = $('.pref-tip', box);
   const [, , BW, BH] = JAPAN_VIEWBOX.split(' ').map(Number);
   let vb = { x: 0, y: 0, w: BW, h: BH }, sel = null;
+  let raf = 0, R = null;
+  // un seul dessin par image, et la place de la carte n'est mesurée qu'au début du geste
   const setVB = () => {
     vb.w = Math.min(BW, Math.max(BW / 8, vb.w)); vb.h = vb.w * BH / BW;
     vb.x = Math.min(Math.max(vb.x, 0), BW - vb.w); vb.y = Math.min(Math.max(vb.y, 0), BH - vb.h);
+    raf ||= requestAnimationFrame(paintVB);
+  };
+  const paintVB = () => {
+    raf = 0;
     svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
     // Carte entière : un doigt fait défiler la page ; zoomée : un doigt déplace la carte
     box.classList.toggle('zoomed', vb.w < BW - 1);
     if (sel) placeTip(sel);
   };
-  const rect = () => svg.getBoundingClientRect();
+  const rect = () => R || svg.getBoundingClientRect();
   const zoomAt = (f, cx, cy) => {
     const r = rect();
     const px = vb.x + (cx - r.left) / r.width * vb.w, py = vb.y + (cy - r.top) / r.height * vb.h;
@@ -2841,6 +2879,7 @@ function setupPrefMap(box, data = null) {
   let down = null, pinchD = 0;
   svg.addEventListener('pointerdown', e => {
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    R ||= svg.getBoundingClientRect();
     if (pts.size === 1) down = { x: e.clientX, y: e.clientY, path: e.target.closest('path.pref'), moved: false, vx: vb.x, vy: vb.y };
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinchD = Math.hypot(a.x - b.x, a.y - b.y); if (down) down.moved = true; }
     svg.setPointerCapture(e.pointerId);
@@ -2869,7 +2908,7 @@ function setupPrefMap(box, data = null) {
     if (pts.size < 2) pinchD = 0;
     if (pts.size === 0) {
       if (down && !down.moved && e.type !== 'pointercancel') tap(down.path);   // annulé = la page défile
-      down = null;
+      down = R = null;
     } else if (pts.size === 1) {
       const [p] = [...pts.values()];
       down = { x: p.x, y: p.y, path: null, moved: true, vx: vb.x, vy: vb.y };

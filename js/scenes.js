@@ -79,7 +79,7 @@ function falling({ n, img, size, vy, tumble = 1, ground, drift = 0, from = [-0.1
     },
   };
 }
-export { TAU, dice, disc, oval, poly, line, light, crown, pick, greenLeaf, crag, mirror, wagasa, shimmer };   // repris par scenes2.js
+export { falling, imgs, TAU, dice, disc, oval, poly, line, light, crown, pick, greenLeaf, crag, mirror, wagasa, shimmer };   // repris par scenes2.js
 const imgs = (n, f) => Object.assign(f, { n });
 const PINK = [['#fff1f5', '#f9b9cd'], ['#ffe6ee', '#f29ab8'], ['#fff7f8', '#f7cbd8']];
 const petalPath = (x, r) => { x.beginPath(); x.moveTo(0, r * 0.95); x.bezierCurveTo(-r * 0.85, r * 0.35, -r * 0.75, -r * 0.8, -r * 0.16, -r * 0.92); x.lineTo(0, -r * 0.7); x.lineTo(r * 0.16, -r * 0.92); x.bezierCurveTo(r * 0.75, -r * 0.8, r * 0.85, r * 0.35, 0, r * 0.95); };
@@ -524,46 +524,54 @@ function garland(t, x0, y0, x1, y1, sag, n, k, red) {
   g.strokeStyle = 'rgba(30,14,34,.9)'; g.lineWidth = 1.3; g.beginPath(); for (let i = 0; i <= 24; i++) { const p = P(i / 24); i ? g.lineTo(...p) : g.moveTo(...p); } g.stroke();
   for (let i = 0; i < n; i++) { const [x, y] = P((i + 0.5) / n), a = wind(t - i * 0.12) * 0.07 + sin(t * 1.5 + i) * 0.025, f = 0.86 + 0.09 * sin(t * 2.3 + i * 1.7) + 0.05 * sin(t * 6.1 + i * 3); light(x - sin(a) * 27 * k, y + 27 * k, 50 * k, '255,176,92', 0.6 * f); hang(chochin(red ? i % 2 : 0), x, y, 20, 0, a, k); }
 }
-const NUIT = [['#ffe9f1', '#f79cc0'], ['#ffd9e7', '#ee82ae'], ['#fff5f8', '#fbb6cf'], ['#ffcfe0', '#e0709f']];
+// pétale qui luit dans le noir
+const lueur = imgs(3, k => sprite('yzP' + k, 40, 40, x => { glow(x, 20, 20, 20, '255,130,190', 0.55); x.translate(20, 20); x.fillStyle = ['#ffc8dc', '#ffb3d1', '#ffe6f0'][k]; petalPath(x, 9); x.fill(); }));
+const lampion = () => sprite('yzL', 40, 50, x => {
+  const q = x.createRadialGradient(16, 20, 0, 20, 24, 18); q.addColorStop(0, '#fff2c8'); q.addColorStop(0.5, '#ffb24a'); q.addColorStop(1, '#d8451f');
+  line(x, [[20, 0], [20, 8]], '#1a0a0a', 1); oval(x, 20, 24, 11, 14, q); x.strokeStyle = 'rgba(140,40,10,.45)'; x.lineWidth = 0.8; for (let k = -2; k <= 2; k++) { x.beginPath(); x.ellipse(20, 24, 11 * cos(k * 0.35), 14, 0, 0, TAU); x.stroke(); }
+  x.fillStyle = '#1a0a0a'; x.fillRect(14, 9, 12, 3); x.fillRect(14, 36, 12, 3);
+});
+let bouts = [];
 export const yozakura = {
-  ...falling({ n: 24, img: petal, size: [3.6, 6], vy: [22, 38], ground: z => H * (0.84 + z * 0.085), drift: 7, from: [-0.1, 1.15] }),
+  ...falling({ n: 26, img: lueur, size: [7, 11], vy: [20, 36], ground: z => H - 142 + z * 68, drift: 7, from: [-0.1, 1.1] }),
   back(t) {
-    const wy = H * 0.822;
-    fond('scYo', x => {
-      const d = dice(7), mx = W * 0.8, my = H * 0.135;
-      x.fillStyle = lin(x, 0, wy, [[0, '#0d0a24'], [0.55, '#180f38'], [0.85, '#2a1748'], [1, '#43204f']]); x.fillRect(0, 0, W, H); stars(x, 130, wy * 0.72);
-      glow(x, mx, my, 120, '255,220,236', 0.45); disc(x, mx, my, 21, '#fff4e6'); [[-7, -6, 12], [-1, -9, 8], [-9, 4, 8], [6, -3, 7]].forEach(([a, b, r]) => glow(x, mx + a, my + b, r, '206,170,166', 0.5));
-      for (let i = 0; i < 7; i++) { x.save(); x.translate(mx + d.r(-70, 60), my + d.r(-14, 26)); x.scale(1, 0.13); glow(x, 0, 0, d.r(40, 90), '196,160,214', 0.3); x.restore(); }
-      // l'autre rive, à peine éclairée
-      ridge(x, wy - 22, 13, 4, 2.2, '#24133f'); glow(x, W * 0.3, wy, 150, '255,150,170', 0.22); glow(x, W * 0.8, wy, 130, '255,150,170', 0.18); cherryRow(x, wy + 1, 11, 27, ['#c98bb0', '#a5668f', '#74426f', '#4a2a52'], '#1a0e22', d); for (let i = 0; i < 9; i++) glow(x, d() * W, wy - 3, 9, '255,200,130', 0.55);
-      x.fillStyle = lin(x, wy, H, [[0, '#2a1644'], [1, '#090619']]); x.fillRect(0, wy, W, H - wy); mirror(x, wy, H - wy, 0.55, 1.6); x.fillStyle = lin(x, wy, H, [[0, 'rgba(12,8,34,0)'], [1, 'rgba(8,5,26,.72)']]); x.fillRect(0, wy, W, H - wy); x.fillStyle = 'rgba(255,190,214,.3)'; x.fillRect(0, wy - 0.5, W, 1);
+    const wy = H - 150, mx = W * 0.8, my = H * 0.12;
+    fond('yzS', x => {
+      x.fillStyle = lin(x, 0, H, [[0, '#07061c'], [0.6, '#1a0f38'], [1, '#0b0a20']]); x.fillRect(0, 0, W, H);
+      for (let i = 0; i < 110; i++) { x.fillStyle = `rgba(255,240,250,${rr(0.2, 0.8)})`; x.fillRect(rr(0, W), rr(0, wy * 0.7), 1.2, 1.2); }
+      x.fillStyle = lin(x, wy, H, [[0, '#140b30'], [1, '#05040f']]); x.fillRect(0, wy, W, H - wy);
     });
-    // les deux branches, comme avant : le tirage est fixe, donc elles gardent leur forme
+    // lune voilée qui respire doucement
+    light(mx, my, 96, '255,225,240', 0.4 + 0.08 * sin(t * 0.5)); disc(g, mx, my, 20, '#fff3e8');
+    // les deux branches : le tirage est fixe, elles gardent toujours la même forme
     const br = calque('yzB', x => {
-      const tips = [], S = [], R = Math.random;
+      const R = Math.random; bouts = [];
       const seg = (x0, y0, a, len, w, n) => {
-        const x1 = x0 + cos(a) * len, y1 = y0 + sin(a) * len, m = [(x0 + x1) / 2 + (R() - 0.5) * 16, (y0 + y1) / 2 + (R() - 0.5) * 16]; S.push([x0, y0, m, x1, y1, w]); if (n < 3) tips.push([x1, y1, n]);
+        const x1 = x0 + cos(a) * len, y1 = y0 + sin(a) * len;
+        x.strokeStyle = '#24121f'; x.lineWidth = w; x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo((x0 + x1) / 2 + (R() - 0.5) * 16, (y0 + y1) / 2 + (R() - 0.5) * 16, x1, y1); x.stroke();
+        if (n < 3) bouts.push([x1, y1]);
         if (n > 0) { seg(x1, y1, a + 0.3 + R() * 0.35, len * 0.72, w * 0.62, n - 1); seg(x1, y1, a - 0.3 - R() * 0.35, len * 0.72, w * 0.62, n - 1); }
       };
-      seg(-20, H * 0.16, 0.1, 74, 15, 4); seg(W + 20, H * 0.3, PI + 0.12, 64, 13, 4); const d = dice(9);
-      // écorce : chaque tronçon s'affine, avec un filet de lumière de lune au-dessus
-      const Q = ([a, b, m, c, e], u) => [(1 - u) ** 2 * a + 2 * u * (1 - u) * m[0] + u * u * c, (1 - u) ** 2 * b + 2 * u * (1 - u) * m[1] + u * u * e];
-      [['#160a18', 1, 0], ['#3a2030', 0.72, -0.08], ['#7a4c60', 0.2, -0.3]].forEach(([c, k, o]) => S.forEach(s => { for (let i = 0; i < 8; i++) { const w = s[5] * (1 - i / 8 * 0.38), p = Q(s, i / 8), q = Q(s, (i + 1) / 8); line(x, [[p[0], p[1] + w * o], [q[0], q[1] + w * o]], c, max(0.6, w * k)); } }));
-      S.filter(s => s[5] > 5).forEach(s => { for (let i = 0; i < 5; i++) { const [a, b] = Q(s, d()); line(x, [[a - 2, b - s[5] * 0.2], [a + 1, b + s[5] * 0.2]], 'rgba(150,110,120,.4)', 0.8); } });
-      tips.forEach(([a, b]) => glow(x, a, b, 34, '255,140,190', 0.13)); tips.forEach(([a, b]) => { for (let i = 0; i < 4; i++) disc(x, a + d.r(-17, 17), b + d.r(-11, 15), d.r(4, 8), `rgba(${d.of(['168,64,118', '132,44,100', '196,88,138'])},.55)`); });
-      [[3, 5, 7, 20], [4, 6, 9.5, 17]].forEach(([n, r0, r1, e], k) => tips.forEach(([a, b]) => { for (let i = 0; i < n; i++) bloom(x, a + d.r(-e, e), b + d.r(-e * 0.72, e * 0.72), d.r(r0, r1), d.r(0, 6), k ? d.of(NUIT) : NUIT[d() < 0.5 ? 1 : 3]); }));
-      tips.forEach(([a, b], i) => { if (i % 5) return; const q = a + d.r(-9, 9); line(x, [[a, b + 6], [q, b + 23]], '#7a4458', 1); oval(x, q, b + 25, 2.6, 4, '#f08fb4'); });
+      seg(-20, H * 0.16, 0.1, 74, 15, 4); seg(W + 20, H * 0.3, PI + 0.12, 64, 13, 4);
+      const nimbe = sprite('yzN', 64, 64, q => glow(q, 32, 32, 32, '255,150,200', 0.5));
+      bouts.forEach(([a, b]) => { for (let k = 0; k < 5; k++) {
+        const px = a + (R() - 0.5) * 40, py = b + (R() - 0.5) * 28, r = 4 + R() * 4; x.drawImage(nimbe, px - r * 3.6, py - r * 3.6, r * 7.2, r * 7.2);
+        x.fillStyle = pick(['#ffc8dc', '#ffb3d1', '#ffe0ec', '#ff9ec4']); for (let i = 0; i < 5; i++) { const o = i / 5 * TAU - PI / 2; x.beginPath(); x.ellipse(px + cos(o) * r * 0.55, py + sin(o) * r * 0.55, r * 0.55, r * 0.38, o, 0, TAU); x.fill(); } disc(x, px, py, r * 0.2, '#fff3b0');
+      } });
     });
-    g.save(); g.translate(W / 2, -H); g.rotate(wind(t) * 0.0052); g.translate(-W / 2, H); g.drawImage(br, 0, 0, W, H); g.restore();
-    // l'arche de lanternes et ses reflets qui tremblent
-    const cat = x => wy - 78 - 52 * cos((x - W / 2) / (W * 0.66) * PI / 1.4), n = max(5, round(W / 58));
-    g.strokeStyle = 'rgba(52,28,44,.95)'; g.lineWidth = 1.2; g.beginPath(); for (let x = -10; x <= W + 10; x += 6) x === -10 ? g.moveTo(x, cat(x)) : g.lineTo(x, cat(x)); g.stroke();
+    // la lueur des fleurs enfle et retombe, une vague après l'autre
+    const lu = [0, 1].map(m => calque('yzG' + m, x => { const n = sprite('yzM', 128, 128, q => glow(q, 64, 64, 64, '255,96,170', 0.3)); bouts.forEach(([a, b], i) => { if (i % 2 === m) x.drawImage(n, a - 46, b - 46, 92, 92); }); }));
+    g.save(); g.translate(W / 2, -H); g.rotate(sin(t * 0.6) * 0.0036 + gust * 0.009); g.translate(-W / 2, H); g.drawImage(br, 0, 0, W, H);
+    g.globalCompositeOperation = 'lighter'; lu.forEach((c, m) => { g.globalAlpha = 0.13 + 0.1 * sin(t * 0.9 + m * 2.4); g.drawImage(c, 0, 0, W, H); }); g.restore(); g.globalAlpha = 1;
+    // guirlande de lanternes et reflets qui tremblent
+    const cat = x => wy - 85 - 55 * cos((x - W / 2) / (W * 0.66) * PI / 1.4), n = max(5, round(W / 58));
+    g.strokeStyle = 'rgba(40,20,30,.9)'; g.lineWidth = 1.2; g.beginPath(); for (let x = -10; x <= W + 10; x += 6) x === -10 ? g.moveTo(x, cat(x)) : g.lineTo(x, cat(x)); g.stroke();
     for (let i = 0; i < n; i++) {
-      const lx = (i + 0.5) * W / n, ly = cat(lx), a = wind(t - i * 0.14) * 0.08 + sin(t * 1.3 + i * 0.9) * 0.05, f = 0.88 + 0.08 * sin(t * 2.3 + i * 1.7) + 0.05 * sin(t * 6.1 + i * 3), ry = wy + (wy - ly) * 0.52 - 4;
-      g.fillStyle = '#ffb060'; for (let k = 0; k < 9; k++) { const y = ry - 14 + k * 4.4, q = 1 - abs(k - 4) / 5.5; if (y < wy + 2) continue; g.globalAlpha = 0.5 * q * f; g.fillRect(lx - 9 * q + sin(t * 2.2 + k * 1.1 + i) * (1.5 + k * 0.5), y, 18 * q, 1.9); } g.globalAlpha = 1;
-      light(lx - sin(a) * 20, ly + 21, 46, '255,176,92', 0.62 * f); hang(chochin(0), lx, ly, 20, 0, a, 0.8);
+      const lx = (i + 0.5) * W / n, ly = cat(lx), a = wind(t - i * 0.14) * 0.07 + sin(t * 1.3 + i * 0.9) * 0.06, f = 0.88 + 0.12 * sin(t * 2.3 + i * 3) * sin(t * 3.1 + i), cx = lx - sin(a) * 22, cy = ly + 22, ry = 2 * wy - cy;
+      g.fillStyle = '#ffaa50'; for (let k = 0; k < 8; k++) { g.globalAlpha = (0.42 - k * 0.045) * f; g.fillRect(cx - 10 + k * 0.8 + sin(t * 2.2 + k + i) * 4, ry - 22 + k * 6, 20 - k * 1.6, 2); }
+      light(cx, cy, 42, '255,170,80', 0.55 * f); hang(lampion(), lx, ly, 20, 0, a);
     }
-    shimmer(t, wy + 6, H, 22, '255,186,214', 0.4);
+    g.globalAlpha = 1; shimmer(t, wy + 6, H, 16, '255,170,210', 0.3);
   },
 };
 

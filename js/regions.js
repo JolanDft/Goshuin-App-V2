@@ -2,6 +2,7 @@
    Comme paliers.js : le décor fixe est dessiné une seule fois, seul ce qui bouge est repeint à chaque image. */
 import { g, W, H, gust, cached, sprite } from './seasons.js';
 import { PREF_PATHS } from './japan-map.js';
+import { dice, disc, oval, poly, line, crag } from './scenes.js';
 
 const TAU = Math.PI * 2;
 // dans cached() Math.random est remplacé par un générateur fixe : le décor est toujours le même
@@ -55,49 +56,93 @@ export const biei = {
   },
 };
 
-/* ---------- Juhyo : les monstres de givre du mont Zao, la nuit ---------- */
-function monster(x, px, py, h, fog, hue) {
-  const tint = (r, gg, b) => `rgb(${[r, gg, b].map((v, i) => Math.round(v + ([70, 90, 150][i] - v) * fog))})`;
-  const N = 46, lean = rr(-0.07, 0.07) * h, w0 = h * rr(0.26, 0.34), p = [rr(0, 6), rr(0, 6), rr(0, 6)];
-  const bumps = Array.from({ length: 4 }, () => [rr(0.15, 0.8), rr(0.04, 0.09), rr(0.15, 0.45), R() < 0.5 ? -1 : 1]);   // branches prises dans la glace
-  const wid = (u, sd) => { let f = (1 - u) ** 0.7 * (u < 0.1 ? 0.82 + u * 1.8 : 1) * (1 + 0.1 * Math.sin(u * 19 + p[sd < 0 ? 0 : 1]) + 0.07 * Math.sin(u * 41 + p[2])); for (const [bu, bs, ba, bd] of bumps) if (bd === sd) f += ba * Math.exp(-(((u - bu) / bs) ** 2)) * (1 - u); return w0 * f * (sd < 0 ? 1.1 : 1); };
-  const L = [], Rt = [];
-  for (let k = 0; k <= N; k++) { const u = k / N, yy = py - u * h, xc = px + lean * u * u; L.push([xc - wid(u, -1), yy]); Rt.push([xc + wid(u, 1), yy]); }
-  const shape = () => { x.beginPath(); x.moveTo(...L[0]); L.forEach(q => x.lineTo(...q)); x.lineTo(px + lean, py - h * 1.03); for (let k = N; k >= 0; k--) x.lineTo(...Rt[k]); x.closePath(); };
-  x.fillStyle = `rgba(60,70,130,${0.25 * (1 - fog)})`; x.beginPath(); x.ellipse(px - w0 * 0.6, py + 2, w0 * 1.6, w0 * 0.2, 0, 0, TAU); x.fill();
-  x.fillStyle = lin(x, 0, 0, [[0, tint(168, 182, 226)], [0.4, tint(226, 233, 252)], [0.78, tint(250, 252, 255)], [1, tint(196, 208, 242)]], px - w0 * 1.1, px + w0); shape(); x.fill();
-  x.save(); shape(); x.clip();
-  // creux bleutés sous les bourrelets, « queues de crevette » côté vent
-  for (let k = 0; k < 16; k++) { const u = rr(0.05, 0.9), yy = py - u * h, ww = wid(u, -1) + wid(u, 1); x.strokeStyle = `rgba(110,130,200,${0.35 * (1 - fog * 0.6)})`; x.lineWidth = Math.max(0.6, h / 90); x.beginPath(); x.ellipse(px + lean * u * u + rr(-0.2, 0.2) * ww, yy, ww * rr(0.2, 0.4), h * 0.025, 0, 0.2, Math.PI - 0.2); x.stroke(); }
-  for (let k = 0; k < 40; k++) { const u = rr(0, 0.95), yy = py - u * h, xx = px + lean * u * u - wid(u, -1) * rr(0.55, 1); x.strokeStyle = `rgba(255,255,255,${rr(0.4, 0.9)})`; x.lineWidth = Math.max(0.5, h / 120); x.beginPath(); x.moveTo(xx + h * 0.03, yy); x.lineTo(xx - h * 0.015, yy - h * 0.008); x.stroke(); }
-  if (hue) glow(x, px - w0 * 0.2, py - h * 0.15, h * 0.8, hue, 0.4 * (1 - fog));
-  x.restore();
-  x.fillStyle = lin(x, py - h * 0.06, py + h * 0.04, [[0, tint(236, 241, 255)], [1, tint(176, 190, 232)]]); x.beginPath(); x.ellipse(px - w0 * 0.1, py + h * 0.01, w0 * 1.45, h * 0.055, 0, Math.PI, 0); x.fill();
-}
-const JU_FRONT = [[0.14, 0.84, 190, '160,210,255'], [0.58, 0.8, 150, '230,170,255'], [0.9, 0.86, 210, '150,220,255']];
+/* ---------- Juhyo : la mer de monstres de givre du mont Zao, une nuit d'illuminations ---------- */
+const melange = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+// boule de givre, éclairée d'en haut à droite par la lune ; q : 0 dans l'ombre, 5 en pleine lumière
+const givre = q => sprite('juB' + q, 48, 48, x => {
+  const k = q / 5, L = melange([150, 168, 222], [255, 255, 255], k), M = melange([98, 116, 184], [222, 231, 252], k), O = melange([74, 90, 158], [186, 201, 240], k), r = x.createRadialGradient(30, 15, 1, 24, 24, 23);
+  r.addColorStop(0, `rgb(${L})`); r.addColorStop(0.5, `rgb(${M})`); r.addColorStop(0.78, `rgba(${O},.85)`); r.addColorStop(1, `rgba(${O},0)`); x.fillStyle = r; x.beginPath(); x.arc(24, 24, 23, 0, TAU); x.fill();
+});
+// un sapin avalé par la neige : colonne penchée, bras chargés, plumes de givre au vent
+const MO = 260;
+const monstre = k => sprite('juM' + k, 220, MO, x => {
+  const d = dice(610 + k * 17), base = MO - 8, h = MO * 0.93, pen = d.r(-0.09, 0.07) * h, w0 = h * d.r(0.23, 0.29), p = [d.r(0, 6), d.r(0, 6), d.r(0, 6)];
+  const bras = Array.from({ length: 7 }, (_, i) => [0.14 + i * 0.105 + d.r(-0.03, 0.03), i % 2 ? 1 : -1, d.r(0.16, 0.46)]);
+  const axe = u => 110 + pen * u * u + Math.sin(u * 3.4 + p[0]) * h * 0.022, larg = (u, s) => { let f = (1 - u) ** 0.62 * (0.94 + 0.09 * Math.sin(u * 13 + p[1] + s)); for (const [a, m, e] of bras) if (m === s) f += e * Math.exp(-(((u - a) / 0.05) ** 2)) * (1 - u * 0.7); return w0 * f; };
+  oval(x, 110 - w0 * 0.1, base, w0 * 1.35, 9, 'rgba(70,86,152,.55)');
+  // de bas en haut : chaque paquet de neige repose sur celui d'en dessous
+  for (let i = 0; i < 360; i++) {
+    const u = i / 360 * 0.985, s = d() < 0.5 ? -1 : 1, v = d() ** 0.72, a = axe(u) + s * v * larg(u, s) * 0.9, r = h * (d() < 0.25 ? d.r(0.07, 0.1) : d.r(0.03, 0.06)) * (1 - u * 0.45) * (1.12 - v * 0.3), q = Math.max(0, Math.min(5, Math.round(2.5 + s * v * 2.3 + d.r(-0.8, 0.8) + u * 0.6)));
+    x.drawImage(givre(q), a - r * 1.12, base - u * h - r * 0.86 + v * v * r * 0.7, r * 2.24, r * 1.5);
+    // plaques de neige lisses qui coiffent les paquets
+    if (i % 9 === 4) { x.globalAlpha = 0.5; oval(x, a + r * 0.25, base - u * h - r * 0.42 + v * v * r * 0.7, r * 1.15, r * 0.4, s * v > -0.2 ? '#f8fbff' : '#b9c8f0', s * v * 0.25); x.globalAlpha = 1; }
+  }
+  // creux d'ombre sous les bras
+  for (const [a, m, e] of bras) { const X = axe(a) + m * larg(a, m) * 0.5, Y = base - a * h + h * 0.034; x.save(); x.translate(X, Y); x.scale(1, 0.24); glow(x, 0, 0, w0 * (0.42 + e * 0.5), '40,52,118', 0.5); x.restore(); }
+  // « queues de crevette » : le givre pousse face au vent, à gauche
+  for (let i = 0; i < 190; i++) { const u = d.r(0.03, 0.97), v = d.r(0.35, 1.04), a = axe(u) - v * larg(u, -1) * 0.94, b = base - u * h, l = d.r(3, 8) * (1.1 - u * 0.4); line(x, [[a + l, b + l * 0.25], [a - l * 0.6, b - l * 0.12]], `rgba(${d() < 0.5 ? '232,240,255' : '186,202,244'},${d.r(0.35, 0.85)})`, d.r(0.7, 1.6)); }
+  // congère au pied
+  oval(x, 106, base + 1, w0 * 1.5, 7, '#b9c9f0'); oval(x, 112, base - 1.6, w0 * 1.28, 5, '#e6eefd');
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = lin(x, 0, 0, [[0, 'rgba(34,46,112,.5)'], [0.45, 'rgba(34,46,112,.08)'], [0.7, 'rgba(255,255,255,0)'], [1, 'rgba(250,252,255,.35)']], 110 - w0 * 1.3, 110 + w0 * 1.3); x.fillRect(0, 0, 220, MO);
+  x.fillStyle = lin(x, base - h * 0.2, base, [[0, 'rgba(60,76,150,0)'], [1, 'rgba(60,76,150,.35)']]); x.fillRect(0, 0, 220, MO);
+});
+// le même monstre, éclairé d'en bas par un projecteur de couleur
+const teinte = (k, col) => sprite('juT' + k + col, 220, MO, x => {
+  x.drawImage(monstre(k), 0, 0, 220, MO); x.globalCompositeOperation = 'source-in'; x.fillStyle = lin(x, 0, MO, [[0, `rgba(${col},.12)`], [0.5, `rgba(${col},.42)`], [1, `rgba(${col},.95)`]]); x.fillRect(0, 0, 220, MO);
+  x.globalCompositeOperation = 'destination-in'; const q = x.createRadialGradient(96, MO - 20, 10, 96, MO - 20, MO); q.addColorStop(0, '#000'); q.addColorStop(0.5, 'rgba(0,0,0,.6)'); q.addColorStop(1, 'rgba(0,0,0,.1)'); x.fillStyle = q; x.fillRect(0, 0, 220, MO);
+});
+// télécabine de Zao, éclairée
+const cabine = () => sprite('juC', 44, 52, x => {
+  line(x, [[22, 0], [22, 14]], '#1a2444', 2); x.fillStyle = '#1a2444'; x.fillRect(17, 0, 10, 3); x.fillStyle = lin(x, 14, 46, [[0, '#d8483e'], [0.3, '#b8322e'], [1, '#6e1a26']]); x.beginPath(); x.roundRect(5, 14, 34, 31, 7); x.fill();
+  x.fillStyle = lin(x, 19, 34, [[0, '#fff3c0'], [1, '#ffc060']]); for (const a of [8, 18.6, 29.2]) { x.beginPath(); x.roundRect(a, 19, 8.6, 14, 1.6); x.fill(); } x.fillStyle = '#3a2030'; for (const a of [12, 23, 33]) { x.beginPath(); x.arc(a, 28.4, 2, 0, TAU); x.fill(); x.fillRect(a - 2.4, 30, 4.8, 3); }
+  x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.ellipse(22, 14.4, 15, 2.2, 0, 0, TAU); x.fill(); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(6, 36, 32, 1.6);
+});
+// [x, pied, hauteur, forme, couleurs du projecteur] : du plus loin au plus proche
+const LUEURS = [['120,200,255', '196,120,255'], ['255,130,190', '120,170,255'], ['110,235,220', '150,130,255']];
+const JU_AV = [[0.5, 0.775, 0.215, 1, 1], [0.15, 0.86, 0.32, 0, 0], [0.9, 0.9, 0.36, 2, 2]];
+const pose = (x, sp, a, b, h) => { const k = h / MO; x.drawImage(sp, a - 110 * k, b - (MO - 8) * k, 220 * k, h); };
 export const juhyo = {
-  max: 90, ...snow(70, -40, 0.6, 2.4),
+  max: 80, ...snow(58, -34, 0.6, 2.2),
   back(t) {
+    const cable = u => [-20 + u * (W + 40), H * (0.4 - 0.13 * u) + Math.sin(u * Math.PI) * H * 0.03];
     fond('ju', x => {
-      x.fillStyle = lin(x, 0, H, [[0, '#050a1e'], [0.4, '#13234a'], [0.7, '#24386a'], [1, '#3a4c80']]); x.fillRect(0, 0, W, H);
-      for (let i = 0; i < 110; i++) { const y = rr(0, H * 0.45); x.fillStyle = `rgba(255,255,255,${rr(0.15, 0.85) * (1 - y / (H * 0.5))})`; x.beginPath(); x.arc(rr(0, W), y, rr(0.3, 1.2), 0, TAU); x.fill(); }
-      glow(x, W * 0.76, H * 0.18, 150, '210,225,255', 0.3); x.fillStyle = '#f4f7ff'; x.beginPath(); x.arc(W * 0.76, H * 0.18, 20, 0, TAU); x.fill();
-      ridge(x, H * 0.46, 40, 2.2, 1.4, lin(x, H * 0.4, H * 0.6, [[0, '#7e93c4'], [1, '#41548a']]));
-      const slope = (y, amp, ph, a, b) => ridge(x, y, amp, 1.6, ph, lin(x, y - amp, y + 160, [[0, a], [1, b]]));
-      slope(H * 0.6, 30, 0.3, '#9db0de', '#5a6ca4');
-      for (let i = 0; i < 26; i++) monster(x, rr(0, W), H * 0.56 + rr(0, 30), rr(18, 34), 0.65, null);
-      slope(H * 0.7, 26, 2.1, '#b5c6ec', '#6a7cb4');
-      for (let i = 0; i < 12; i++) monster(x, rr(-10, W + 10), H * 0.66 + rr(0, 40), rr(46, 70), 0.35, i % 3 ? '150,200,255' : '220,160,255');
-      slope(H * 0.84, 22, 4, '#d4def8', '#8494c8');
-      JU_FRONT.forEach(([a, b, h, c]) => monster(x, W * a, H * b, h, 0, c));
-      ridge(x, H * 0.95, 14, 2, 1, lin(x, H * 0.9, H, [[0, '#e8eeff'], [1, '#b8c6ec']]));
-      x.strokeStyle = 'rgba(90,110,170,.35)'; x.lineWidth = 1.4; [0, 6].forEach(o => { x.beginPath(); x.moveTo(W * 0.3 + o, H); x.quadraticCurveTo(W * 0.5 + o, H * 0.9, W * 0.42 + o, H * 0.82); x.stroke(); });
+      const d = dice(66);
+      x.fillStyle = lin(x, 0, H * 0.6, [[0, '#040819'], [0.45, '#0e1c42'], [0.8, '#26407a'], [1, '#4a66a4']]); x.fillRect(0, 0, W, H);
+      // Voie lactée, puis les étoiles
+      x.save(); x.translate(W * 0.28, H * 0.16); x.rotate(-0.95); for (let i = 0; i < 26; i++) { x.save(); x.translate(d.r(-H * 0.36, H * 0.36), d.r(-14, 14)); x.scale(1, 0.42); glow(x, 0, 0, d.r(30, 74), d.of(['150,170,240', '190,160,230', '130,190,240']), 0.13); x.restore(); } for (let i = 0; i < 520; i++) { x.fillStyle = `rgba(235,240,255,${d.r(0.08, 0.5)})`; const s = d.r(0.4, 1); x.fillRect(d.r(-H * 0.4, H * 0.4), (d() + d() + d() - 1.5) * 44, s, s); } x.restore();
+      for (let i = 0; i < 120; i++) { const y = d() * H * 0.42; disc(x, d() * W, y, d.r(0.3, 1.15), `rgba(255,255,255,${d.r(0.2, 0.95) * (1 - y / (H * 0.5))})`); }
+      const mx = W * 0.78, my = H * 0.15; glow(x, mx, my, 170, '205,222,255', 0.42); disc(x, mx, my, 21, '#f6f9ff'); for (const [a, b, r] of [[-7, -5, 11], [2, -9, 7], [-8, 6, 7], [7, 4, 9]]) glow(x, mx + a, my + b, r, '160,178,220', 0.55);
+      // chaîne enneigée : versant droit au clair de lune
+      for (const [y, a, s, c] of [[0.43, 92, 81, ['#7e96cc', '#5670ae']], [0.475, 60, 87, ['#93abdc', '#6c86c0']]]) { const P = crag(x, H * y, a, s, lin(x, H * y - a, H * y + 50, [[0, c[0]], [1, c[1]]]), 0.5, H * 0.62); for (let i = 1; i < P.length; i++) { const [p, q] = P[i - 1], [r, v] = P[i]; if (v > q) poly(x, [[p, q], [r, v], [r + (v - q) * 1.4 + 5, v + 9 + (v - q) * 2.6], [p + 2, q + 4]], 'rgba(226,236,255,.26)'); else poly(x, [[p, q], [r, v], [r - 4, v + 11], [p - 6, q + 7]], 'rgba(48,64,128,.16)'); } }
+      // mer de nuages dans la vallée
+      for (let i = 0; i < 16; i++) { x.save(); x.translate(d() * W, H * d.r(0.495, 0.53)); x.scale(1, 0.16); glow(x, 0, 0, d.r(60, 130), '216,228,255', 0.6); x.restore(); }
+      const pente = (y, a, ph, c, e) => { ridge(x, H * y, a, 1.7, ph, lin(x, H * y - a, H * y + H * 0.17, [[0, c], [1, e]])); };
+      // la forêt pétrifiée, rang après rang ; l'air bleuit les plus lointains
+      const foule = (n, y0, y1, h0, h1, voile) => { Array.from({ length: n }, (_, i) => [(i + d()) / n * (W + 40) - 20, H * d.r(y0, y1)]).sort((a, b) => a[1] - b[1]).forEach(([a, b]) => pose(x, monstre(Math.floor(d() * 5)), a, b, d.r(h0, h1))); if (voile) { x.fillStyle = lin(x, H * y0 - h1, H * y1 + 8, [[0, 'rgba(112,138,196,0)'], [0.6, `rgba(112,138,196,${voile})`], [1, 'rgba(150,172,222,.1)']]); x.fillRect(0, H * y0 - h1, W, H * (y1 - y0) + h1 + 8); } };
+      pente(0.545, 14, 0.4, '#a4b9e6', '#6f88c4'); foule(34, 0.55, 0.575, 14, 24, 0.5);
+      pente(0.585, 14, 2, '#b2c5ee', '#7890ca'); foule(20, 0.6, 0.63, 30, 48, 0.32);
+      pente(0.65, 16, 3.6, '#bccdf2', '#7f96d0'); foule(10, 0.67, 0.705, 62, 88, 0.14);
+      pente(0.745, 18, 0.9, '#cbd9f7', '#8399d2');
+      // ombres longues, à l'opposé de la lune, et neige sculptée par le vent
+      for (const [a, b, h] of JU_AV) { x.save(); x.translate(W * a - H * h * 0.34, H * b + H * h * 0.03); x.rotate(-0.08); x.scale(1, 0.14); glow(x, 0, 0, H * h * 0.62, '52,68,140', 0.8); x.restore(); }
+      for (let i = 0; i < 34; i++) { const y = H * d.r(0.77, 0.99), a = d() * W, l = d.r(24, 80), e = d.r(1, 3.4); x.strokeStyle = `rgba(${i % 3 ? '96,116,186' : '248,251,255'},${d.r(0.2, 0.5)})`; x.lineWidth = e; x.lineCap = 'round'; x.beginPath(); x.moveTo(a, y); x.quadraticCurveTo(a + l * 0.5, y - d.r(3, 9), a + l, y + d.r(-2, 3)); x.stroke(); }
+      // traces de raquettes qui montent entre les géants
+      for (let i = 0; i < 22; i++) { const u = i / 22, a = W * (0.34 + 0.17 * Math.sin(u * 3.1)) + (i % 2 ? 5 : -5) * (1 - u * 0.7), b = H * (0.995 - u * 0.2), r = 5.4 * (1 - u * 0.72); oval(x, a, b, r, r * 0.42, 'rgba(84,102,172,.55)'); oval(x, a + 0.6, b + r * 0.3, r * 0.9, r * 0.2, 'rgba(244,248,255,.6)'); }
+      line(x, Array.from({ length: 41 }, (_, i) => cable(i / 40)), 'rgba(18,26,58,.9)', 1.1);
     });
-    // les illuminations changent doucement de couleur
-    g.save(); g.globalCompositeOperation = 'lighter';
-    JU_FRONT.forEach(([a, b, h], i) => { const k = 0.5 + 0.5 * Math.sin(t * 0.35 + i * 2.1); g.globalAlpha = 0.12 + 0.1 * k; g.drawImage(halo(k > 0.5 ? '200,150,255' : '120,200,255'), W * a - h * 0.6, H * b - h * 0.9, h * 1.2, h * 1.2); });
-    g.restore(); g.globalAlpha = 1;
-    twinkle(24, 200, H * 0.55, H, '220,235,255', 4, t);
+    // la télécabine passe sans se presser
+    for (let i = 0; i < 2; i++) { const u = (t / 52 + i * 0.5) % 1, [a, b] = cable(u), k = 0.46 + u * 0.24; g.globalAlpha = 0.5; g.drawImage(halo('255,206,120'), a - 40 * k, b - 6 * k, 80 * k, 80 * k); g.globalAlpha = 1; g.save(); g.translate(a, b); g.rotate(Math.sin(t * 0.9 + i) * 0.035 + gust * 0.1); g.drawImage(cabine(), -22 * k, 0, 44 * k, 52 * k); g.restore(); }
+    // géants du premier plan : la lumière des projecteurs glisse d'une couleur à l'autre
+    JU_AV.forEach(([a, b, h, k, c], i) => {
+      const m = 0.5 + 0.5 * Math.sin(t * 0.32 + i * 2.1), [c0, c1] = LUEURS[c], px = W * a, py = H * b, ht = H * h; pose(g, monstre(k), px, py, ht);
+      g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.62 * m; pose(g, teinte(k, c0), px, py, ht); g.globalAlpha = 0.62 * (1 - m); pose(g, teinte(k, c1), px, py, ht); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.16 * m; pose(g, teinte(k, c0), px, py, ht); g.globalAlpha = 0.16 * (1 - m); pose(g, teinte(k, c1), px, py, ht);
+      g.translate(px, py); g.scale(1, 0.22); for (const [col, q] of [[c0, m], [c1, 1 - m]]) { g.globalAlpha = 0.42 * q; g.drawImage(halo(col), -ht * 0.55, -ht * 0.5, ht * 1.1, ht * 1.1); } g.restore();
+    });
+    g.drawImage(cached('juP' + W + 'x' + H, x => { ridge(x, H * 0.945, 13, 2.2, 1.4, lin(x, H * 0.92, H, [[0, '#dbe6fb'], [0.5, '#b4c5ee'], [1, '#93a7dc']])); for (let i = 0; i < 260; i++) disc(x, rr(0, W), rr(H * 0.95, H), rr(0.3, 0.9), `rgba(255,255,255,${rr(0.3, 0.9)})`); }), 0, 0, W, H);
+    // neige soulevée au ras du sol
+    const po = sprite('juV', 200, 40, x => { x.scale(1, 0.2); glow(x, 100, 100, 100, '236,243,255', 0.75); });
+    for (let i = 0; i < 6; i++) { const v = 26 + rnd(i) * 30, a = W + 200 - ((rnd(i + 4) * (W + 400) + t * v) % (W + 400)), b = H * (0.7 + i * 0.05); g.globalAlpha = 0.3 + 0.2 * Math.sin(t * 0.7 + i * 2) + Math.min(0.3, gust * 0.4); g.drawImage(po, a - 130, b - 22, 260, 44); } g.globalAlpha = 1;
+    twinkle(26, 200, H * 0.6, H, '225,238,255', 4, t);
   },
 };
 
