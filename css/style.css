@@ -573,7 +573,7 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; app
 .tab.hov { transform: translateY(-3px) scale(1.08); color: var(--accent); }
 .tabbar.sliding .tab.on:not(.hov) { color: var(--ink-2); }
 /* ---------- Matsuri : feux d'artifice dessinés en fond ---------- */
-#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; display: none; }
+#fx { position: fixed; inset: 0; width: 100%; height: calc(100% - var(--tabbar) - var(--safe-b)); pointer-events: none; z-index: -1; display: none; }
 html[data-fx="1"] #fx { display: block; }
 [data-theme="matsuri"] .page-title { background: linear-gradient(90deg, #ffc93c, #ff6a2b 45%, #ff3d6e); -webkit-background-clip: text; background-clip: text; color: transparent; }
 [data-theme="matsuri"] .page-title .seal, [data-theme="matsuri"] .page-title .icon-btn { -webkit-text-fill-color: initial; }
@@ -1306,7 +1306,7 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 [data-theme="sakurajima"] .tab.on { color: var(--accent); text-shadow: 0 0 10px #ff7a3a99; }
 :is([data-theme="juhyo"], [data-theme="tottori"], [data-theme="sakurajima"]) :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { color: var(--ink); text-shadow: 0 1px 3px var(--bg), 0 0 12px var(--bg); }
 :is([data-theme="juhyo"], [data-theme="tottori"], [data-theme="sakurajima"]) .d-info { --ink-2: var(--ink); text-shadow: 0 0 2px var(--bg), 0 1px 3px var(--bg), 0 0 5px var(--bg), 0 0 12px var(--bg); }
-:is([data-theme="biei"], [data-theme="arashiyama"], [data-theme="iya"]) :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { text-shadow: 0 0 4px var(--bg), 0 0 12px var(--bg); }
+[data-theme="biei"] :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { text-shadow: 0 0 4px var(--bg), 0 0 12px var(--bg); }
 
 /* ---------- Styles ultimes : les 47 préfectures ---------- */
 [data-theme="kintsugi"] {
@@ -1348,11 +1348,13 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 [data-theme="toro"] .d-info { --ink-2: var(--ink); text-shadow: 0 0 2px #0b0c2c, 0 1px 3px #0b0c2c, 0 0 5px #0b0c2c, 0 0 12px #0b0c2c; }
 [data-theme="kinpaku"] .d-info { --ink-2: var(--ink); text-shadow: 0 0 2px #fbe9b4, 0 0 3px #fbe9b4, 0 0 5px #fbe9b4, 0 0 12px #fbe9b4; }
 /* Nouvelles scènes : texte posé dessus, couleur pleine et halo de la couleur du fond */
-:is([data-theme="sakura"], [data-theme="natsu"], [data-theme="aki"], [data-theme="fuyu"], [data-theme="sumie"], [data-theme="hotaru"], [data-theme="ajisai"], [data-theme="tanabata"], [data-theme="yozakura"], [data-theme="matsuri"], [data-theme="neo"], [data-theme="fujisan"], [data-theme="okinawa"], [data-theme="yuyake"]) :is(.d-info, .ex-count, .empty, .ex-list-head, .fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .st-h, .credit) {
+:is([data-theme="sakura"], [data-theme="natsu"], [data-theme="aki"], [data-theme="fuyu"], [data-theme="sumie"], [data-theme="hotaru"], [data-theme="ajisai"], [data-theme="tanabata"], [data-theme="yozakura"], [data-theme="matsuri"], [data-theme="neo"], [data-theme="fujisan"], [data-theme="okinawa"], [data-theme="yuyake"], [data-theme="koi"], [data-theme="pachinko"], [data-theme="arashiyama"], [data-theme="iya"], [data-theme="sakurajima"]) :is(.d-info, .ex-count, .empty, .ex-list-head, .fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .st-h, .credit) {
   --ink-2: var(--ink); color: var(--ink);
   text-shadow: 0 0 1px var(--bg), 0 0 2px var(--bg), 0 0 3px var(--bg), 0 0 4px var(--bg), 0 0 7px var(--bg), 0 0 12px var(--bg);
 }
 :is(.ex-list-head, .empty) :is(button, .btn, select) { text-shadow: none; }
 .d-info { font-weight: 500; }
-[data-theme="yozakura"] .d-info :is(span, div, button) { font-weight: 700; }
-[data-theme="yozakura"] .d-info { text-shadow: 0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 3px var(--bg), 0 0 4px var(--bg), 0 0 6px var(--bg), 0 0 9px var(--bg), 0 0 14px var(--bg); }
+:is([data-theme="yozakura"], [data-theme="koi"], [data-theme="pachinko"], [data-theme="arashiyama"], [data-theme="iya"], [data-theme="yuyake"]) .d-info :is(span, div, button) { font-weight: 700; }
+:is([data-theme="yozakura"], [data-theme="koi"], [data-theme="pachinko"], [data-theme="arashiyama"], [data-theme="iya"], [data-theme="yuyake"]) :is(.d-info, .ex-count) { text-shadow: 0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 3px var(--bg), 0 0 4px var(--bg), 0 0 6px var(--bg), 0 0 9px var(--bg), 0 0 14px var(--bg); }
+/* titre de page en dégradé : le halo passe par un filtre, son texte étant transparent */
+:is([data-theme="arashiyama"], [data-theme="iya"], [data-theme="pachinko"], [data-theme="yozakura"], [data-theme="koi"]) .page-title { filter: drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 2px var(--bg)) drop-shadow(0 0 5px var(--bg)); }

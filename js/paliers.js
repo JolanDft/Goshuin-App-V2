@@ -25,7 +25,7 @@ function hills(x, y, amp, col, ph) {
 
 /* ---------- Kinpaku : grues, soleil rouge et vagues sur feuille d'or ---------- */
 const NAVY = '#1d2448';
-function grue(x, y, s, f) {
+export function grue(x, y, s, f) {
   g.save(); g.translate(x, y); g.scale(s, s); g.lineCap = 'round';
   const wing = (sx, u, col) => {
     g.fillStyle = col; g.beginPath(); g.moveTo(8, 0); g.quadraticCurveTo(2, -22 * u, sx, -46 * u); g.quadraticCurveTo(sx - 12, -30 * u, -14, 1); g.fill();

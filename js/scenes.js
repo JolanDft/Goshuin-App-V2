@@ -1,12 +1,14 @@
 /* Treize scènes : les quatre saisons, Sumi-e, Hotaru, Ajisai, Tanabata, Yozakura, Matsuri, Neo Tokyo, Fuji-san et Okinawa.
    Règles communes : un seul vent (`wind`) pousse les branches ET ce qui en tombe ; ce qui tombe se pose (sol, eau) puis s'efface ;
    le décor fixe est peint une seule fois (`fond`, `sprite`), seul ce qui bouge est repeint. Le bas porte le sujet, le milieu reste calme pour le texte. */
-import { g, W, H, gust, sprite } from './seasons.js';
+import { g, W, H, gust, cached, sprite } from './seasons.js';
 import { fond, lin, glow, ridge, halo, spark, twinkle, rnd, rr } from './regions.js';
 
-const TAU = Math.PI * 2, { sin, cos, min, max, abs, PI, exp, round } = Math;
+const TAU = Math.PI * 2, { sin, cos, min, max, abs, PI, exp, round, floor } = Math;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const wind = t => sin(t * 0.5) * 0.5 + sin(t * 1.27 + 1) * 0.25 + gust * 2.4;
+// décor fixe qu'on repose soi-même (il bouge un peu), quand `fond` le poserait tel quel
+const calque = (key, fn) => cached(key + W + 'x' + H, fn);
 // suite de nombres fixe : un sprite est toujours dessiné pareil
 const dice = s => { let i = s * 97.3; const f = () => rnd(i++); f.r = (a, b) => a + f() * (b - a); f.of = a => a[Math.floor(f() * a.length)]; return f; };
 // image posée par un point d'accroche, tournée autour
@@ -77,6 +79,7 @@ function falling({ n, img, size, vy, tumble = 1, ground, drift = 0, from = [-0.1
     },
   };
 }
+export { TAU, dice, disc, oval, poly, line, light, crown, pick, greenLeaf, crag, mirror, wagasa, shimmer };   // repris par scenes2.js
 const imgs = (n, f) => Object.assign(f, { n });
 const PINK = [['#fff1f5', '#f9b9cd'], ['#ffe6ee', '#f29ab8'], ['#fff7f8', '#f7cbd8']];
 const petalPath = (x, r) => { x.beginPath(); x.moveTo(0, r * 0.95); x.bezierCurveTo(-r * 0.85, r * 0.35, -r * 0.75, -r * 0.8, -r * 0.16, -r * 0.92); x.lineTo(0, -r * 0.7); x.lineTo(r * 0.16, -r * 0.92); x.bezierCurveTo(r * 0.75, -r * 0.8, r * 0.85, r * 0.35, 0, r * 0.95); };
@@ -89,28 +92,76 @@ function bloomPath(x, cx, cy, r, rot, [c0, c1]) {
   for (let i = 0; i < 7; i++) { const a = i * TAU / 7 + 0.3; line(x, [[0, 0], [cos(a) * r * 0.36, sin(a) * r * 0.36]], 'rgba(224,102,143,.7)', r * 0.04); disc(x, cos(a) * r * 0.38, sin(a) * r * 0.38, r * 0.055, '#f7cf6a'); }
   x.restore();
 }
-// Branche : tronc effilé et rameaux, renvoie les points où poser fleurs ou feuilles
-function bough(x, x0, y0, ang, len, w, depth, d, bark, tips = []) {
-  const n = 7; let px = x0, py = y0, a = ang;
-  for (let i = 0; i < n; i++) {
-    a += d.r(-0.13, 0.13) + 0.025; const qx = px + cos(a) * len / n, qy = py + sin(a) * len / n;
-    line(x, [[px, py], [qx, qy]], bark, w * (1 - i / n * 0.45)); px = qx; py = qy;
-    if (depth && i > 0 && d() < 0.62) bough(x, px, py, a + (d() < 0.5 ? -1 : 1) * d.r(0.45, 0.95), len * d.r(0.38, 0.6), w * 0.5, depth - 1, d, bark, tips);
-    if (depth < 2) tips.push([px, py, depth]);
-  }
-  return tips;
-}
-const cherryBough = (night) => sprite('scB' + night, 460, 400, x => {
-  const d = dice(night ? 5 : 3), tips = bough(x, 466, 66, PI * 0.93, 235, 11, 2, d, night ? '#22121f' : '#5b4038');
-  const C = night ? [['#ffe3ee', '#f08fb8'], ['#ffd3e4', '#e678a8'], ['#fff2f6', '#f7a9c8']] : PINK;
-  if (night) tips.forEach(([a, b]) => glow(x, a, b, 30, '255,140,190', 0.1));
-  // grappes du dessous plus foncées, puis fleurs ouvertes, puis boutons
-  tips.forEach(([a, b]) => { for (let i = 0; i < 3; i++) disc(x, a + d.r(-13, 13), b + d.r(-9, 13), d.r(5, 9), night ? 'rgba(168,64,118,.5)' : 'rgba(240,160,188,.4)'); });
-  tips.forEach(([a, b]) => { for (let i = 0; i < 3; i++) bloom(x, a + d.r(-14, 14), b + d.r(-11, 13), d.r(6, 10.5), d.r(0, 6), d.of(C)); });
-  tips.forEach(([a, b], i) => { if (i % 9) return; const q = a + d.r(-8, 8); line(x, [[a, b], [q, b + 17]], night ? '#6a3a48' : '#8a9a5a', 1); oval(x, q, b + 19, 2.6, 4, '#e88aaa'); });
-});
 // rangée de cerisiers au loin
 function cherryRow(x, y, n, s, cols, bark, d) { for (let i = 0; i < n; i++) { const cx = (i + d.r(0.2, 0.8)) * W / n, k = s * d.r(0.8, 1.25); poly(x, [[cx - k * 0.06, y], [cx - k * 0.03, y - k * 0.6], [cx + k * 0.03, y - k * 0.6], [cx + k * 0.07, y]], bark); crown(x, cx, y - k * 0.72, k * 0.72, k * 0.42, 30, cols, d); } }
+
+/* ---------- La branche des quatre saisons : toujours la même, accrochée au bord droit ---------- */
+// en fleurs, en feuilles, rougie, puis sous la neige ; dessinée dans un cadre de 320 x 260 où x = 300 est le bord de l'écran
+const LIMBS = [
+  [[[316, 34], [266, 56], [214, 62], [168, 78], [122, 76]], 11, 2.4],
+  [[[212, 62], [184, 98], [176, 138], [148, 178]], 5, 1.2],
+  [[[264, 56], [246, 94], [252, 130], [236, 164]], 4.4, 1.1],
+  [[[170, 77], [140, 100], [112, 110], [84, 136]], 3.6, 1],
+  [[[216, 62], [190, 44], [160, 38], [130, 42]], 3.4, 1],
+  [[[124, 76], [98, 68], [70, 74]], 2.4, 0.9],
+  [[[177, 136], [192, 162], [190, 190]], 2.2, 0.8],
+  [[[150, 175], [130, 188], [118, 210]], 1.7, 0.7],
+  [[[247, 92], [224, 106], [212, 128]], 2, 0.8],
+  [[[112, 110], [94, 104], [70, 106]], 1.7, 0.7],
+];
+const GROUP = [[0, 3, 4, 5, 9], [1, 6, 7], [2, 8]], PIVOT = [[300, 40], [212, 62], [264, 56]];
+// courbe souple passant par les points : [x, y, angle, avancée, épaisseur]
+function spline(p, w0, w1) {
+  const o = [], n = p.length - 1;
+  for (let i = 0; i < n; i++) for (let k = 0; k < 12; k++) { const u = k / 12, a = p[max(0, i - 1)], b = p[i], c = p[i + 1], e = p[min(n, i + 2)], f = j => 0.5 * (2 * b[j] + (c[j] - a[j]) * u + (2 * a[j] - 5 * b[j] + 4 * c[j] - e[j]) * u * u + (3 * b[j] - a[j] - 3 * c[j] + e[j]) * u ** 3); o.push([f(0), f(1)]); }
+  o.push(p[n]); return o.map(([a, b], i) => { const q = o[min(o.length - 1, i + 1)], r = o[max(0, i - 1)], u = i / (o.length - 1); return [a, b, Math.atan2(q[1] - r[1], q[0] - r[0]), u, w0 + (w1 - w0) * u ** 0.8]; });
+}
+function limb(x, S, [dark, lite]) {
+  const side = (k, m) => S.map(([a, b, r, , w]) => [a - sin(r) * w * k * m, b + cos(r) * w * k * m]);
+  poly(x, [...side(0.5, 1), ...side(0.5, -1).reverse()], dark); disc(x, S[S.length - 1][0], S[S.length - 1][1], S[S.length - 1][4] / 2, dark);
+  // lumière sur le dessus : la branche va vers la gauche, son dessus est du côté +
+  for (let i = 1; i < S.length; i++) { const [a, b, r, , w] = S[i], [c, e, q, , v] = S[i - 1]; if (w > 1.3) line(x, [[c - sin(q) * v * 0.24, e + cos(q) * v * 0.24], [a - sin(r) * w * 0.24, b + cos(r) * w * 0.24]], lite, w * 0.22); }
+  for (let i = 3; i < S.length; i += 5) { const [a, b, r, , w] = S[i]; if (w > 4) line(x, [[a - sin(r) * w * 0.4, b + cos(r) * w * 0.4], [a + sin(r) * w * 0.1, b - cos(r) * w * 0.1]], 'rgba(20,8,8,.28)', 0.9); }
+}
+const BARK = { sakura: ['#5d3f3a', '#a27c70'], natsu: ['#4d3a26', '#98794e'], aki: ['#1c0d08', '#7a3a1e'], fuyu: ['#4a5566', '#8c9bb0'] };
+const greenLeaf = (x, a, b, l, r, c) => { x.save(); x.translate(a, b); x.rotate(r); x.fillStyle = lin(x, -l * 0.3, l * 0.3, [[0, c[0]], [0.5, c[1]], [0.52, c[2]], [1, c[2]]]); x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(l * 0.22, -l * 0.34, l * 0.68, -l * 0.3, l, 0); x.bezierCurveTo(l * 0.68, l * 0.3, l * 0.22, l * 0.34, 0, 0); x.fill(); line(x, [[l * 0.04, 0], [l * 0.9, 0]], 'rgba(236,255,200,.5)', 0.7); x.restore(); };
+const tsubaki = (x, a, b, r, d) => { for (let k = 0; k < 6; k++) { const an = k * TAU / 6 + d(), q = x.createRadialGradient(a, b, 1, a + cos(an) * r * 0.5, b + sin(an) * r * 0.5, r * 0.8); q.addColorStop(0, '#8e1226'); q.addColorStop(0.55, '#cf2a40'); q.addColorStop(1, '#ec5a66'); oval(x, a + cos(an) * r * 0.5, b + sin(an) * r * 0.5, r * 0.62, r * 0.54, q, an); } disc(x, a, b, r * 0.3, '#f6c44a'); for (let k = 0; k < 9; k++) disc(x, a + cos(k * 0.7) * r * 0.22, b + sin(k * 0.7) * r * 0.22, r * 0.08, '#fff0b8'); };
+// ce que porte la branche ; S = points des rameaux du groupe
+const SPOTS = (S, gap, from) => S.flatMap(l => { const o = []; let last = null; l.forEach(p => { if (p[3] < (p[4] > 4 ? 0.5 : from)) return; if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > gap) { o.push(p); last = p; } }); o.push(l[l.length - 1]); return o; });
+const DRESS = {
+  sakura(x, S, d) {
+    const P = SPOTS(S, 13, 0.3);
+    P.forEach(([a, b]) => { for (let i = 0; i < 3; i++) disc(x, a + d.r(-9, 9), b + d.r(-6, 9), d.r(4, 7.5), 'rgba(236,146,178,.34)'); });
+    P.forEach(([a, b], i) => { if (i % 4 === 1) { greenLeaf(x, a, b, d.r(10, 14), d.r(1.8, 3.6), ['#c98a6a', '#b06a52', '#9a5644']); } if (i % 3) return; const q = a + d.r(-9, 9), y = b + d.r(12, 19); line(x, [[a, b], [q, y]], '#9a8a52', 1); oval(x, q, y + 3, 2.7, 4.2, '#ec86a8'); oval(x, q - 0.7, y + 2, 1, 2, '#ffd0de'); });
+    P.forEach(([a, b]) => { for (let i = 0; i < 2; i++) bloom(x, a + d.r(-10, 10), b + d.r(-8, 9), d.r(6.5, 11), d.r(0, 6), d.of(PINK)); });
+  },
+  natsu(x, S, d) {
+    const C = [['#a9d860', '#7fbe45', '#5fa238'], ['#8ccb52', '#5fa83c', '#478c33'], ['#6db246', '#468f38', '#33762f'], ['#c6e67a', '#97cc52', '#74b040']];
+    const L = SPOTS(S, 9, 0.18).flatMap(p => [0, 1, 2].map(i => [p[0] + d.r(-3, 3), p[1] + d.r(-3, 3), d.r(13, 21), p[2] + (i - 1) * 0.95 + d.r(-0.35, 0.35), d.of([2, 2, 1, 1, 0, 3])]));
+    L.sort((a, b) => (b[4] === 2) - (a[4] === 2)).forEach(([a, b, l, r, k]) => greenLeaf(x, a, b, l, r, C[k]));
+  },
+  aki(x, S, d) {
+    const P = SPOTS(S, 11, 0.22);
+    P.forEach(([a, b]) => mapleAt(x, a + d.r(-11, 11), b + d.r(-5, 12), d.r(8, 11), PI + d.r(-0.8, 0.8), 5));
+    P.forEach(([a, b]) => { for (let i = 0; i < 2; i++) { const px = a + d.r(-13, 13), py = b + d.r(2, 15); line(x, [[a, b], [px, py - 6]], 'rgba(150,50,20,.8)', 0.8); mapleAt(x, px, py, d.r(9, 14), PI + d.r(-0.75, 0.75), Math.floor(d() * 5)); } });
+  },
+  fuyu(x, S, d) {
+    // fleurs sous la neige, puis la neige : épaisse sur les grosses branches, un filet sur les rameaux
+    const P = SPOTS(S, 34, 0.45);
+    P.forEach(([a, b], i) => { for (let k = 0; k < 3; k++) greenLeaf(x, a, b, d.r(13, 18), d.r(0.5, 2.8) + (k - 1) * 0.9, ['#5f9a7c', '#2f6a50', '#1f4c3c']); });
+    S.forEach(l => { const top = (p, k) => [p[0] - sin(p[2]) * 0, p[1] - p[4] * 0.32 - k], sn = l.filter(p => p[3] > 0.02), h = p => (1.6 + p[4] * 0.55) * (0.72 + 0.4 * sin(p[0] * 0.21) + 0.2 * sin(p[0] * 0.53)); const flat = sn.filter(p => abs(cos(p[2])) > 0.42); for (let i = 1; i < flat.length; i++) { if (Math.hypot(flat[i][0] - flat[i - 1][0], flat[i][1] - flat[i - 1][1]) > 9) continue; const a = flat[i - 1], b = flat[i]; line(x, [top(a, 0), top(b, 0)], '#c3d2e4', h(a) + 1.4); } for (let i = 1; i < flat.length; i++) { if (Math.hypot(flat[i][0] - flat[i - 1][0], flat[i][1] - flat[i - 1][1]) > 9) continue; const a = flat[i - 1], b = flat[i]; line(x, [top(a, h(a) * 0.4), top(b, h(b) * 0.4)], '#ffffff', h(a)); } });
+    P.filter((_, i) => i % 2 === 0).forEach(([a, b]) => { const r = d.r(9.5, 12.5), px = a + d.r(-3, 3), py = b + 5; tsubaki(x, px, py, r, d); oval(x, px - 1, py - r * 0.78, r * 0.72, r * 0.3, '#c9d7e8'); oval(x, px - 1, py - r * 0.88, r * 0.7, r * 0.28, '#fff'); });
+  },
+};
+const rameau = (k, i) => sprite('scR' + k + i, 320, 260, x => { x.lineJoin = 'round'; const d = dice(31 + i * 7 + k.charCodeAt(0)), S = GROUP[i].map(n => spline(...LIMBS[n])); S.forEach(l => limb(x, l, BARK[k])); DRESS[k](x, S, d); });
+const pivot = ([a, b], r) => { g.translate(a, b); g.rotate(r); g.translate(-a, -b); };
+function branche(k, t, more) {
+  const z = min(1.08, W / 385);
+  g.save(); g.translate(W - 300 * z, 6); g.scale(z, z); pivot(PIVOT[0], wind(t) * 0.012);
+  // les rameaux qui pendent suivent le vent avec un temps de retard
+  [2, 1, 0].forEach(i => { g.save(); if (i) pivot(PIVOT[i], wind(t - 0.3 * i) * 0.035 + sin(t * 1.25 + i * 2.1) * 0.012); g.drawImage(rameau(k, i), 0, 0, 320, 260); if (more) more(i); g.restore(); });
+  g.restore();
+}
 
 /* ---------- Printemps : rivière couverte de pétales ---------- */
 export const sakura = {
@@ -139,7 +190,7 @@ export const sakura = {
       const raft = sprite('scR' + (i % 3), 170, 30, q => { const d = dice(20 + i % 3); for (let k = 0; k < 210; k++) { const a = d() * TAU, r = d() ** 0.6; oval(q, 85 + cos(a) * r * 82, 15 + sin(a) * r * 12, d.r(1.6, 3.2), d.r(0.9, 1.6), d.of(['#fbd0de', '#fff0f4', '#f5b2c8', '#fde1ea']), d.r(-0.5, 0.5)); } });
       g.drawImage(raft, x - 85 * s, y - 15 * s + sin(t * 0.9 + i) * 0.8, 170 * s, 30 * s);
     }
-    hang(cherryBough(0), W + 6, -10, 460, 52, wind(t) * 0.018, min(0.9, W / 540));
+    branche('sakura', t);
   },
 };
 
@@ -163,6 +214,23 @@ const sunflower = i => sprite('scF' + i, 110, 250, x => {
   disc(x, 0, 0, 17, '#5a3212'); for (let k = 0; k < 130; k++) { const a = k * 2.39996, r = 1.42 * k ** 0.5; disc(x, cos(a) * r, sin(a) * r, 0.85, k > 70 ? '#a8691f' : '#7a4a18'); }
 });
 const tuft = (key, h, cols, n = 26, w = 90) => sprite('scT' + key, w, h, x => { const d = dice(key.length * 7 + h); for (let i = 0; i < n; i++) { const a = w * 0.5 + d.r(-w * 0.2, w * 0.2), k = d.r(0.45, 1), b = d.r(-w * 0.34, w * 0.34); x.fillStyle = d.of(cols); x.beginPath(); x.moveTo(a - 1.8, h); x.quadraticCurveTo(a + b * 0.2, h - h * k * 0.6, a + b, h - h * k * 0.97); x.quadraticCurveTo(a + b * 0.3 + 2, h - h * k * 0.55, a + 1.8, h); x.fill(); } });
+// carillon de verre (furin) : la cloche et sa bandelette se balancent, chacune à son rythme
+function furin(x, y, t) {
+  const a = wind(t - 0.5) * 0.1 + sin(t * 1.9) * 0.03;
+  g.save(); g.translate(x, y); g.rotate(a);
+  g.drawImage(sprite('scFu1', 40, 50, q => {
+    line(q, [[20, 0], [20, 14]], '#c0392b', 1);
+    const b = q.createRadialGradient(15, 22, 1, 20, 26, 17); b.addColorStop(0, 'rgba(255,255,255,.95)'); b.addColorStop(0.5, 'rgba(206,238,252,.62)'); b.addColorStop(1, 'rgba(120,190,226,.72)');
+    q.fillStyle = b; q.beginPath(); q.arc(20, 27, 13.5, PI * 0.82, PI * 2.18); q.quadraticCurveTo(20, 38.5, 9, 35.2); q.fill(); q.strokeStyle = 'rgba(60,130,180,.75)'; q.lineWidth = 0.9; q.stroke();
+    // poisson rouge peint sur le verre
+    oval(q, 19, 28, 4.6, 2.5, '#e8452c', -0.2); poly(q, [[23, 27], [28.5, 23.5], [28, 30]], '#ff7a4a'); line(q, [[9, 33.5], [15, 32.2]], 'rgba(50,130,190,.6)', 1); line(q, [[25, 33], [31, 33.8]], 'rgba(50,130,190,.6)', 1);
+    oval(q, 14, 20.5, 2.2, 3.6, 'rgba(255,255,255,.95)', 0.6);
+  }), -20, 0, 40, 50);
+  g.translate(0, 34); g.rotate(wind(t - 0.9) * 0.2 + sin(t * 2.3 + 1) * 0.07);
+  g.strokeStyle = 'rgba(192,57,43,.9)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(0, -4); g.lineTo(0, 15); g.stroke(); g.scale(0.72 + 0.28 * cos(t * 1.1), 1);
+  g.fillStyle = '#fffdf4'; g.beginPath(); g.roundRect(-5.5, 15, 11, 32, 1); g.fill(); g.fillStyle = '#4a9fd0'; g.fillRect(-5.5, 40, 11, 2.4); g.fillStyle = 'rgba(40,60,90,.55)'; for (let k = 0; k < 4; k++) g.fillRect(-1.6 + k % 2, 20 + k * 4.6, 3.4, 1.4);
+  g.restore();
+}
 export const natsu = {
   max: 9,
   spawn: (p, first) => Object.assign(p, { x: first ? rr(0, W) : -10, y: rr(H * 0.42, H * 0.82), s: rr(3, 5.5), ph: rr(0, 6) }),
@@ -194,8 +262,9 @@ export const natsu = {
     for (let i = 0; i < 6; i++) { const u = (i + 0.6) / 6, y = hz + 14 + u * u * (H - hz) * 0.9, s = 0.4 + u * 1.5, x = (rnd(i + 2) * W * 2 + t * (26 + 60 * u)) % (W + 420) - 210; g.globalAlpha = 0.35 + 0.2 * sin(t * 0.6 + i); g.drawImage(gu, x - 100 * s, y - 20 * s, 200 * s, 40 * s); }
     g.globalAlpha = 1;
     const w = wind(t);
-    [[0.98, 1.02, 0.95, 0], [0.8, 1.06, 0.74, 1], [0.05, 1.05, 0.68, 2]].forEach(([x, y, k, i]) => hang(sunflower(i), W * x, H * y, 55, 250, w * 0.03 + sin(t * 1.4 + i * 2) * 0.012, k));
+    [[0.9, 1.02, 0.86, 0], [0.74, 1.06, 0.66, 1], [0.08, 1.05, 0.7, 2]].forEach(([x, y, k, i]) => hang(sunflower(i), W * x, H * y, 55, 250, w * 0.03 + sin(t * 1.4 + i * 2) * 0.012, k));
     for (let i = 0; i < 9; i++) hang(tuft('n' + i % 2, 90, ['#4f9a3c', '#6fb84c', '#3b8034', '#8fcc5c']), (i + 0.3) * W / 8.4, H + 12, 45, 90, w * 0.07 + sin(t * 1.7 + i) * 0.03, 0.75 + rnd(i) * 0.45);
+    branche('natsu', t, i => i === 2 && furin(236, 162, t));
   },
 };
 
@@ -210,7 +279,6 @@ function maplePath(x, px, py, s, rot, [c0, c1]) {
 const leaf = imgs(5, k => sprite('scL' + k, 40, 40, x => maplePath(x, 20, 20, 18, 0, EMBER[k])));
 // des centaines de feuilles : on recopie l'image au lieu de retracer chaque contour
 const mapleAt = (x, px, py, s, rot, k) => { const z = s / 18 * 20; x.save(); x.translate(px, py); x.rotate(rot); x.drawImage(leaf(k), -z, -z, z * 2, z * 2); x.restore(); };
-const mapleBough = () => sprite('scM', 460, 380, x => { const d = dice(5), tips = bough(x, 466, 62, PI * 0.92, 235, 9, 2, d, '#2a130c'); tips.forEach(([a, b]) => { mapleAt(x, a + d.r(-14, 14), b + d.r(-8, 14), d.r(8, 12), PI + d.r(-0.8, 0.8), 5); }); tips.forEach(([a, b]) => { for (let i = 0; i < 2; i++) mapleAt(x, a + d.r(-17, 17), b + d.r(-9, 17), d.r(9, 15), PI + d.r(-0.9, 0.9), Math.floor(d() * 5)); }); });
 function pagoda(x, cx, base, s, col, rim) {
   for (let i = 0; i < 5; i++) { const y = base - i * 25 * s, w = (31 - i * 3.6) * s; x.fillStyle = col; x.fillRect(cx - w * 0.52, y - 25 * s, w * 1.04, 25 * s);
     x.fillStyle = rim; x.globalAlpha = 0.85; for (let k = -1; k <= 1; k++) x.fillRect(cx + k * w * 0.32 - 1.6 * s, y - 14 * s, 3.2 * s, 8 * s); x.globalAlpha = 1;
@@ -240,7 +308,7 @@ export const aki = {
       x.fillStyle = lin(x, H * 0.74, H, [[0, 'rgba(24,10,6,0)'], [1, 'rgba(24,10,6,.5)']]); x.fillRect(0, H * 0.74, W, H);
     });
     light(W * 0.34, H * 0.6 - 36, 120, '255,200,120', 0.24 + 0.05 * sin(t * 0.6));
-    hang(mapleBough(), W + 6, -10, 460, 50, wind(t) * 0.02, min(0.9, W / 560));
+    branche('aki', t);
   },
 };
 
@@ -258,12 +326,13 @@ function lantern(x, cx, base, s) {
   oval(x, cx, base - 121 * s, 8 * s, 9 * s, st()); oval(x, cx, base - 126 * s, 8.5 * s, 6 * s, snowc);
   oval(x, cx, base - 43 * s, 28 * s, 3.6 * s, snowc);
 }
-const camellia = () => sprite('scK', 300, 230, x => {
-  const d = dice(14), lf = (a, b, s, r) => { x.save(); x.translate(a, b); x.rotate(r); x.fillStyle = lin(x, -s * 0.5, s * 0.5, [[0, '#4f8a6a'], [0.5, '#2f6a50'], [1, '#1f4c3c']]); x.beginPath(); x.moveTo(-s, 0); x.quadraticCurveTo(0, -s * 0.72, s, 0); x.quadraticCurveTo(0, s * 0.72, -s, 0); x.fill(); line(x, [[-s * 0.8, 0], [s * 0.8, 0]], 'rgba(190,225,205,.4)', 0.8); x.restore(); };
-  for (let i = 0; i < 230; i++) { const a = d() * TAU, q = d() ** 0.5; lf(178 + cos(a) * q * 138, 160 + sin(a) * q * 104, d.r(10, 16), d() * TAU); }
-  [[92, 128], [160, 78], [214, 132], [142, 172], [244, 76], [262, 180], [198, 196]].forEach(([a, b]) => { const r = d.r(14, 18); for (let k = 0; k < 6; k++) { const an = k * TAU / 6 + d(); const q = x.createRadialGradient(a, b, 2, a + cos(an) * r * 0.5, b + sin(an) * r * 0.5, r * 0.8); q.addColorStop(0, '#8e1226'); q.addColorStop(0.55, '#cf2a40'); q.addColorStop(1, '#ec5a66'); oval(x, a + cos(an) * r * 0.5, b + sin(an) * r * 0.5, r * 0.62, r * 0.54, q, an); } disc(x, a, b, r * 0.3, '#f6c44a'); for (let k = 0; k < 9; k++) disc(x, a + cos(k * 0.7) * r * 0.22, b + sin(k * 0.7) * r * 0.22, 1.4, '#fff0b8'); });
-  // neige posée sur le dessus du buisson et de quelques fleurs
-  for (let i = 0; i < 26; i++) { const a = PI + d() * PI, q = d.r(0.55, 1), px = 178 + cos(a) * q * 134, py = 160 + sin(a) * q * 102, r = d.r(9, 19); oval(x, px, py + 1.6, r, r * 0.4, '#c6d6e6'); oval(x, px, py, r, r * 0.4, '#fdfeff'); }
+// lapin de neige (yukiusagi) : une boule, deux feuilles, deux baies
+const yuki = () => sprite('scY', 96, 66, x => {
+  oval(x, 50, 58, 40, 6, 'rgba(120,146,184,.32)');
+  const q = x.createRadialGradient(38, 24, 3, 48, 38, 42); q.addColorStop(0, '#ffffff'); q.addColorStop(0.6, '#f0f5fb'); q.addColorStop(1, '#b4c6dc');
+  x.fillStyle = q; x.beginPath(); x.moveTo(12, 56); x.bezierCurveTo(6, 38, 18, 20, 42, 18); x.bezierCurveTo(70, 15, 90, 34, 87, 56); x.quadraticCurveTo(50, 63, 12, 56); x.fill();
+  [[31, 25, -2.45], [41, 21.5, -2.05]].forEach(([a, b, r]) => greenLeaf(x, a, b, 24, r, ['#6aa886', '#3a7a5c', '#25584a']));
+  disc(x, 21, 39, 2.9, '#c8203a'); disc(x, 20.2, 38, 0.9, '#ffd0d8'); disc(x, 32, 40, 2.6, '#c8203a'); disc(x, 31.3, 39.2, 0.8, '#ffd0d8');
 });
 export const fuyu = {
   max: 80,
@@ -290,7 +359,8 @@ export const fuyu = {
     // la flamme respire et teinte la neige
     const f = 0.8 + 0.12 * sin(t * 2.1) + 0.08 * sin(t * 5.3);
     light(lx, ly - 57 * s, 74 * s, '255,206,120', 0.42 * f); g.save(); g.translate(lx, ly + 12 * s); g.scale(1, 0.22); light(0, 0, 110 * s, '255,214,150', 0.42 * f); g.restore();
-    hang(camellia(), W + 26, H + 26, 270, 230, wind(t) * 0.006, min(1, W / 400));
+    g.drawImage(yuki(), W * 0.68, H * 0.885, 86, 59);
+    branche('fuyu', t);
   },
 };
 
@@ -413,7 +483,7 @@ export const ajisai = {
 
 /* ---------- Tanabata : voie lactée, vœux accrochés au bambou ---------- */
 const VOEUX = ['#ff8fc0', '#ffdc86', '#8fd8ff', '#b4f0a4', '#fff6ea', '#c9a8ff', '#ffa77a'];
-const culm = u => { const a = 1 - u; return [a * a * (W * 1.02) + 2 * a * u * (W * 0.98) + u * u * W * 0.5, a * a * H * 1.02 + 2 * a * u * H * 0.3 + u * u * H * 0.12]; };
+const culm = u => { const a = 1 - u; return [a * a * (W * 1.03) + 2 * a * u * (W * 1.0) + u * u * W * 0.68, a * a * H * 0.95 + 2 * a * u * H * 0.36 + u * u * H * 0.17]; };
 const sprig = i => sprite('scSp' + i, 120, 110, x => { const d = dice(80 + i); line(x, [[4, 10], [40, 22], [74, 44]], '#4f8a5a', 1.6); [[30, 18], [52, 28], [74, 44]].forEach(([a, b]) => { for (let k = 0; k < 4; k++) { const l = d.r(28, 46), r = PI * 0.42 + (k - 1.6) * 0.42 + d.r(-0.1, 0.1); x.save(); x.translate(a, b); x.rotate(r); x.fillStyle = lin(x, 0, 0, [[0, '#2f6b48'], [0.6, '#5aa06a'], [1, '#9ad09a']], 0, l); x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(l * 0.4, -l * 0.15, l, 0); x.quadraticCurveTo(l * 0.4, l * 0.11, 0, 0); x.fill(); x.restore(); } }); });
 export const tanabata = {
   max: 0, spawn: p => p, update: () => true, draw() {},
@@ -430,32 +500,23 @@ export const tanabata = {
       for (let i = 0; i < 22; i++) { const a = d() * W * 0.8, b = H * d.r(0.885, 0.905); glow(x, a, b, 6, '255,206,130', 0.6); disc(x, a, b, 0.9, '#ffe6b0'); }
       ridge(x, H * 0.93, 14, 3, 0.8, lin(x, H * 0.91, H, [[0, '#120d30'], [1, '#080618']]));
       // tige du bambou, avec ses nœuds
-      for (let i = 0; i < 90; i++) { const u = i / 90; line(x, [culm(u), culm(u + 0.0115)], lin(x, 0, 0, [[0, '#3f7f55'], [0.4, '#8cc68c'], [1, '#2b5f42']], culm(u)[0] - 5, culm(u)[0] + 5), 8.5 * (1 - u * 0.78)); } for (let i = 1; i < 12; i++) { const [a, b] = culm(i / 12); oval(x, a, b, 5.6 * (1 - i / 15), 1.6, '#c6e6b4'); }
+      for (let i = 0; i < 90; i++) { const u = i / 90; line(x, [culm(u), culm(u + 0.0115)], lin(x, 0, 0, [[0, '#3f7f55'], [0.4, '#8cc68c'], [1, '#2b5f42']], culm(u)[0] - 5, culm(u)[0] + 5), 6.4 * (1 - u * 0.78)); } for (let i = 1; i < 12; i++) { const [a, b] = culm(i / 12); oval(x, a, b, 4.2 * (1 - i / 15), 1.3, '#c6e6b4'); }
     });
     twinkle(26, 30, 0, H * 0.75, '255,240,255', 5, t);
     // Orihime et Hikoboshi, de part et d'autre du fleuve d'étoiles
     [[0.17, 0.2, '255,176,220', 0], [0.52, 0.56, '170,200,255', 1.6]].forEach(([a, b, c, o]) => { const k = 0.85 + 0.15 * sin(t * 1.3 + o); light(W * a, H * b, 40 * k, c, 0.75); g.drawImage(spark('255,255,255'), W * a - 15 * k, H * b - 15 * k, 30 * k, 30 * k); });
     const w = wind(t);
-    for (let i = 0; i < 11; i++) { const u = 0.3 + i * 0.066, [x, y] = culm(u), s = i % 2 ? 1 : -1; g.save(); g.translate(x, y); g.scale(s, 1); g.rotate((w * 0.05 + sin(t * 1.1 + i * 1.9) * 0.03) * s); g.drawImage(sprig(i % 3), -4, -10, 120 * 0.86, 110 * 0.86); g.restore(); }
+    for (let i = 0; i < 11; i++) { const u = 0.3 + i * 0.066, [x, y] = culm(u), s = i % 2 ? 1 : -1; g.save(); g.translate(x, y); g.scale(s, 1); g.rotate((w * 0.05 + sin(t * 1.1 + i * 1.9) * 0.03) * s); g.drawImage(sprig(i % 3), -3, -7, 120 * 0.58, 110 * 0.58); g.restore(); }
     // les vœux pendent et tournent un peu au bout de leur fil
-    for (let i = 0; i < 13; i++) {
-      const u = 0.33 + i * 0.05, [bx, by] = culm(u), s = i % 2 ? 1 : -1, x = bx + s * (20 + rnd(i) * 38), y = by + 16 + rnd(i + 4) * 24; if (x > W - 6) continue;
+    for (let i = 0; i < 12; i++) {
+      const u = 0.33 + i * 0.054, [bx, by] = culm(u), s = i % 2 ? 1 : -1, x = bx + s * (14 + rnd(i) * 26), y = by + 11 + rnd(i + 4) * 17; if (x > W - 6) continue;
       const a = w * 0.13 + sin(t * 1.5 + i * 1.3) * 0.09, tw = 0.62 + 0.38 * cos(t * 0.9 + i * 2.2), sp = sprite('scV' + i % 7, 16, 54, q => { q.fillStyle = lin(q, 0, 54, [[0, VOEUX[i % 7]], [1, VOEUX[i % 7] + 'd8']]); q.beginPath(); q.roundRect(1, 0, 14, 54, 1.5); q.fill(); for (let k = 0; k < 6; k++) line(q, [[6 + k % 2, 9 + k * 6.6], [10 - k % 2, 11.5 + k * 6.6]], 'rgba(40,24,70,.42)', 1.3); });
-      g.save(); g.translate(x, y); g.rotate(-a); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(0, -9); g.lineTo(0, 9); g.stroke(); g.scale(tw, 1); g.drawImage(sp, -8, 9, 16, 54); g.restore();
+      g.save(); g.translate(x, y); g.rotate(-a); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(0, -9); g.lineTo(0, 9); g.stroke(); g.scale(tw, 1); g.drawImage(sp, -6, 9, 12, 41); g.restore();
     }
   },
 };
 
-/* ---------- Yozakura : château et cerisiers éclairés, douves ---------- */
-function castle(x, cx, base, s) {
-  const wall = lin(x, base - 150 * s, base, [[0, '#cbb6cf'], [1, '#ffe9d6']]), roof = '#62497c';
-  poly(x, [[cx - 92 * s, base + 40 * s], [cx - 70 * s, base], [cx + 70 * s, base], [cx + 92 * s, base + 40 * s]], lin(x, base, base + 40 * s, [[0, '#7a6276'], [1, '#3a2a48']]));
-  for (let i = 0; i < 90; i++) { const v = rnd(i), u = rnd(i + 200) * 2 - 1; oval(x, cx + u * (70 + v * 20) * s, base + v * 38 * s, 5 * s, 2.7 * s, `rgba(${rnd(i + 9) < 0.5 ? '40,24,50' : '230,196,190'},.2)`); }
-  [[0, 62, 34], [34, 48, 29], [63, 35, 25], [88, 23, 22]].forEach(([y, w, h], i) => { const b = base - y * s; x.fillStyle = wall; x.fillRect(cx - w * s, b - h * s, w * 2 * s, h * s); x.fillStyle = '#4a3658'; for (let k = -2; k <= 2; k++) if (abs(k) < 3 - i * 0.6) x.fillRect(cx + k * 15 * s - 2.4 * s, b - h * 0.52 * s, 4.8 * s, 6.5 * s);
-    const e = b - h * s, o = w + 13; x.fillStyle = roof; x.beginPath(); x.moveTo(cx - o * s, e + 5 * s); x.quadraticCurveTo(cx - w * 0.9 * s, e, cx - w * 0.68 * s, e - 11 * s); x.lineTo(cx + w * 0.68 * s, e - 11 * s); x.quadraticCurveTo(cx + w * 0.9 * s, e, cx + o * s, e + 5 * s); x.quadraticCurveTo(cx, e + 1 * s, cx - o * s, e + 5 * s); x.fill(); line(x, [[cx - o * s, e + 5.5 * s], [cx, e + 3 * s], [cx + o * s, e + 5.5 * s]], 'rgba(255,220,200,.55)', s);
-    if (i % 2 === 0) { poly(x, [[cx - 19 * s, e + 3 * s], [cx, e - 15 * s], [cx + 19 * s, e + 3 * s]], '#73588e'); poly(x, [[cx - 11 * s, e + 2 * s], [cx, e - 8 * s], [cx + 11 * s, e + 2 * s]], '#f1dcd6'); } });
-  const y = base - 121 * s; poly(x, [[cx - 22 * s, y], [cx, y - 19 * s], [cx + 22 * s, y]], roof); disc(x, cx - 15 * s, y - 8 * s, 1.8 * s, '#f0c870'); disc(x, cx + 15 * s, y - 8 * s, 1.8 * s, '#f0c870');
-}
+/* ---------- Yozakura : deux branches fleuries, la lune et les lanternes au-dessus de l'eau ---------- */
 const chochin = c => sprite('scCh' + c, 40, 56, x => { const q = x.createRadialGradient(20, 27, 2, 20, 27, 20); q.addColorStop(0, '#fff6d8'); q.addColorStop(0.5, c ? '#ff8a5a' : '#ffc06a'); q.addColorStop(1, c ? '#c9302a' : '#e0702c'); oval(x, 20, 27, 13.5, 17.5, q); x.strokeStyle = 'rgba(110,30,20,.38)'; x.lineWidth = 0.8; for (let k = -3; k <= 3; k++) { x.beginPath(); x.ellipse(20, 27 + k * 4.6, 13.5 * (1 - (k * 4.6 / 17.5) ** 2) ** 0.5, 1.5, 0, 0, PI); x.stroke(); } x.fillStyle = '#2a1420'; x.fillRect(13, 7, 14, 3.6); x.fillRect(13, 43.4, 14, 3.6); x.fillRect(19.4, 0, 1.2, 8); line(x, [[20, 47], [20, 54]], '#d8483a', 1.6); });
 // guirlande : le fil pend, chaque lanterne se balance avec un léger retard
 function garland(t, x0, y0, x1, y1, sag, n, k, red) {
@@ -463,24 +524,46 @@ function garland(t, x0, y0, x1, y1, sag, n, k, red) {
   g.strokeStyle = 'rgba(30,14,34,.9)'; g.lineWidth = 1.3; g.beginPath(); for (let i = 0; i <= 24; i++) { const p = P(i / 24); i ? g.lineTo(...p) : g.moveTo(...p); } g.stroke();
   for (let i = 0; i < n; i++) { const [x, y] = P((i + 0.5) / n), a = wind(t - i * 0.12) * 0.07 + sin(t * 1.5 + i) * 0.025, f = 0.86 + 0.09 * sin(t * 2.3 + i * 1.7) + 0.05 * sin(t * 6.1 + i * 3); light(x - sin(a) * 27 * k, y + 27 * k, 50 * k, '255,176,92', 0.6 * f); hang(chochin(red ? i % 2 : 0), x, y, 20, 0, a, k); }
 }
+const NUIT = [['#ffe9f1', '#f79cc0'], ['#ffd9e7', '#ee82ae'], ['#fff5f8', '#fbb6cf'], ['#ffcfe0', '#e0709f']];
 export const yozakura = {
-  ...falling({ n: 24, img: petal, size: [3.6, 6], vy: [22, 38], ground: z => H * (0.76 + z * 0.14), drift: 7, from: [-0.1, 1.15] }),
+  ...falling({ n: 24, img: petal, size: [3.6, 6], vy: [22, 38], ground: z => H * (0.84 + z * 0.085), drift: 7, from: [-0.1, 1.15] }),
   back(t) {
-    const wy = H * 0.755;
+    const wy = H * 0.822;
     fond('scYo', x => {
-      const d = dice(7);
-      x.fillStyle = lin(x, 0, wy, [[0, '#0d0a24'], [0.4, '#191040'], [0.75, '#3a1d58'], [1, '#6a3266']]); x.fillRect(0, 0, W, H); stars(x, 150, H * 0.55);
-      const mx = W * 0.2, my = H * 0.25; glow(x, mx, my, 130, '255,226,236', 0.42); disc(x, mx, my, 23, '#fff4e6'); [[-8, -6, 13], [-1, -10, 9], [-10, 4, 9], [7, -3, 8]].forEach(([a, b, r]) => glow(x, mx + a, my + b, r, '206,170,166', 0.5));
-      ridge(x, H * 0.61, 26, 4, 2.2, '#2a1750'); glow(x, W * 0.36, H * 0.64, 190, '255,190,190', 0.32); castle(x, W * 0.36, H * 0.665, min(1.05, W / 390));
-      cherryRow(x, H * 0.735, 6, 72, ['#f9c3da', '#e795bd', '#b8608f', '#7a3a6c'], '#26142c', d); cherryRow(x, wy + 2, 5, 96, ['#ffd9e8', '#f6a6ca', '#cf6d9f', '#85407a'], '#1c0e22', d);
-      // projecteurs au pied des arbres
-      for (let i = 0; i < 6; i++) glow(x, (i + 0.5) * W / 6, wy - 12, 46, '255,196,150', 0.5);
-      x.fillStyle = '#1d0f2c'; x.fillRect(0, wy - 5, W, 9); x.fillStyle = 'rgba(255,190,170,.35)'; x.fillRect(0, wy - 5, W, 1);
-      x.fillStyle = lin(x, wy, H, [[0, '#2c1648'], [1, '#0a0720']]); x.fillRect(0, wy + 4, W, H); mirror(x, wy + 4, H - wy - 4, 0.62, 0.9); x.fillStyle = lin(x, wy, H, [[0, 'rgba(12,8,34,.1)'], [1, 'rgba(8,5,26,.8)']]); x.fillRect(0, wy + 4, W, H);
+      const d = dice(7), mx = W * 0.8, my = H * 0.135;
+      x.fillStyle = lin(x, 0, wy, [[0, '#0d0a24'], [0.55, '#180f38'], [0.85, '#2a1748'], [1, '#43204f']]); x.fillRect(0, 0, W, H); stars(x, 130, wy * 0.72);
+      glow(x, mx, my, 120, '255,220,236', 0.45); disc(x, mx, my, 21, '#fff4e6'); [[-7, -6, 12], [-1, -9, 8], [-9, 4, 8], [6, -3, 7]].forEach(([a, b, r]) => glow(x, mx + a, my + b, r, '206,170,166', 0.5));
+      for (let i = 0; i < 7; i++) { x.save(); x.translate(mx + d.r(-70, 60), my + d.r(-14, 26)); x.scale(1, 0.13); glow(x, 0, 0, d.r(40, 90), '196,160,214', 0.3); x.restore(); }
+      // l'autre rive, à peine éclairée
+      ridge(x, wy - 22, 13, 4, 2.2, '#24133f'); glow(x, W * 0.3, wy, 150, '255,150,170', 0.22); glow(x, W * 0.8, wy, 130, '255,150,170', 0.18); cherryRow(x, wy + 1, 11, 27, ['#c98bb0', '#a5668f', '#74426f', '#4a2a52'], '#1a0e22', d); for (let i = 0; i < 9; i++) glow(x, d() * W, wy - 3, 9, '255,200,130', 0.55);
+      x.fillStyle = lin(x, wy, H, [[0, '#2a1644'], [1, '#090619']]); x.fillRect(0, wy, W, H - wy); mirror(x, wy, H - wy, 0.55, 1.6); x.fillStyle = lin(x, wy, H, [[0, 'rgba(12,8,34,0)'], [1, 'rgba(8,5,26,.72)']]); x.fillRect(0, wy, W, H - wy); x.fillStyle = 'rgba(255,190,214,.3)'; x.fillRect(0, wy - 0.5, W, 1);
     });
-    shimmer(t, wy + 8, H, 26, '255,186,214', 0.42);
-    garland(t, -14, H * 0.665, W + 14, H * 0.65, 20, max(5, round(W / 62)), 0.72);
-    hang(cherryBough(1), W + 6, -10, 460, 52, wind(t) * 0.018, min(0.9, W / 560));
+    // les deux branches, comme avant : le tirage est fixe, donc elles gardent leur forme
+    const br = calque('yzB', x => {
+      const tips = [], S = [], R = Math.random;
+      const seg = (x0, y0, a, len, w, n) => {
+        const x1 = x0 + cos(a) * len, y1 = y0 + sin(a) * len, m = [(x0 + x1) / 2 + (R() - 0.5) * 16, (y0 + y1) / 2 + (R() - 0.5) * 16]; S.push([x0, y0, m, x1, y1, w]); if (n < 3) tips.push([x1, y1, n]);
+        if (n > 0) { seg(x1, y1, a + 0.3 + R() * 0.35, len * 0.72, w * 0.62, n - 1); seg(x1, y1, a - 0.3 - R() * 0.35, len * 0.72, w * 0.62, n - 1); }
+      };
+      seg(-20, H * 0.16, 0.1, 74, 15, 4); seg(W + 20, H * 0.3, PI + 0.12, 64, 13, 4); const d = dice(9);
+      // écorce : chaque tronçon s'affine, avec un filet de lumière de lune au-dessus
+      const Q = ([a, b, m, c, e], u) => [(1 - u) ** 2 * a + 2 * u * (1 - u) * m[0] + u * u * c, (1 - u) ** 2 * b + 2 * u * (1 - u) * m[1] + u * u * e];
+      [['#160a18', 1, 0], ['#3a2030', 0.72, -0.08], ['#7a4c60', 0.2, -0.3]].forEach(([c, k, o]) => S.forEach(s => { for (let i = 0; i < 8; i++) { const w = s[5] * (1 - i / 8 * 0.38), p = Q(s, i / 8), q = Q(s, (i + 1) / 8); line(x, [[p[0], p[1] + w * o], [q[0], q[1] + w * o]], c, max(0.6, w * k)); } }));
+      S.filter(s => s[5] > 5).forEach(s => { for (let i = 0; i < 5; i++) { const [a, b] = Q(s, d()); line(x, [[a - 2, b - s[5] * 0.2], [a + 1, b + s[5] * 0.2]], 'rgba(150,110,120,.4)', 0.8); } });
+      tips.forEach(([a, b]) => glow(x, a, b, 34, '255,140,190', 0.13)); tips.forEach(([a, b]) => { for (let i = 0; i < 4; i++) disc(x, a + d.r(-17, 17), b + d.r(-11, 15), d.r(4, 8), `rgba(${d.of(['168,64,118', '132,44,100', '196,88,138'])},.55)`); });
+      [[3, 5, 7, 20], [4, 6, 9.5, 17]].forEach(([n, r0, r1, e], k) => tips.forEach(([a, b]) => { for (let i = 0; i < n; i++) bloom(x, a + d.r(-e, e), b + d.r(-e * 0.72, e * 0.72), d.r(r0, r1), d.r(0, 6), k ? d.of(NUIT) : NUIT[d() < 0.5 ? 1 : 3]); }));
+      tips.forEach(([a, b], i) => { if (i % 5) return; const q = a + d.r(-9, 9); line(x, [[a, b + 6], [q, b + 23]], '#7a4458', 1); oval(x, q, b + 25, 2.6, 4, '#f08fb4'); });
+    });
+    g.save(); g.translate(W / 2, -H); g.rotate(wind(t) * 0.0052); g.translate(-W / 2, H); g.drawImage(br, 0, 0, W, H); g.restore();
+    // l'arche de lanternes et ses reflets qui tremblent
+    const cat = x => wy - 78 - 52 * cos((x - W / 2) / (W * 0.66) * PI / 1.4), n = max(5, round(W / 58));
+    g.strokeStyle = 'rgba(52,28,44,.95)'; g.lineWidth = 1.2; g.beginPath(); for (let x = -10; x <= W + 10; x += 6) x === -10 ? g.moveTo(x, cat(x)) : g.lineTo(x, cat(x)); g.stroke();
+    for (let i = 0; i < n; i++) {
+      const lx = (i + 0.5) * W / n, ly = cat(lx), a = wind(t - i * 0.14) * 0.08 + sin(t * 1.3 + i * 0.9) * 0.05, f = 0.88 + 0.08 * sin(t * 2.3 + i * 1.7) + 0.05 * sin(t * 6.1 + i * 3), ry = wy + (wy - ly) * 0.52 - 4;
+      g.fillStyle = '#ffb060'; for (let k = 0; k < 9; k++) { const y = ry - 14 + k * 4.4, q = 1 - abs(k - 4) / 5.5; if (y < wy + 2) continue; g.globalAlpha = 0.5 * q * f; g.fillRect(lx - 9 * q + sin(t * 2.2 + k * 1.1 + i) * (1.5 + k * 0.5), y, 18 * q, 1.9); } g.globalAlpha = 1;
+      light(lx - sin(a) * 20, ly + 21, 46, '255,176,92', 0.62 * f); hang(chochin(0), lx, ly, 20, 0, a, 0.8);
+    }
+    shimmer(t, wy + 6, H, 22, '255,186,214', 0.4);
   },
 };
 
@@ -538,47 +621,111 @@ export const matsuri = {
   },
 };
 
-/* ---------- Neo Tokyo : ruelle sous la pluie, néons dans les flaques ---------- */
-const NEON = [[-1, 1.18, 0.45, '居酒屋', '255,122,72'], [1, 1.32, 0.55, 'ラーメン', '56,226,255'], [-1, 1.85, 0.62, 'カラオケ', '255,72,182'], [1, 2.05, 0.4, 'ホテル', '176,112,255'], [1, 2.9, 0.62, 'バー', '255,222,92'], [-1, 2.9, 0.42, '寿司', '96,255,190']];
-const vpY = () => H * 0.585, wallX = (s, z) => W * 0.5 + s * W * 0.6 / z;
-const signBox = ([s, z, h, txt]) => { const f = min(27, W * 0.07) * 1.5 / z, w = f * 1.5, l = [...txt].length * f * 1.12 + f * 0.6, x = wallX(s, z) - s * w * 0.62, y = vpY() - H * 0.62 * h / z - l * 0.2; return { x, y, w, l, f }; };
+/* ---------- Neo Tokyo : rue sous la pluie, la tour au bout ---------- */
+// tout est en mètres : X depuis l'axe de la rue, Y au-dessus du sol, z devant soi ; l'œil est à 1,6 m
+const vpY = () => H * 0.62, nP = (X, Y, z) => { const f = W * 0.95 / z; return [W / 2 + X * f, vpY() + (1.6 - Y) * f]; };
+const RUE = 4.2, FLUO = ['255,104,72', '64,226,255', '255,72,182', '176,112,255', '96,255,190', '255,214,92'];
+const NEON = [[-1, 9.4, 3.7, '居酒屋', 0], [1, 11.2, 4.3, 'ラーメン', 1], [-1, 14.2, 4.6, 'カラオケ', 2], [1, 17.5, 3.6, 'ホテル', 3], [-1, 21, 4, '寿司', 4], [1, 26, 5, 'バー', 5]];
+const signBox = ([s, z, y0, txt]) => { const k = W * 0.95 / z, [x, b] = nP(s * (RUE - 0.62), y0, z), l = ([...txt].length * 0.92 + 0.35) * k; return { x, y: b - l, b, w: k, l, k }; };
+// rangée d'immeubles et commerces ; m = -1 : la même, à l'envers, pour le sol mouillé
+function rue(x, m) {
+  const d = dice(18), P = (X, Y, z) => nP(X, m * Y, z), brume = [86, 38, 104], C = (c, z, k = 1) => { const f = 1 - exp(-z / 46); return `rgb(${c.map((v, i) => round(v * k + (brume[i] - v * k) * f))})`; };
+  const pan = (X0, X1, y0, y1, z0, z1, c) => poly(x, [P(X0, y0, z0), P(X1, y0, z1), P(X1, y1, z1), P(X0, y1, z0)], c);
+  const Z = [90, 66, 50, 38, 29, 22.5, 17, 12.6, 8.6, 4];
+  Z.slice(0, -1).forEach((z0, i) => { const z1 = Z[i + 1]; [-1, 1].forEach(s => {
+    const X = s * RUE, h = [13, 16, 12, 18, 14, 22, 15, 20, 24][i] + d.r(-2, 3), mur = d.of([[34, 26, 58], [44, 30, 56], [28, 28, 60], [50, 34, 50]]), fen = () => { const q = d(); return q < 0.34 ? d.of(['255,206,132', '255,186,120', '255,226,170']) : q < 0.46 ? d.of(['150,214,255', '255,150,196', '170,150,255']) : 0; };
+    // pignon tourné vers nous, visible au-dessus du voisin plus bas
+    pan(X, X + s * 10, 0, h, z1, z1, C(mur, z1, 0.62)); for (let c = 0; c < 4; c++) for (let y = 3.8; y < h - 2; y += 3.1) { const f = fen(), a = X + s * (1 + c * 2.2); pan(a, a + s * 1.3, y, y + 1.5, z1, z1, f ? `rgba(${f},.6)` : 'rgba(8,6,22,.5)'); }
+    const [a0, b0] = P(X, 0, z1), [, b1] = P(X, h, z1); pan(X, X, 0, h, z0, z1, lin(x, b0, b1, [[0, C(mur, z1, 1.25)], [0.4, C(mur, z1, 0.85)], [1, C(mur, z1, 0.6)]]));
+    // étages : fenêtres, balcons, climatiseurs
+    const pas = z1 > 28 ? 3.4 : 1.9, balcon = i % 2 === (s > 0 ? 1 : 0);
+    for (let y = 3.9; y < h - 1.6; y += 3.1) { pan(X, X, y - 0.42, y - 0.3, z0, z1, 'rgba(255,200,240,.10)');
+      for (let z = z1 + 0.35; z < z0 - 1; z += pas) { const f = fen(), e = min(z0 - 0.2, z + pas * 0.66); pan(X, X, y, y + 1.6, e, z, f ? `rgba(${f},${d.r(0.5, 0.95)})` : 'rgba(8,8,26,.62)'); if (z < 24) { const mi = z + (e - z) / 2; line(x, [P(X, y, mi), P(X, y + 1.6, mi)], 'rgba(10,6,24,.6)', max(0.5, 14 / z)); if (f && d() < 0.4) pan(X, X, y + 0.8, y + 1.6, e, z, 'rgba(40,16,40,.35)'); if (!balcon && d() < 0.3) { const A = s * (RUE - 0.4), v = min(e, z + 0.8); pan(A, A, y - 0.75, y - 0.1, v, z, C([92, 88, 116], z)); pan(A, X, y - 0.75, y - 0.1, z, z, C([62, 58, 86], z)); } } }
+      if (balcon && z1 < 40) { const A = s * (RUE - 0.7); pan(A, A, y - 0.4, y + 0.55, z0, z1, C([52, 40, 74], z1)); pan(A, X, y - 0.4, y + 0.55, z1, z1, C([38, 28, 58], z1)); pan(A, A, y + 0.5, y + 0.6, z0, z1, 'rgba(255,190,230,.4)'); } }
+    pan(X, X, h - 0.3, h, z0, z1, 'rgba(255,170,220,.22)');
+    // toit : réservoir d'eau et antenne
+    if (d() < 0.7 && z1 > 8) { const A = X + s * 0.9, B = A + s * 1.8; pan(A, B, h, h + 2.4, z1 + 1.5, z1 + 1.5, C([40, 30, 62], z1)); line(x, [P(B, h, z1 + 1), P(B, h + 4.6, z1 + 1)], C([60, 44, 84], z1), max(0.5, 16 / z1)); }
+    // rez-de-chaussée : une boutique tous les quatre mètres
+    for (let z = z1; z < z0 - 1.5; z += 4.2) { const e = min(z0, z + 4.1), c = d.of(FLUO), q = P(X, 0, z)[1], r = P(X, 2.8, z)[1]; pan(X, X, 0, 2.75, e, z, lin(x, q, r, [[0, `rgba(${c},.34)`], [0.55, `rgba(${c},.62)`], [1, 'rgba(255,244,214,.95)']]));
+      pan(X, X, 2.8, 3.45, e, z, C([20, 12, 36], z)); pan(X, X, 2.9, 3.35, e - 0.3, z + 0.3, `rgba(${c},.95)`); if (z < 30) { for (let k = 0; k < 5; k++) { const v = z + 0.4 + k * 0.7; line(x, [P(X, 0, v), P(X, 2.75, v)], 'rgba(24,12,30,.55)', max(0.5, 20 / v)); } for (let k = 0; k < 4; k++) pan(X, X, 1.75 - (k % 2) * 0.05, 2.6, z + 1.32 + k * 0.52, z + 0.85 + k * 0.52, `rgba(${i % 2 ? '40,48,110' : '160,34,48'},.95)`); pan(X, X, 0, 0.55, e, z, 'rgba(16,8,26,.6)'); }
+      const [ga, gb] = P(X, 1.6, (z + e) / 2); glow(x, ga, gb, 900 / z, c, 0.26);
+      if (z < 34) for (let k = 0; k < 3; k++) { const v = z + 0.8 + k * 1.2, [u, w] = P(s * (RUE - 0.42), 2.45, v), R = 86 / v; glow(x, u, w, R * 2.6, '255,90,60', 0.5); oval(x, u, w, R * 0.8, R, '#ff5a3c'); oval(x, u, w, R * 0.42, R * 0.8, '#ffb070'); x.fillStyle = '#1a0a18'; x.fillRect(u - R * 0.4, w - R * 1.1, R * 0.8, R * 0.2); x.fillRect(u - R * 0.4, w + R * 0.9, R * 0.8, R * 0.2); } }
+  }); });
+  // enseignes verticales, fixées en drapeau
+  NEON.slice().sort((a, b) => b[1] - a[1]).forEach(n => { const { x: a, y: b, w, l, k, b: bas } = signBox(n), c = FLUO[n[4]], sol = nP(0, 0, n[1])[1]; x.save(); if (m < 0) { x.translate(0, 2 * sol); x.scale(1, -1); }
+    glow(x, a, b + l / 2, l * 0.85, c, 0.4); x.fillStyle = '#17102c'; [0.16, 0.84].forEach(v => x.fillRect(n[0] < 0 ? a - w : a, b + l * v - k * 0.05, w, k * 0.1)); x.beginPath(); x.roundRect(a - w / 2, b, w, l, k * 0.1); x.fillStyle = lin(x, b, bas, [[0, '#1c1236'], [1, '#0e0920']]); x.fill(); x.strokeStyle = `rgb(${c})`; x.lineWidth = max(1.1, k * 0.055); x.shadowColor = `rgb(${c})`; x.shadowBlur = k * 0.35; x.stroke();
+    x.font = `700 ${k * 0.78}px "Zen Kaku Gothic New", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = `rgb(${c})`; [...n[3]].forEach((ch, i) => { const y = b + k * (0.66 + i * 0.92); for (let q = 0; q < 2; q++) { x.fillStyle = q ? 'rgba(255,255,255,.55)' : `rgb(${c})`; if (ch === 'ー') x.fillRect(a - k * 0.04, y - k * 0.3, k * 0.08, k * 0.6); else x.fillText(ch, a, y); } }); x.restore(); });
+}
+// tour de treillis rouge et blanche : quatre pieds en arche, deux observatoires, une longue antenne
+function tour(x, cx, base, h) {
+  const w = v => h * (0.128 * max(0, 1 - v / 0.82) ** 1.75 + 0.011 * (1 - v) + 0.002), Y = v => base - h * v, N = 34;
+  glow(x, cx, Y(0.4), h * 0.62, '255,110,60', 0.5); glow(x, cx, Y(0.05), h * 0.4, '255,170,90', 0.45);
+  const T = v => { const blanc = (v > 0.24 && v < 0.33) || (v > 0.52 && v < 0.6) || (v > 0.7 && v < 0.74); return blanc ? '#fff0de' : v < 0.2 ? '#ffb45e' : v < 0.45 ? '#ff8a42' : '#ff6a3a'; };
+  for (let i = 0; i < N; i++) {
+    const v = i / N * 0.8, n = (i + 1) / N * 0.8, a = w(v), b = w(n), c = T(v), k = max(0.7, h * 0.005 * (1.5 - v));
+    // jambe interne : les pieds sont séparés jusqu'au tiers, puis se rejoignent
+    const ia = a * max(0, 0.62 - v * 1.5), ib = b * max(0, 0.62 - n * 1.5);
+    for (const s of [-1, 1]) { line(x, [[cx + s * a, Y(v)], [cx + s * b, Y(n)]], c, k * 1.7); if (ia > 0) { line(x, [[cx + s * ia, Y(v)], [cx + s * ib, Y(n)]], c, k * 1.2); line(x, [[cx + s * a, Y(v)], [cx + s * ib, Y(n)]], c, k * 0.6); line(x, [[cx + s * ia, Y(v)], [cx + s * b, Y(n)]], c, k * 0.6); line(x, [[cx + s * a, Y(v)], [cx + s * ia, Y(v)]], c, k * 0.6); } }
+    if (!ia) { line(x, [[cx - a, Y(v)], [cx + b, Y(n)]], c, k * 0.65); line(x, [[cx + a, Y(v)], [cx - b, Y(n)]], c, k * 0.65); line(x, [[cx - a, Y(v)], [cx + a, Y(v)]], c, k * 0.7); }
+  }
+  x.strokeStyle = '#ffc27a'; x.lineWidth = max(1, h * 0.007); x.beginPath(); x.moveTo(cx - w(0.03) * 0.6, Y(0.02)); x.quadraticCurveTo(cx, Y(0.17), cx + w(0.03) * 0.6, Y(0.02)); x.stroke(); poly(x, [[cx - w(0.15), Y(0.15)], [cx + w(0.15), Y(0.15)], [cx + w(0.17), Y(0.172)], [cx - w(0.17), Y(0.172)]], '#ffd9a0');
+  // observatoires vitrés
+  const etage = (v, l, e) => { poly(x, [[cx - l * 0.86, Y(v)], [cx + l * 0.86, Y(v)], [cx + l, Y(v + e * 0.35)], [cx + l, Y(v + e)], [cx - l, Y(v + e)], [cx - l, Y(v + e * 0.35)]], lin(x, Y(v + e), Y(v), [[0, '#ffffff'], [0.5, '#ffe6c0'], [1, '#d88a60']])); x.fillStyle = '#4a2a50'; x.fillRect(cx - l * 0.96, Y(v + e * 0.82), l * 1.92, h * e * 0.26); x.fillStyle = '#fff6c8'; for (let k = 0; k < 9; k++) x.fillRect(cx - l * 0.9 + k * l * 0.205, Y(v + e * 0.78), l * 0.12, h * e * 0.17); glow(x, cx, Y(v + e / 2), l * 2.4, '255,236,190', 0.55); };
+  etage(0.43, h * 0.05, 0.045); etage(0.72, h * 0.021, 0.028);
+  line(x, [[cx, Y(0.79)], [cx, Y(0.9)]], '#ff7a48', max(1.4, h * 0.011)); line(x, [[cx, Y(0.86)], [cx, Y(0.94)]], '#fff0de', max(1.1, h * 0.008)); line(x, [[cx, Y(0.92)], [cx, Y(1)]], '#ff7a48', max(0.8, h * 0.005));
+}
+const passant = i => sprite('scNq' + i, 100, 150, x => {
+  const c = FLUO[[1, 2, 5][i]], K = [['#2a2650', '#15122c'], ['#4a2438', '#241020'], ['#26363e', '#101a22']][i];
+  x.fillStyle = lin(x, 60, 118, [[0, K[0]], [1, K[1]]]); x.beginPath(); x.moveTo(40, 66); x.quadraticCurveTo(50, 60, 60, 66); x.quadraticCurveTo(66, 88, 63, 118); x.quadraticCurveTo(50, 122, 37, 118); x.quadraticCurveTo(34, 88, 40, 66); x.fill(); line(x, [[61, 68], [65, 90], [63, 117]], `rgba(${c},.75)`, 1.4); line(x, [[39, 68], [36, 92], [37, 117]], 'rgba(255,150,120,.35)', 1);
+  if (i === 1) { x.fillStyle = '#0e0a18'; x.beginPath(); x.roundRect(42, 72, 17, 26, 5); x.fill(); x.fillStyle = `rgba(${c},.5)`; x.fillRect(44, 88, 13, 1.4); } line(x, [[60, 72], [66, 82], [57, 78]], K[0], 6);
+  oval(x, 50, 54, 6.6, 8, '#1c1424'); oval(x, 50, 60, 3, 4, '#c89a86'); oval(x, 50, 52, 7, 7.6, i === 1 ? '#3a2030' : '#17111f'); if (i === 2) { x.fillStyle = '#3a2030'; x.beginPath(); x.moveTo(43, 52); x.lineTo(57, 52); x.lineTo(59, 72); x.lineTo(41, 72); x.fill(); }
+  line(x, [[57, 80], [54, 18]], '#c8d0e8', 1.3);
+  // parapluie en plastique transparent, bords pris dans la lumière des néons
+  x.beginPath(); x.moveTo(10, 46); x.quadraticCurveTo(16, 12, 54, 10); x.quadraticCurveTo(92, 12, 98, 46); for (let k = 0; k < 5; k++) x.quadraticCurveTo(98 - (k + 0.5) * 17.6, 38, 98 - (k + 1) * 17.6, 46); x.fillStyle = lin(x, 10, 46, [[0, `rgba(${c},.5)`], [1, 'rgba(210,226,255,.2)']]); x.fill(); x.strokeStyle = `rgba(${c},.95)`; x.lineWidth = 1.3; x.stroke(); [28, 45, 63, 80].forEach((a, k) => { x.strokeStyle = 'rgba(235,242,255,.5)'; x.lineWidth = 0.7; x.beginPath(); x.moveTo(54, 10); x.quadraticCurveTo(54 + (a - 54) * 0.9, 20, a, 46 - (k % 2)); x.stroke(); }); line(x, [[22, 27], [32, 17]], 'rgba(255,255,255,.85)', 2);
+});
 export const neo = {
   max: 60,
-  spawn: (p, first) => { const z = pick([0.5, 0.8, 1.2]); return Object.assign(p, { z, x: rr(-20, W + 40), y: first ? rr(-60, H) : rr(-80, -20), v: 460 + z * 300, l: 11 + z * 15, gy: H * (0.66 + z * 0.13 + rr(-0.03, 0.14)), hit: 0 }); },
+  spawn: (p, first) => { const z = pick([0.5, 0.8, 1.2]); return Object.assign(p, { z, x: rr(-20, W + 40), y: first ? rr(-60, H) : rr(-80, -20), v: 460 + z * 300, l: 11 + z * 15, gy: H * (0.67 + z * 0.13 + rr(-0.03, 0.14)), hit: 0 }); },
   update: (p, dt, t) => { if (p.hit) { p.hit += dt; return p.hit < 0.42; } p.y += p.v * dt; p.x -= (p.v * 0.1 - wind(t) * 16) * dt; if (p.y > p.gy) p.hit = 0.001; return true; },
   draw: p => { if (p.hit) { const k = p.hit / 0.42; g.globalAlpha = 0.5 * (1 - k); g.strokeStyle = '#b8d4ff'; g.lineWidth = 0.9; g.beginPath(); g.ellipse(p.x, p.gy, 1 + k * 11 * p.z, 0.3 + k * 3 * p.z, 0, 0, TAU); g.stroke(); } else { g.globalAlpha = 0.1 + p.z * 0.15; g.strokeStyle = '#c4d6ff'; g.lineWidth = 0.6 + p.z * 0.4; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + p.l * 0.1, p.y - p.l); g.stroke(); } g.globalAlpha = 1; },
   back(t) {
-    const vy = vpY(), cx = W * 0.5;
+    const vy = vpY(), cx = W / 2, th = H * 0.375, sol = z => nP(0, 0, z)[1];
     fond('scNe', x => {
-      const d = dice(18);
-      x.fillStyle = lin(x, 0, vy, [[0, '#0a0a16'], [0.6, '#1a1238'], [1, '#4a2260']]); x.fillRect(0, 0, W, H); glow(x, cx, vy - 10, W * 0.5, '255,96,160', 0.36);
-      // tour au bout de la rue
-      { const b = vy + 2, h = H * 0.2; x.strokeStyle = '#ff7a4a'; x.lineWidth = 1.3; x.beginPath(); x.moveTo(cx - h * 0.17, b); x.quadraticCurveTo(cx - h * 0.04, b - h * 0.4, cx - 1, b - h); x.moveTo(cx + h * 0.17, b); x.quadraticCurveTo(cx + h * 0.04, b - h * 0.4, cx + 1, b - h); for (let i = 1; i < 11; i++) { const u = i / 11, w = h * 0.16 * (1 - u) ** 1.7 + 1, w2 = h * 0.16 * (1 - (i + 1) / 11) ** 1.7 + 1; x.moveTo(cx - w, b - u * h * 0.92); x.lineTo(cx + w2, b - (i + 1) / 11 * h * 0.92); x.moveTo(cx + w, b - u * h * 0.92); x.lineTo(cx - w2, b - (i + 1) / 11 * h * 0.92); } x.stroke(); x.fillStyle = '#ffe0c0'; x.fillRect(cx - h * 0.055, b - h * 0.42, h * 0.11, 4); x.fillRect(cx - h * 0.022, b - h * 0.72, h * 0.044, 3); glow(x, cx, b - h * 0.5, h * 0.55, '255,120,70', 0.42); }
-      // immeubles en perspective, du plus loin au plus proche
-      const Z = [6, 4.4, 3.4, 2.6, 2, 1.55, 1.2, 0.9]; Z.slice(0, -1).forEach((z0, i) => { const z1 = Z[i + 1]; [-1, 1].forEach(s => { const top = H * d.r(0.48, 0.8), x0 = wallX(s, z0), x1 = wallX(s, z1), Y = (z, v) => vy - v / z, f = 1 - i / 7, sh = v => `rgb(${round(v[0] + f * 34)},${round(v[1] + f * 16)},${round(v[2] + f * 42)})`;
-        poly(x, [[x0, Y(z0, top)], [x1, Y(z1, top)], [x1, Y(z1, -H * 0.13)], [x0, Y(z0, -H * 0.13)]], lin(x, 0, 0, [[0, sh([20, 16, 42])], [1, sh([12, 10, 28])]], x0, x1));
-        const cols = 3 + (i > 3 ? 1 : 0), rows = Math.floor(top / (H * 0.052)); for (let c = 0; c < cols; c++) for (let r = 1; r < rows; r++) { const za = 1 / (1 / z0 + (1 / z1 - 1 / z0) * (c + 0.22) / cols), zb = 1 / (1 / z0 + (1 / z1 - 1 / z0) * (c + 0.78) / cols), v = r * H * 0.052, on = d(); poly(x, [[wallX(s, za), Y(za, v + H * 0.03)], [wallX(s, zb), Y(zb, v + H * 0.03)], [wallX(s, zb), Y(zb, v)], [wallX(s, za), Y(za, v)]], on < 0.24 ? d.of(['rgba(255,206,130,.78)', 'rgba(150,206,255,.6)', 'rgba(255,164,190,.55)']) : 'rgba(6,6,18,.55)'); }
-        // vitrine éclairée au rez-de-chaussée
-        const col = d.of(['255,190,110', '120,220,255', '255,120,190']); poly(x, [[x0, Y(z0, H * 0.035)], [x1, Y(z1, H * 0.035)], [x1, Y(z1, -H * 0.105)], [x0, Y(z0, -H * 0.105)]], `rgba(${col},.5)`); poly(x, [[x0, Y(z0, H * 0.055)], [x1, Y(z1, H * 0.055)], [x1, Y(z1, H * 0.03)], [x0, Y(z0, H * 0.03)]], `rgba(${col},.9)`); glow(x, (x0 + x1) / 2, Y((z0 + z1) / 2, -H * 0.03), W * 0.2 / z1, col, 0.4); line(x, [[x1, Y(z1, top)], [x1, Y(z1, -H * 0.13)]], 'rgba(4,4,12,.8)', 1.4); }); });
-      // fils électriques
-      for (let i = 0; i < 6; i++) { const y = vy - H * (0.3 + i * 0.045); x.strokeStyle = 'rgba(4,4,12,.9)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(0, y - 24 + i * 9); x.quadraticCurveTo(cx, y + 34, W, y - 12 - i * 4); x.stroke(); }
-      NEON.forEach(n => { const { x: a, y: b, w, l, f } = signBox(n), c = n[4]; glow(x, a, b + l / 2, l * 0.95, c, 0.42); x.fillStyle = 'rgba(10,8,24,.88)'; x.beginPath(); x.roundRect(a - w / 2, b, w, l, 4); x.fill(); x.strokeStyle = `rgb(${c})`; x.lineWidth = max(1.2, f * 0.09); x.shadowColor = `rgb(${c})`; x.shadowBlur = 14; x.stroke(); x.fillStyle = '#fff'; x.font = `700 ${f}px "Zen Kaku Gothic New", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; [...n[3]].forEach((ch, i) => { const y = b + f * (0.86 + i * 1.12); x.fillStyle = `rgb(${c})`; ch === 'ー' ? x.fillRect(a - f * 0.05, y - f * 0.36, f * 0.1, f * 0.72) : x.fillText(ch, a, y); }); x.shadowBlur = 0; });
-      // chaussée mouillée : tout ce qui brille s'y étire
-      const gy = z => vy + H * 0.13 / z; x.fillStyle = lin(x, gy(6), H, [[0, '#2c1a48'], [0.3, '#15102c'], [1, '#08080f']]); x.fillRect(0, gy(6), W, H);
-      poly(x, [[0, gy(0.98)], [wallX(-1, 6), gy(6)], [wallX(1, 6), gy(6)], [W, gy(0.98)], [W, H], [0, H]], lin(x, gy(6), H, [[0, '#33204e'], [0.35, '#16112e'], [1, '#090914']]));
-      x.save(); x.globalCompositeOperation = 'lighter'; NEON.forEach(n => { const { x: a, w, l } = signBox(n), y = gy(n[1]), len = l * 1.9; for (let r = 0; r < len; r += 2) { const v = r / len, al = sin(PI * min(1, v * 5) / 2) * (1 - v) ** 1.3 * 0.34, o = sin(r * 0.55) * (1 + v * 5) + d.r(-2, 2), q = w * (0.75 + v * 0.55) * d.r(0.6, 1.1); [1.5, 1, 0.5].forEach(k => { x.fillStyle = `rgba(${n[4]},${al * 0.42})`; x.fillRect(a + o - q * k / 2, y + r, q * k, 1.6); }); } });
-      glow(x, cx, gy(3), W * 0.32, '255,110,120', 0.4); for (let i = 0; i < 90; i++) { const u = d() ** 1.4, y = gy(5) + u * (H - gy(5)); x.fillStyle = `rgba(${d.of(['255,120,190', '120,210,255', '255,190,120', '190,140,255'])},${d.r(0.05, 0.18)})`; x.fillRect(d() * W, y, (10 + d() * 40) * (0.3 + u), 1 + u * 1.6); } x.restore();
-      // passage piéton au premier plan
-      for (let i = 0; i < 6; i++) { const a = W * (0.03 + i * 0.17); poly(x, [[cx + (a - cx) * 0.8, H * 0.9], [cx + (a + W * 0.09 - cx) * 0.8, H * 0.9], [a + W * 0.09, H * 0.975], [a, H * 0.975]], 'rgba(206,214,255,.13)'); }
+      const d = dice(41);
+      x.fillStyle = lin(x, 0, vy, [[0, '#0a0a16'], [0.45, '#150f2e'], [0.8, '#3a1a56'], [1, '#7a2e6a']]); x.fillRect(0, 0, W, H);
+      for (let i = 0; i < 16; i++) { x.save(); x.translate(d() * W, H * d.r(0.12, 0.44)); x.scale(1, 0.2); glow(x, 0, 0, d.r(80, 190), d.of(['190,70,150', '110,60,170', '255,110,120']), 0.13); x.restore(); }
+      // gratte-ciel au loin, dans la brume rose
+      for (let i = 0; i < 17; i++) { const a = W * (i + d()) / 17, w = d.r(14, 34), h = H * d.r(0.05, 0.19) * (abs(a - cx) < 46 ? 0.45 : 1); x.fillStyle = lin(x, vy - h, vy, [[0, '#33205c'], [1, '#6a2c68']]); x.fillRect(a - w / 2, vy - h, w, h); for (let k = 0; k < h * w / 34; k++) { x.fillStyle = `rgba(${d.of(['255,214,150', '170,210,255', '255,170,210'])},${d.r(0.3, 0.8)})`; x.fillRect(a - w / 2 + 2 + floor(d() * (w - 4) / 3) * 3, vy - h + 3 + floor(d() * h / 4) * 4, 1.4, 1.7); } }
+      tour(x, cx, vy + 2, th); rue(x, 1);
+      // poteaux, transformateurs et fils
+      const pot = (s, z) => { const X = s * (RUE - 0.5), k = W * 0.95 / z, [a, b] = nP(X, 0, z), top = nP(X, 9.4, z)[1]; x.fillStyle = lin(x, 0, 0, [[0, '#0c0818'], [0.5, '#4a3a62'], [1, '#120c22']], a - k * 0.14, a + k * 0.14); x.fillRect(a - k * 0.13, top, k * 0.26, b - top); [8.9, 8.2].forEach(y => { x.fillStyle = '#1c142e'; x.fillRect(a - k * 0.95, nP(0, y, z)[1], k * 1.9, k * 0.13); for (const q of [-0.8, -0.4, 0.4, 0.8]) { x.fillStyle = '#8a80a8'; x.fillRect(a + q * k - k * 0.05, nP(0, y + 0.2, z)[1], k * 0.1, k * 0.2); } }); x.fillStyle = lin(x, 0, 0, [[0, '#120c22'], [0.4, '#5a4a74'], [1, '#17102a']], a + s * k * 0.2 - k * 0.3, a + s * k * 0.2 + k * 0.3); x.beginPath(); x.roundRect(a - s * k * 0.5 - k * 0.28, nP(0, 7.7, z)[1], k * 0.56, k * 0.95, k * 0.12); x.fill(); };
+      const fil = (A, B, sag, w) => { x.strokeStyle = 'rgba(8,5,18,.95)'; x.lineWidth = w; x.beginPath(); x.moveTo(...A); x.quadraticCurveTo((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + sag, ...B); x.stroke(); };
+      pot(1, 34); pot(-1, 19); [0.8, 0.4, -0.4, -0.8].forEach(q => { fil(nP(-3.7 + q, 9.1, 7.6), nP(-3.7 + q, 9.1, 19), 22, 1); fil(nP(-3.7 + q, 9.1, 19), nP(3.7 + q, 9.1, 34), 10, 0.8); fil(nP(-3.7 + q, 9.1, 7.6), nP(-3.8 + q, 9.1, 4), 20, 1.4); }); pot(-1, 7.6); for (let i = 0; i < 3; i++) fil(nP(-3.7, 8.9 - i * 0.6, 7.6), nP(4.2, 10.2 - i * 0.8, 10), 30 + i * 8, 1.2);
+      // chaussée mouillée : la rue entière s'y renverse, étirée par l'eau
+      x.fillStyle = lin(x, vy, H, [[0, '#4a2258'], [0.12, '#231436'], [0.5, '#110c20'], [1, '#08070f']]); poly(x, [nP(-RUE, 0, 90), nP(RUE, 0, 90), nP(RUE, 0, 2), nP(-RUE, 0, 2)], x.fillStyle);
+      const k = x.canvas.width / W, inv = document.createElement('canvas'); inv.width = x.canvas.width; inv.height = x.canvas.height; const q = inv.getContext('2d'); q.setTransform(k, 0, 0, k, 0, 0); q.lineCap = q.lineJoin = 'round'; q.save(); q.translate(0, 2 * (vy + 2)); q.scale(1, -1); tour(q, cx, vy + 2, th); q.restore(); rue(q, -1);
+      x.save(); x.beginPath(); [nP(-RUE, 0, 90), nP(RUE, 0, 90), nP(RUE, 0, 2), nP(-RUE, 0, 2)].forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.clip();
+      for (let r = 1; r < H - vy; r += 2) { const u = r / (H - vy); [[-5, 0.34], [0, 0.4], [7, 0.3]].forEach(([o, a], j) => { x.globalAlpha = a * (1 - u * 0.35); const dx = sin(r * 0.7 + j) * (0.3 + u * 4) + sin(r * 0.21) * u * 5, sy = min(H - 3, max(vy, vy + r + o * (0.3 + u * 1.6))); x.drawImage(inv, 0, sy * k, inv.width, 2 * k, dx, vy + r, W, 2.3); }); } x.globalAlpha = 1;
+      x.fillStyle = lin(x, vy, H, [[0, 'rgba(8,6,16,0)'], [1, 'rgba(8,6,16,.5)']]); x.fillRect(0, vy, W, H - vy);
+      // marquage au sol : lignes de rive et passage piéton
+      [-3.1, 3.1].forEach(X => poly(x, [nP(X - 0.07, 0, 60), nP(X + 0.07, 0, 60), nP(X + 0.07, 0, 2), nP(X - 0.07, 0, 2)], 'rgba(255,232,190,.4)')); for (let X = -4; X < 4; X += 0.92) poly(x, [nP(X, 0, 4.3), nP(X + 0.46, 0, 4.3), nP(X + 0.46, 0, 2.75), nP(X, 0, 2.75)], 'rgba(226,228,255,.24)');
+      x.globalCompositeOperation = 'lighter'; for (let i = 0; i < 130; i++) { const z = 2.1 + d() ** 2 * 22, [a, b] = nP(d.r(-4, 4), 0, z), l = 60 / z; x.fillStyle = `rgba(${d.of(FLUO)},${d.r(0.08, 0.26)})`; x.fillRect(a, b, l * d.r(0.4, 1.8), max(0.6, l * 0.05)); } x.restore();
     });
+    // la tour respire, son feu rouge clignote
+    light(cx, vy - th * 0.42, th * 0.42, '255,130,70', 0.16 + 0.07 * sin(t * 0.8)); light(cx, vy + 2 - th, 9, '255,60,60', max(0, sin(t * 2.6)) ** 3); [[0.13, 0.17], [0.86, 0.15]].forEach(([a, b], i) => light(W * a, vy - H * b, 5, '255,70,70', max(0, sin(t * 1.9 + i * 2)) ** 4));
     // l'enseigne du ramen hésite, les autres vibrent à peine
-    NEON.forEach((n, i) => { const b = signBox(n), f = i === 1 && sin(t * 0.9) > 0.9 ? (sin(t * 40) > 0 ? 1 : 0) : 0.5 + 0.12 * sin(t * 3 + i * 2); light(b.x, b.y + b.l / 2, b.l * 0.75, n[4], 0.32 * f); });
-    // passants sous leur parapluie, qui s'éloignent dans la rue
-    for (let i = 0; i < 3; i++) {
-      const u = (t / 46 + i / 3) % 1, z = 1.15 + u * 3.6, s = 1.3 / z, x = cx + [-0.3, 0.24, 0.04][i] * W / z, y = vy + H * 0.13 * 1.55 / z, st = sin(t * 5.4 + i * 2) * 2.6, c = NEON[i][4]; g.globalAlpha = min(1, u * 9, (1 - u) * 6);
-      g.save(); g.translate(x, y - abs(st) * 0.4 * s); g.scale(s, s); g.fillStyle = '#07060f'; g.beginPath(); g.roundRect(-10, -58, 20, 40, 8); g.fill(); g.fillRect(-7 + st, -20, 5.5, 21); g.fillRect(1.5 - st, -20, 5.5, 21); disc(g, 0, -65, 7, '#07060f'); g.strokeStyle = '#1a1830'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(5, -44); g.lineTo(3, -92); g.stroke();
-      g.fillStyle = `rgba(${c},.3)`; g.strokeStyle = `rgba(${c},.85)`; g.lineWidth = 1.3; g.beginPath(); g.moveTo(-33, -70); g.quadraticCurveTo(-26, -98, 3, -100); g.quadraticCurveTo(32, -98, 39, -70); for (let k = 0; k < 5; k++) g.quadraticCurveTo(39 - (k + 0.5) * 14.4, -76, 39 - (k + 1) * 14.4, -70); g.fill(); g.stroke(); g.restore(); g.globalAlpha = 1;
-    }
+    NEON.forEach((n, i) => { const b = signBox(n), f = i === 1 && sin(t * 0.9) > 0.9 ? (sin(t * 40) > 0 ? 1 : 0) : 0.5 + 0.12 * sin(t * 3 + i * 2), s = sol(n[1]); light(b.x, b.y + b.l / 2, b.l * 0.75, FLUO[n[4]], 0.34 * f); light(b.x, 2 * s - b.y - b.l / 2, b.l * 0.6, FLUO[n[4]], 0.16 * f); });
+    // vapeur des cuisines
+    for (let i = 0; i < 9; i++) { const u = (t * 0.16 + i / 9) % 1, [a, b] = nP(i % 3 ? 3.5 : -3.5, 2.3 + u * 3.4, i % 3 ? 11.8 : 15.6); light(a + (i % 3 ? -1 : 1) * u * 24 + sin(t + i) * 5 * u + wind(t) * 9 * u, b, 11 + u * 30, '226,206,240', 0.26 * sin(u * PI)); }
+    // reflets qui filent dans les flaques
+    g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 30; i++) { const z = 2.3 + rnd(i) ** 2 * 16, [a, b] = nP((rnd(i + 7) - 0.5) * 7.4, 0, z), l = 74 / z, k = sin(t * (1 + rnd(i + 2)) + i * 2.3); if (k < 0.1) continue; g.globalAlpha = 0.34 * k; g.fillStyle = `rgb(${FLUO[i % 6]})`; g.fillRect(a - l / 2 + sin(t * 1.3 + i) * 3, b, l, max(0.7, l * 0.05)); } g.restore(); g.globalAlpha = 1;
+    // passants sous leur parapluie : deux s'éloignent, une arrive
+    [0, 1, 2].map(i => { const u = (t / [52, 60, 46][i] + i * 0.37) % 1; return [i, u, 5.4 + (i === 2 ? 1 - u : u) * 24]; }).sort((a, b) => b[2] - a[2]).forEach(([i, u, z]) => {
+      const X = [-1.5, 1.35, 0.1][i] + 0.2 * sin(u * 8 + i), k = W * 0.95 / z * 1.7 / 100, [a, b] = nP(X, 0, z), p = t * 5.6 + i * 2, st = sin(p) * 7, hop = abs(cos(p)) * 1.2; g.globalAlpha = min(1, u * 12, (1 - u) * 12);
+      const jambes = m => { g.strokeStyle = i === 1 ? '#1a1018' : '#0c0a18'; g.lineCap = 'round'; g.lineWidth = 7; g.beginPath(); g.moveTo(-4, -30); g.lineTo(-4 + st * 0.6, m); g.moveTo(4, -30); g.lineTo(4 - st * 0.6, m); g.stroke(); };
+      // reflet, puis la personne
+      g.save(); g.translate(a, b); g.scale(k, -k); const al = g.globalAlpha; g.globalAlpha = al * 0.3; jambes(-2); g.drawImage(passant(i), -50, -146, 100, 150); g.restore(); g.globalAlpha = al; g.save(); g.translate(a, b - hop * k); g.scale(k, k); jambes(-2); g.drawImage(passant(i), -50, -146, 100, 150); g.restore(); g.globalAlpha = 1;
+    });
   },
 };
 
@@ -596,8 +743,9 @@ export const fujisan = {
       const side = s => Array.from({ length: 41 }, (_, i) => { const v = i / 40; return [cx + s * (tw + (hw - tw) * v), base - ht * (1 - v) ** 1.75]; });
       const L = side(-1).reverse(), R = side(1), shape = () => { x.beginPath(); L.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.quadraticCurveTo(cx, base - ht + 5, ...R[0]); R.forEach(p => x.lineTo(...p)); x.closePath(); };
       x.save(); shape(); x.fillStyle = lin(x, base - ht, base, [[0, '#6e83ad'], [0.5, '#8496bd'], [1, '#c3c6d8']]); x.fill(); x.clip();
-      // neige : langues qui descendent dans les ravines
-      const sn = [[cx - W, base - ht - 20]]; for (let i = 0; i <= 90; i++) { const u = i / 90 * 2 - 1, q = abs(u); sn.push([cx + u * W * 0.5, base - ht + ht * (0.33 + 0.17 * sin(i * 1.9) * rnd(i) + (i % 2 ? 0.15 : -0.05) * (0.4 + rnd(i + 7)) + q * 0.42)]); } sn.push([cx + W, base - ht - 20]); poly(x, sn, lin(x, base - ht, base - ht * 0.45, [[0, '#ffffff'], [0.7, '#f1f5fc'], [1, '#d9e2f2']]));
+      // neige : pleine au sommet, puis des langues qui se fondent dans la roche le long des ravines
+      const FX = (u, v) => cx + u * (tw + (hw - tw) * v * 0.92), FY = v => base - ht * (1 - v) ** 1.75, bruit = u => 0.5 + 0.2 * sin(u * 6.3 + 1) + 0.17 * sin(u * 15.7 + 2.2) + 0.13 * sin(u * 37 + 0.6);
+      for (let i = 0; i < 230; i++) { const u = (i + d()) / 115 - 1, fin = 0.17 + 0.27 * bruit(u) + d.r(-0.05, 0.05), lg = d.r(0.022, 0.04), P = [], Q = []; for (let k = 0; k <= 12; k++) { const v = fin * k / 12, e = lg * (1 - (k / 12) ** 1.6) + 0.002, o = sin(k * 0.9 + i) * 0.003; P.push([FX(u - e + o, v), FY(v)]); Q.unshift([FX(u + e + o, v), FY(v)]); } poly(x, [...P, ...Q], lin(x, FY(0), FY(fin), [[0, '#ffffff'], [0.5, 'rgba(250,252,255,.92)'], [0.82, 'rgba(236,242,252,.5)'], [1, 'rgba(226,234,248,0)']])); }
       for (let i = 0; i < 90; i++) { const u = d.r(-1, 1), v0 = d.r(0.02, 0.5), v1 = v0 + d.r(0.08, 0.32), X = v => cx + u * (tw + (hw - tw) * v * 0.92), Y = v => base - ht * (1 - v) ** 1.75; line(x, [[X(v0), Y(v0)], [X((v0 + v1) / 2) + d.r(-2, 2), Y((v0 + v1) / 2)], [X(v1), Y(v1)]], u < 0.1 ? `rgba(86,108,160,${d.r(0.1, 0.32)})` : `rgba(255,232,220,${d.r(0.12, 0.4)})`, d.r(0.8, 3)); }
       // versant est dans la lumière du matin, ouest à l'ombre
       x.fillStyle = lin(x, 0, 0, [[0, 'rgba(70,92,150,.4)'], [0.46, 'rgba(80,100,156,.26)'], [0.56, 'rgba(255,214,196,.1)'], [1, 'rgba(255,196,160,.45)']], cx - hw * 0.8, cx + hw * 0.8); x.fillRect(0, 0, W, H); x.restore();

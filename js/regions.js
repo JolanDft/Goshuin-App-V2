@@ -1,5 +1,4 @@
-/* Styles des régions (un goshuin dans la région les débloque) : Biei (Hokkaido), Juhyo (Tohoku), Arashiyama (Kansai),
-   Tottori (Chugoku), Iya (Shikoku), Sakurajima (Kyushu). Kanto, Chubu et Okinawa gardent Neo Tokyo, Fuji-san et Okinawa (seasons.js).
+/* Biei (Hokkaido), Juhyo (Tohoku), Tottori (Chugoku) et Kintsugi (les 47 préfectures). Les autres régions sont dans scenes.js et scenes2.js.
    Comme paliers.js : le décor fixe est dessiné une seule fois, seul ce qui bouge est repeint à chaque image. */
 import { g, W, H, gust, cached, sprite } from './seasons.js';
 import { PREF_PATHS } from './japan-map.js';
@@ -102,61 +101,6 @@ export const juhyo = {
   },
 };
 
-/* ---------- Arashiyama : bambouseraie vue du sentier, en vraie perspective ---------- */
-// caméra à hauteur d'homme, les yeux un peu levés : le monde (X, hauteur, profondeur z) se projette vers le point de fuite
-const AR = () => ({ F: Math.min(W, H * 0.46) * 0.85, vx: W * 0.5, vy: H * 0.6, HC: 1.05 });
-const arP = (X, Y, z) => { const { F, vx, vy, HC } = AR(); return [vx + X * F / z, vy + (HC - Y) * F / z]; };
-const arLeaf = (x, px, py, l, a, col) => { x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = col; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(l * 0.5, -l * 0.15, l, 0); x.quadraticCurveTo(l * 0.5, l * 0.11, 0, 0); x.fill(); x.restore(); };
-export const arashiyama = {
-  max: 12,
-  spawn: (p, first) => Object.assign(p, { x: rr(0, W), y: first ? rr(0, H) : -10, l: rr(12, 19), vy: rr(18, 34), rot: rr(0, 6.3), vr: rr(-1.5, 1.5), flip: rr(0, 6.3), vf: rr(1.5, 3), c: `rgba(${120 + Math.random() * 50 | 0},${150 + Math.random() * 40 | 0},60,.9)` }),
-  update: (p, dt, t) => { p.y += p.vy * dt; p.x += (Math.sin(t * 0.7 + p.rot) * 12 + gust * 80) * dt; p.rot += p.vr * dt; p.flip += p.vf * dt; return p.y < H + 20; },
-  draw: p => { g.save(); g.translate(p.x, p.y); g.scale(Math.cos(p.flip), 1); arLeaf(g, -p.l / 2, 0, p.l, p.rot, p.c); g.restore(); },
-  back(t) {
-    const { F, vx, vy } = AR(), FOG = [236, 243, 218];
-    fond('ar', x => {
-      x.fillStyle = lin(x, 0, H, [[0, '#fbfdf0'], [0.5, '#e6f0d2'], [1, '#b9cf98']]); x.fillRect(0, 0, W, H);
-      glow(x, vx, H * 0.12, Math.max(W, H) * 0.38, '255,253,226', 1);
-      x.fillStyle = lin(x, vy, H, [[0, 'rgb(220,230,196)'], [0.3, '#9fb878'], [1, '#6d8c4e']]); x.fillRect(0, vy, W, H - vy);
-      const path = (hw, col) => { const a = arP(-hw, 0, 0.9), b = arP(hw, 0, 0.9); x.fillStyle = col; x.beginPath(); x.moveTo(vx, vy); x.lineTo(...b); x.lineTo(...a); x.fill(); };
-      path(1.25, lin(x, vy, H, [[0, 'rgb(232,228,206)'], [1, '#cdbd94']])); path(0.45, lin(x, vy, H, [[0, 'rgba(255,252,232,0)'], [1, 'rgba(255,250,226,.5)']]));
-      // ombres des bambous en travers du sentier, feuilles mortes
-      for (let k = 0; k < 26; k++) { const z = 1.1 + (k / 26) ** 2 * 30, a = arP(-1.25, 0, z), b = arP(1.25, 0, z), d = 0.12 * F / z * rr(0.3, 1); x.fillStyle = `rgba(80,90,50,${0.16 * Math.min(1, 6 / z)})`; x.beginPath(); x.moveTo(...a); x.lineTo(b[0], b[1] - d * 0.3); x.lineTo(b[0], b[1] + d * 0.3); x.lineTo(a[0], a[1] + d); x.fill(); }
-      for (let k = 0; k < 40; k++) { const z = rr(1.1, 12), q = arP(rr(-1.2, 1.2), 0, z); x.fillStyle = `rgba(${150 + R() * 40 | 0},${130 + R() * 30 | 0},70,.6)`; x.beginPath(); x.ellipse(q[0], q[1], 6 / z, 2 / z, R() * 3, 0, TAU); x.fill(); }
-      const S = [];
-      for (let i = 0; i < 900; i++) { const sd = R() < 0.5 ? -1 : 1, X = sd * (1.75 + R() ** 1.4 * 9), z = 1.5 + R() ** 1.7 * 70, [sx] = arP(X, 0, z); if (sx > -40 && sx < W + 40) S.push([X, z, rr(0.05, 0.085)]); }
-      S.push([-1.62, 2.4, 0.12], [-1.9, 1.7, 0.13], [1.7, 2.1, 0.12], [1.62, 3.1, 0.11], [-1.8, 3.6, 0.1], [1.95, 1.55, 0.14]);   // fûts qui encadrent l'image
-      S.sort((a, b) => b[1] - a[1]);
-      const fence = sd => { // palissade de branchages (shibagaki)
-        for (let k = 0; k < 260; k++) { const z = 1.15 + (k / 260) ** 2 * 60, [px, py] = arP(sd * 1.38, 0, z), top = arP(sd * 1.38, 0.95, z)[1], f = 1 - Math.exp(-z / 16); x.strokeStyle = `rgb(${[128 + R() * 30, 96 + R() * 24, 58 + R() * 16].map((v, i) => Math.round(v + (FOG[i] - v) * f))})`; x.lineWidth = Math.max(0.4, 9 / z); x.beginPath(); x.moveTo(px, py); x.lineTo(px + sd * 1.5 / z, top); x.stroke(); }
-        x.strokeStyle = 'rgba(72,52,30,.7)'; x.lineWidth = 1.4; x.beginPath(); for (let k = 0; k <= 40; k++) x.lineTo(...arP(sd * 1.38, 0.7, 1.15 + (k / 40) ** 2 * 60)); x.stroke();
-      };
-      let misted = false, fenced = false;
-      for (const [X, z, r] of S) {
-        if (!misted && z < 9) { misted = true; x.fillStyle = lin(x, vy - 160, vy + 30, [[0, 'rgba(246,250,230,0)'], [0.7, 'rgba(246,250,230,.75)'], [1, 'rgba(246,250,230,0)']]); x.fillRect(0, vy - 160, W, 190); }
-        if (!fenced && z < 4) { fenced = true; fence(-1); fence(1); }
-        const [px, yb] = arP(X, 0, z), w = 2 * r * F / z, fg = 1 - Math.exp(-z / 15), mix = c => c.map((v, i) => Math.round(v + (FOG[i] - v) * fg));
-        const dark = mix([30, 70, 28]), base = mix([66, 124, 48]), lite = mix([170, 210, 116]);
-        const xt = vx + (px - vx) * 0.86, wt = w * 0.92, q = x.createLinearGradient(px - w / 2, 0, px + w / 2, 0);
-        q.addColorStop(0, `rgb(${dark})`); q.addColorStop(0.3, `rgb(${base})`); q.addColorStop(0.7, `rgb(${lite})`); q.addColorStop(0.88, `rgb(${base})`); q.addColorStop(1, `rgb(${dark})`);
-        x.fillStyle = q; x.beginPath(); x.moveTo(px - w / 2, yb); x.lineTo(xt - wt / 2, -20); x.lineTo(xt + wt / 2, -20); x.lineTo(px + w / 2, yb); x.fill();
-        const gap = 0.42 * F / z * rr(0.9, 1.15);   // nœuds tous les ~40 cm
-        if (gap > 7) for (let y = yb - gap * rr(0.3, 1); y > -10; y -= gap * rr(0.92, 1.08)) { const xx = px + (xt - px) * (yb - y) / (yb + 20); x.fillStyle = `rgba(${mix([236, 244, 206])},.8)`; x.fillRect(xx - w / 2, y, w, Math.max(0.7, w * 0.06)); x.fillStyle = `rgba(${dark},.45)`; x.fillRect(xx - w / 2, y + Math.max(0.7, w * 0.06), w, Math.max(0.6, w * 0.09)); }
-      }
-    });
-    // rayons de soleil qui respirent
-    g.save(); g.globalCompositeOperation = 'lighter';
-    for (let k = 0; k < 9; k++) { const x0 = vx + (rnd(k) - 0.5) * 140, x1 = x0 + (x0 - vx) * 2.4 + (rnd(k + 9) - 0.5) * 60, w = 10 + rnd(k + 3) * 20; g.globalAlpha = 0.6 + 0.4 * Math.sin(t * 0.4 + k * 1.7); g.fillStyle = lin(g, 0, H, [[0, 'rgba(255,250,214,.17)'], [0.8, 'rgba(255,250,214,0)']]); g.beginPath(); g.moveTo(x0 - 4, 0); g.lineTo(x0 + 4, 0); g.lineTo(x1 + w, H); g.lineTo(x1 - w, H); g.fill(); }
-    // poussière dorée qui flotte dans la lumière
-    const d = halo('255,250,214');
-    for (let i = 0; i < 40; i++) { const y = (rnd(i) * H * 0.7 + H * 0.15 - t * (3 + rnd(i + 4) * 5)) % (H * 0.7); g.globalAlpha = 0.5 + 0.4 * Math.sin(t + i); g.drawImage(d, vx + (rnd(i + 2) - 0.5) * 260 + Math.sin(t * 0.3 + i) * 10 - 4, H * 0.15 + (y < 0 ? y + H * 0.7 : y) - 4, 8, 8); }
-    g.restore(); g.globalAlpha = 1;
-    // canopée en contre-jour, balancée par le vent
-    const c = cached('arC' + W + 'x' + H, x => { for (let i = 0; i < 600; i++) { const px = rr(-30, W + 30), dd = Math.abs(px - vx) / (W / 2), py = rr(-10, 30 + dd * dd * H * 0.32); arLeaf(x, px, py, rr(10, 26), rr(0, TAU), `rgba(${150 - dd * 90 | 0},${196 - dd * 70 | 0},${80 - dd * 40 | 0},${0.3 + dd * 0.6})`); } });
-    g.drawImage(c, Math.sin(t * 0.5) * 4 + gust * 14, Math.sin(t * 0.37) * 1.5, W, H);
-  },
-};
-
 /* ---------- Tottori : les dunes au crépuscule, au bord de la mer du Japon ---------- */
 function dune(x, yl, px, py, yr, lit, shade, rip) {
   const crest = () => { x.moveTo(-5, H); x.lineTo(-5, yl); x.quadraticCurveTo(px * 0.55, yl - (yl - py) * 0.25, px, py); x.quadraticCurveTo(px + (W - px) * 0.4, py + (yr - py) * 0.15, W + 5, yr); x.lineTo(W + 5, H); };
@@ -202,105 +146,6 @@ export const tottori = {
     twinkle(10, 300, 10, hz * 0.45, '255,255,255', 7, t);
     for (let i = 0; i < 26; i++) { g.globalAlpha = 0.2 + 0.35 * (0.5 + 0.5 * Math.sin(t * 2 + i * 1.7)); g.fillStyle = '#ffbe82'; g.fillRect(W * 0.3 + (rnd(i) - 0.5) * 110 + Math.sin(t * 0.6 + i) * 4, hz + 2 + rnd(i + 5) * 26, 6 + rnd(i + 8) * 18, 1); }
     g.globalAlpha = 1;
-  },
-};
-
-/* ---------- Iya : la gorge dans la brume, le pont de lianes, la rivière émeraude ---------- */
-const maple = col => sprite('rgM' + col, 24, 24, x => { x.translate(12, 12); x.fillStyle = col; x.beginPath(); for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * 0.5, l = 10 * (1 - Math.abs(k - 3) * 0.14); x.lineTo(Math.cos(a - 0.14) * l * 0.35, Math.sin(a - 0.14) * l * 0.35); x.lineTo(Math.cos(a) * l, Math.sin(a) * l); x.lineTo(Math.cos(a + 0.14) * l * 0.35, Math.sin(a + 0.14) * l * 0.35); } x.lineTo(0, 3); x.fill(); x.strokeStyle = col; x.lineWidth = 0.8; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, 7); x.stroke(); });
-const MAPLES = ['#d8432c', '#e8603a', '#c8302a', '#f08040'];
-export const iya = {
-  max: 10,
-  spawn: (p, first) => Object.assign(p, { x: rr(W * 0.4, W + 20), y: first ? rr(0, H) : rr(-20, 60), s: rr(0.5, 0.9), vy: rr(20, 34), rot: rr(0, 6.3), vr: rr(-1.6, 1.6), flip: rr(0, 6.3), vf: rr(1.5, 3), c: MAPLES[Math.random() * 4 | 0] }),
-  update: (p, dt, t) => { p.y += p.vy * dt; p.x += (-10 + Math.sin(t * 0.8 + p.rot) * 16 + gust * 90) * dt; p.rot += p.vr * dt; p.flip += p.vf * dt; return p.y < H + 20 && p.x > -30; },
-  draw: p => { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(Math.cos(p.flip) * p.s, p.s); g.drawImage(maple(p.c), -12, -12, 24, 24); g.restore(); },
-  back(t) {
-    fond('iy', x => {
-      x.fillStyle = lin(x, 0, H, [[0, '#dfeef0'], [0.5, '#eef4ec'], [1, '#cfe2d6']]); x.fillRect(0, 0, W, H);
-      glow(x, W * 0.7, H * 0.12, 220, '255,250,230', 0.8);
-      // crêtes en couches, de plus en plus nettes vers l'avant
-      ['#c3d8d6', '#a8c8bf', '#86b0a2', '#5f9381', '#3f735f'].forEach((c, i) => { ridge(x, H * (0.26 + i * 0.07), 60 + i * 10, 3 + i, i * 1.7, c); x.fillStyle = lin(x, H * (0.22 + i * 0.07), H * (0.36 + i * 0.07), [[0, 'rgba(240,246,242,0)'], [0.7, 'rgba(240,246,242,.7)'], [1, 'rgba(240,246,242,0)']]); x.fillRect(0, H * (0.22 + i * 0.07), W, H * 0.14); });
-      // parois de la gorge et rivière
-      x.fillStyle = '#2f5e4a'; x.beginPath(); x.moveTo(0, H * 0.52); x.lineTo(W * 0.38, H * 0.82); x.lineTo(0, H); x.fill(); x.beginPath(); x.moveTo(W, H * 0.5); x.lineTo(W * 0.6, H * 0.82); x.lineTo(W, H); x.fill();
-      x.fillStyle = lin(x, H * 0.78, H, [[0, '#3fb8a2'], [1, '#1d8a7c']]); x.beginPath(); x.moveTo(W * 0.38, H * 0.82); x.lineTo(W * 0.6, H * 0.82); x.lineTo(W * 0.75, H); x.lineTo(W * 0.2, H); x.fill();
-      for (let i = 0; i < 7; i++) { x.fillStyle = '#e8e4d8'; x.beginPath(); x.ellipse(W * (0.3 + R() * 0.4), H * (0.86 + R() * 0.12), rr(6, 16), rr(3, 6), 0, 0, TAU); x.fill(); }
-      // cèdres : le pied toujours sous la crête de la paroi
-      const cedar = (px, py, h, c) => { x.fillStyle = '#2a2a1e'; x.fillRect(px - h * 0.025, py - h * 0.12, h * 0.05, h * 0.14); for (let k = 0; k < 4; k++) { const ty = py - h * 0.1 - k * h * 0.22, tw = h * (0.2 - k * 0.04); x.fillStyle = c; x.beginPath(); x.moveTo(px, ty - h * 0.36); x.lineTo(px + tw, ty); x.lineTo(px - tw, ty); x.fill(); x.fillStyle = 'rgba(120,170,140,.25)'; x.beginPath(); x.moveTo(px, ty - h * 0.36); x.lineTo(px + tw, ty); x.lineTo(px + tw * 0.35, ty); x.fill(); } };
-      const trees = [];
-      for (let i = 0; i < 90; i++) { const sd = i % 2, u = rr(0.03, 0.95), px = sd ? W - u * W * 0.4 : u * W * 0.38, top = sd ? H * 0.5 + u * H * 0.32 : H * 0.52 + u * H * 0.3; trees.push([px, top + rr(6, 26 + (1 - u) * 120)]); }
-      trees.sort((a, b) => a[1] - b[1]).forEach(([px, py]) => { const d = (py - H * 0.5) / (H * 0.5); cedar(px, py, rr(26, 44) * (0.8 + d * 0.6), d < 0.3 ? '#2c5a46' : '#1d4433'); });
-      // pont de lianes : chaînette, planches, garde-corps
-      const x0 = W * 0.06, x1 = W * 0.94, y0 = H * 0.6, sag = 46, cat = u => y0 + sag * 4 * u * (1 - u);
-      x.strokeStyle = '#6b5434'; x.lineWidth = 3;
-      [0, 1].forEach(k => { x.beginPath(); for (let i = 0; i <= 40; i++) { const u = i / 40; x.lineTo(x0 + (x1 - x0) * u, cat(u) - 34 + k * 14 + (k ? 0 : -6 * 4 * u * (1 - u))); } x.stroke(); });
-      for (let i = 0; i <= 44; i++) { const u = i / 44, px = x0 + (x1 - x0) * u; x.strokeStyle = '#7a6040'; x.lineWidth = 1; x.beginPath(); x.moveTo(px, cat(u)); x.lineTo(px + 2, cat(u) - 40); x.stroke(); x.strokeStyle = '#5a4428'; x.lineWidth = 4; x.beginPath(); x.moveTo(px - 1.5, cat(u)); x.lineTo(px + 1.5, cat(u) + 1); x.stroke(); }
-      x.strokeStyle = '#4e3a22'; x.lineWidth = 2.5; x.beginPath(); for (let i = 0; i <= 40; i++) { const u = i / 40; x.lineTo(x0 + (x1 - x0) * u, cat(u) + 2); } x.stroke();
-      x.strokeStyle = 'rgba(90,110,60,.8)'; x.lineWidth = 1; for (let i = 0; i < 18; i++) { const u = R(), px = x0 + (x1 - x0) * u, py = cat(u); x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + 3, py + 10, px + rr(-2, 4), py + rr(10, 24)); x.stroke(); }
-      // pèlerin en blanc au chapeau conique
-      { const u = 0.42, px = x0 + (x1 - x0) * u, py = cat(u); x.fillStyle = '#fbfaf4'; x.beginPath(); x.moveTo(px - 5, py); x.lineTo(px - 3, py - 18); x.lineTo(px + 3, py - 18); x.lineTo(px + 5, py); x.fill(); x.fillStyle = '#d9c48c'; x.beginPath(); x.moveTo(px - 9, py - 19); x.lineTo(px, py - 27); x.lineTo(px + 9, py - 19); x.fill(); x.strokeStyle = '#6b5434'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(px + 7, py - 2); x.lineTo(px + 9, py - 22); x.stroke(); }
-      // branche d'érable en haut à droite
-      x.strokeStyle = '#3a2a22'; x.lineWidth = 3; x.beginPath(); x.moveTo(W + 5, 8); x.quadraticCurveTo(W - 70, 30, W - 150, 20); x.stroke(); x.lineWidth = 1.5; x.beginPath(); x.moveTo(W - 60, 26); x.quadraticCurveTo(W - 90, 60, W - 110, 90); x.stroke();
-      for (let i = 0; i < 110; i++) { const a = R(), px = W + 5 - a * 160 + rr(-14, 14), py = 20 + Math.sin(a * 3) * 10 + rr(-12, 40) * (a < 0.6 ? 1 : 0.7); x.save(); x.translate(px, py); x.rotate(R() * 6); x.globalAlpha = 0.7 + R() * 0.3; const L = rr(6, 10) / 10; x.scale(L, L); x.drawImage(maple(MAPLES[R() * 4 | 0]), -12, -12, 24, 24); x.restore(); }
-    });
-    // rides de la rivière qui descendent
-    g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1.2;
-    for (let i = 0; i < 14; i++) { const f = ((i / 14) + t * 0.05) % 1, y = H * 0.83 + f * H * 0.17, px = W * 0.48 + (rnd(i) - 0.5) * 60 * (1 + f), s = 1 + f; g.globalAlpha = Math.sin(f * Math.PI); g.beginPath(); g.moveTo(px - 10 * s, y); g.quadraticCurveTo(px, y - 3, px + 12 * s, y); g.stroke(); }
-    // bancs de brume qui traversent la vallée
-    for (let i = 0; i < 6; i++) { const y = H * (0.3 + i * 0.09), sp = 6 + rnd(i) * 6, px = ((rnd(i + 3) * (W + 400) + t * sp) % (W + 400)) - 200; g.globalAlpha = 1; g.fillStyle = lin(g, y - 20, y + 20, [[0, 'rgba(255,255,255,0)'], [0.5, 'rgba(255,255,255,.55)'], [1, 'rgba(255,255,255,0)']]); g.beginPath(); g.ellipse(px, y, 180, 18, 0, 0, TAU); g.fill(); }
-    g.globalAlpha = 1;
-  },
-};
-
-/* ---------- Sakurajima : le volcan en éruption, la nuit, au-dessus de la baie de Kagoshima ---------- */
-const SK = () => ({ bay: H * 0.56, vx: W * 0.52 });
-let bolt = null, nextBolt = 0;
-export const sakurajima = {
-  // projections de lave : partent du cratère et retombent sur les flancs
-  max: 26,
-  spawn: (p, first) => { const { bay, vx } = SK(), a = -Math.PI / 2 + rr(-0.8, 0.8), v = rr(70, 190); return Object.assign(p, { x: vx + rr(-6, 6), y: bay - 134, vx: Math.cos(a) * v * 0.5, vy: Math.sin(a) * v, t: first ? rr(0, 2) : 0, life: rr(1.4, 2.6), c: Math.random() < 0.5 ? '255,210,110' : '255,120,50' }); },
-  update: (p, dt) => { p.t += dt; p.vy += 140 * dt; p.x += (p.vx + gust * 30) * dt; p.y += p.vy * dt; return p.t < p.life; },
-  draw: p => { const a = 1 - p.t / p.life; g.strokeStyle = `rgba(${p.c},${a})`; g.lineWidth = 1.6; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); g.stroke(); },
-  back(t) {
-    const { bay, vx } = SK();
-    fond('sk', x => {
-      x.fillStyle = lin(x, 0, bay, [[0, '#06040e'], [0.5, '#1e0c20'], [0.85, '#4a1424'], [1, '#6a2026']]); x.fillRect(0, 0, W, bay);
-      for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(255,255,255,${rr(0.1, 0.6)})`; x.beginPath(); x.arc(rr(0, W), rr(0, H * 0.2), rr(0.3, 1), 0, TAU); x.fill(); }
-      // panache de cendre, éclairé par-dessous
-      for (let i = 0; i < 90; i++) { const u = R(), y = bay - 120 - u * 420, px = vx + Math.sin(u * 4) * 40 * u + rr(-1, 1) * (30 + u * 110), r = 24 + u * 60 * R() + 12, lit = Math.max(0, 1 - u * 1.8);
-        const q = x.createRadialGradient(px - r * 0.2, y - r * 0.3, r * 0.1, px, y, r); q.addColorStop(0, `rgba(${90 + lit * 140 | 0},${70 + lit * 50 | 0},${80 - lit * 30 | 0},.5)`); q.addColorStop(1, `rgba(${40 + lit * 80 | 0},${26 + lit * 20 | 0},36,0)`); x.fillStyle = q; x.beginPath(); x.arc(px, y, r, 0, TAU); x.fill(); }
-      // le massif à deux sommets et ses coulées
-      x.fillStyle = lin(x, bay - 140, bay, [[0, '#2a1218'], [1, '#120a10']]); x.beginPath(); x.moveTo(-10, bay); x.quadraticCurveTo(W * 0.2, bay - 40, vx - 46, bay - 120); x.lineTo(vx - 20, bay - 132); x.lineTo(vx + 8, bay - 126); x.lineTo(vx + 30, bay - 138); x.quadraticCurveTo(W * 0.8, bay - 50, W + 10, bay - 10); x.lineTo(W + 10, bay); x.fill();
-      x.save(); x.globalCompositeOperation = 'lighter';
-      [[vx - 18, 1], [vx + 22, -1], [vx + 4, 0.2]].forEach(([px, d]) => { x.strokeStyle = 'rgba(255,90,30,.85)'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(px, bay - 128); let X = px, Y = bay - 128; for (let i = 0; i < 9; i++) { X += d * rr(2, 9) + rr(-3, 3); Y += rr(6, 12); x.lineTo(X, Y); } x.stroke(); });
-      x.restore();
-      // baie
-      x.fillStyle = lin(x, bay, H, [[0, '#2a1016'], [0.4, '#120a14'], [1, '#06040a']]); x.fillRect(0, bay, W, H - bay);
-      // ferry illuminé
-      { const px = W * 0.24, py = bay + 70; x.fillStyle = '#0c0810'; x.beginPath(); x.moveTo(px - 40, py); x.lineTo(px + 44, py); x.lineTo(px + 36, py + 9); x.lineTo(px - 34, py + 9); x.fill(); x.fillRect(px - 24, py - 10, 46, 10); x.fillRect(px - 8, py - 18, 20, 8); x.fillStyle = '#ffd88a'; for (let k = 0; k < 9; k++) x.fillRect(px - 20 + k * 5, py - 7, 2.5, 2.5); glow(x, px, py - 4, 40, '255,200,120', 0.3); x.fillStyle = 'rgba(255,200,120,.35)'; for (let k = 0; k < 10; k++) x.fillRect(px - 20 + k * 5, py + 12 + k % 3 * 4, 2, 14); }
-      // quai de Kagoshima : lumières de la ville, palmiers bordés de lueur
-      x.fillStyle = '#050308'; x.beginPath(); x.moveTo(0, H); x.lineTo(0, H * 0.86); for (let i = 0; i <= 20; i++) x.lineTo(i * W / 20, H * 0.86 - (i % 3 ? 8 : 20) - (i % 5 ? 0 : 14)); x.lineTo(W, H); x.fill();
-      for (let i = 0; i < 70; i++) { x.fillStyle = ['#ffd27a', '#ffffff', '#ffb066'][i % 3]; x.globalAlpha = rr(0.4, 1); x.fillRect(rr(0, W), H * 0.86 - rr(-4, 24) + 10, 1.6, 1.6); } x.globalAlpha = 1;
-      const palm = (px, py, h) => { x.strokeStyle = '#030206'; x.lineWidth = 3; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + 6, py - h * 0.5, px + 3, py - h); x.stroke(); x.fillStyle = '#030206'; for (let k = 0; k < 7; k++) { x.save(); x.translate(px + 3, py - h); x.rotate(-Math.PI / 2 + (k - 3) * 0.5); x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(18, -6, 34, 8); x.quadraticCurveTo(18, 0, 0, 0); x.fill(); x.restore(); } };
-      x.save(); x.shadowColor = 'rgba(255,110,50,.55)'; x.shadowBlur = 6; palm(W * 0.82, H, 150); palm(W * 0.93, H, 120); palm(W * 0.06, H, 110); x.restore();
-    });
-    // le cratère pulse
-    const k = 0.75 + 0.25 * Math.sin(t * 2.2) * Math.sin(t * 0.7 + 1);
-    g.save(); g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = 0.55 * k; g.drawImage(halo('255,110,40'), vx - 150, bay - 280, 300, 300);
-    g.globalAlpha = 0.7 * k; g.drawImage(halo('255,220,140'), vx - 45, bay - 175, 90, 90);
-    // reflets de la lave sur la baie
-    for (let i = 0; i < 50; i++) { const y = bay + 2 + rnd(i) * 200, w = 8 + rnd(i + 3) * 32; g.globalAlpha = (0.15 + 0.35 * (0.5 + 0.5 * Math.sin(t * 1.8 + i))) * (1 - (y - bay) / 220) * k; g.fillStyle = '#ff8a3a'; g.fillRect(vx + (rnd(i + 6) - 0.5) * 100 + Math.sin(t * 0.7 + i) * 4 - w / 2, y, w, 1.4); }
-    // éclairs volcaniques, de temps en temps, dans le panache
-    if (!nextBolt) nextBolt = t + rr(2, 5);
-    if (t > nextBolt && !bolt) { const pts = []; let px = vx + rr(-30, 20), py = bay - rr(160, 220); pts.push([px, py]); for (let i = 0; i < 12; i++) { px += rr(-14, 14); py -= rr(6, 18); pts.push([px, py]); } bolt = { pts, t }; nextBolt = t + rr(4, 9); }
-    if (bolt) {
-      const e = t - bolt.t, on = e < 0.35 && (e < 0.08 || (e > 0.14 && e < 0.22) || e > 0.28);
-      if (on) { g.globalAlpha = 0.35; g.drawImage(halo('200,170,255'), bolt.pts[6][0] - 160, bolt.pts[6][1] - 160, 320, 320); g.globalAlpha = 0.9; g.strokeStyle = '#f4ecff'; g.lineWidth = 1.5; g.beginPath(); bolt.pts.forEach(q => g.lineTo(...q)); g.stroke(); }
-      if (e > 0.4) bolt = null;
-    }
-    g.restore(); g.globalAlpha = 1;
-    // cendre fine qui tombe
-    g.fillStyle = 'rgba(200,160,150,.35)';
-    for (let i = 0; i < 40; i++) g.fillRect((rnd(i) * W + Math.sin(t * 0.3 + i) * 10 + gust * 40) % W, (rnd(i + 1) * H + t * (8 + rnd(i + 2) * 10)) % H, 1.6, 1.6);
   },
 };
 
