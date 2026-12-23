@@ -24,35 +24,108 @@ const snow = (vy, vx, r0, r1) => ({
   draw: p => { g.globalAlpha = p.a; g.drawImage(flake(p.r), p.x - 8, p.y - 8, 16, 16); g.globalAlpha = 1; },
 });
 
-/* ---------- Biei : collines enneigées à l'aube, poudre de diamant ---------- */
+/* ---------- Biei : l'aube sur les collines enneigées de Hokkaido, au pied du Tokachi ---------- */
 export { fond, lin, glow, ridge, spark, halo, twinkle, rr, rnd };   // outils repris par scenes.js
+// hauteur d'une crête en un point : même courbe que ridge()
+const crete = (y, amp, fq, ph) => px => { const u = (px + 5) / (W + 10); return y - amp * (Math.sin(u * fq + ph) * 0.55 + Math.sin(u * fq * 2.3 + ph * 1.7) * 0.3 + Math.sin(u * fq * 5.1 + ph * 0.3) * 0.15); };
+const flou = (x, cx, cy, r, k, col, a, rot = 0) => { x.save(); x.translate(cx, cy); x.rotate(rot); x.scale(1, k); glow(x, 0, 0, r, col, a); x.restore(); };
+// colline : flancs roses côté soleil, creux bleus, sillons des champs sous la neige, grain de poudreuse
+function colline(x, d, [y, amp, fq, ph], top, side, sillons = 0) {
+  const h = crete(y, amp, fq, ph); x.save(); ridge(x, y, amp, fq, ph, lin(x, y - amp, y + 130, [[0, top], [1, side]])); x.clip();
+  for (let i = 0; i < 9; i++) { const a = d() * W; flou(x, a, h(a) + d.r(26, 120), d.r(70, 150), 0.2, '142,160,222', 0.34, d.r(-0.22, 0.1)); }
+  for (let i = 0; i < 6; i++) { const a = d() * W * 0.8; flou(x, a, h(a) + d.r(4, 60), d.r(60, 120), 0.16, '255,226,214', 0.6, d.r(-0.2, 0.05)); }
+  for (let i = 0; i < sillons; i++) { const a = (i + 0.5) / sillons * W * 1.3 - W * 0.1, b = h(a); x.strokeStyle = 'rgba(126,146,212,.2)'; x.lineWidth = 1.1; x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a - 14 + (a - W * 0.6) * 0.3, b + 50, (a - W * 0.6) * 2.3 + W * 0.5, b + 150); x.stroke(); }
+  for (let i = 0; i < 260; i++) { const a = d() * W, u = d(); x.fillStyle = d() < 0.6 ? 'rgba(255,255,255,.85)' : 'rgba(132,150,214,.32)'; x.fillRect(a, h(a) + 3 + u * u * 150, d.r(0.6, 1.4), d.r(0.6, 1.1)); }
+  x.restore(); line(x, Array.from({ length: 61 }, (_, i) => { const a = i / 60 * (W + 10) - 5; return [a, h(a) + 0.4]; }), 'rgba(255,250,246,.9)', 1.3); return h;
+}
+// sapin chargé de neige : chaque branche ploie, sa neige est rose côté soleil, bleue dans l'ombre
+const sapin = () => sprite('biSap', 190, 250, x => {
+  const d = dice(77), cx = 95, by = 238; x.fillStyle = lin(x, 0, 0, [[0, '#7a5a5e'], [1, '#40344e']], cx - 5, cx + 5); x.fillRect(cx - 4.5, by - 26, 9, 28);
+  const branche = (y, s, len, th) => {
+    const X = u => cx + s * len * u, Y = u => y + len * 0.34 * u ** 1.6, n = 9; x.fillStyle = lin(x, y - th, y + len * 0.4 + th, [[0, s < 0 ? '#4c6590' : '#3a4d7c'], [1, s < 0 ? '#2c3f68' : '#222f58']]);
+    x.beginPath(); x.moveTo(cx, y - th * 0.6); for (let i = 1; i <= n; i++) x.lineTo(X(i / n), Y(i / n)); for (let i = n; i >= 0; i--) { x.lineTo(X(i / n - 0.04), Y(i / n) + th * (1.05 - i / n * 0.6) * (i % 2 ? 1.15 : 0.55)); } x.fill();
+    for (let i = 0; i < 8; i++) { const u = (i + 0.4) / 8, r = th * (0.62 - u * 0.3) * d.r(0.8, 1.2); oval(x, X(u), Y(u) + r * 0.2, len * 0.085 + 2, r, s < 0 ? '#dcd4ea' : '#a9b6e0', s * 0.3 * u); oval(x, X(u) - 1, Y(u) - r * 0.32, len * 0.075 + 1.6, r * 0.72, s < 0 ? '#fff4ef' : '#d9e1f7', s * 0.3 * u); }
+  };
+  for (let k = 0; k < 15; k++) { const u = k / 15, w = 80 * (1 - u) ** 0.86 + 5, y = by - 34 - u * 188, th = 13 * (1 - u * 0.62); for (const [f, o] of [[1, 0], [0.7, 5], [0.4, 9]]) for (const s of [1, -1]) branche(y + o * (1 - u) + d.r(-2, 2), s, w * f * d.r(0.88, 1.06), th * (0.8 + (1 - f) * 0.3)); }
+  // branches tournées vers nous : elles cassent la symétrie
+  for (let k = 0; k < 70; k++) { const u = k / 70, r = 9 * (1 - u) ** 0.8 * d.r(0.7, 1.15) + 2, a = cx + d.r(-1, 1) * 34 * (1 - u), y = by - 26 - u * 190; oval(x, a, y + r * 0.42, r * 0.96, r * 0.46, a < cx ? '#8f94c0' : '#7f8fc2'); oval(x, a, y + r * 0.22, r * 1.02, r * 0.5, a < cx ? '#d9d3ea' : '#b4c0e6'); oval(x, a - r * 0.1, y, r * 0.9, r * 0.4, a < cx + 3 ? '#fff5f0' : '#e3e9fa'); }
+  oval(x, cx, 13, 3.4, 8, '#fff6f2');
+});
+// mélèze d'hiver : fines branches givrées
+const meleze = k => sprite('biMel' + k, 46, 96, x => {
+  const d = dice(90 + k), t = d.r(-1.5, 1.5); line(x, [[23, 94], [23 + t, 6]], '#6f6a92', 1.7);
+  for (let i = 0; i < 46; i++) { const u = i / 46, y = 86 - u * 78, s = i % 2 ? 1 : -1, l = (15 * (1 - u) ** 0.8 + 2.5) * d.r(0.7, 1.15), b = y + l * d.r(-0.1, 0.32), a = 23 + t * u; line(x, [[a, y], [a + s * l * 0.5, y - 1], [a + s * l, b]], s < 0 ? '#9a92b8' : '#77779f', 0.9); line(x, [[a + s * l * 0.2, y - 1.3], [a + s * l * 0.95, b - 1]], s < 0 ? 'rgba(255,240,238,.95)' : 'rgba(214,222,246,.9)', 1.1); }
+});
+// la ferme : grange au toit rouge brisé, maison accolée, neige sur les toits
+function ferme(x, cx, y, s) {
+  const P = l => l.map(([a, b]) => [cx + a * s, y + b * s]); flou(x, cx + 34 * s, y + 6 * s, 74 * s, 0.13, '96,112,186', 0.75, 0.06);
+  poly(x, P([[8, -21], [50, -21], [50, 2], [8, 2]]), '#e9d9d6'); poly(x, P([[4, -20], [14, -36], [48, -36], [54, -20]]), '#a92f42'); poly(x, P([[9, -27], [15, -38], [47, -38], [51.5, -27], [44, -24.5], [35, -27], [24, -24], [15, -26.5]]), '#f4f0fa'); poly(x, P([[36, -50], [41, -50], [41, -36], [36, -36]]), '#7c4a50'); poly(x, P([[35, -52], [42, -52], [42, -49], [35, -49]]), '#fff');
+  poly(x, P([[-24, 2], [-24, -18], [-19, -32], [-6, -42], [7, -32], [12, -18], [12, 2]]), '#f6e8e2'); for (let i = -20; i < 12; i += 4) line(x, P([[i, 1], [i, -18]]), 'rgba(150,110,120,.22)', 0.6);
+  line(x, P([[-27, -16], [-21, -33], [-6, -44.5], [9, -33], [15, -16]]), '#c23a4c', 4.4 * s); line(x, P([[-22.5, -34], [-6, -46.5], [10, -34.5]]), '#ffffff', 3.6 * s);
+  poly(x, P([[-12, 2], [-12, -12], [0, -12], [0, 2]]), '#b03a48'); line(x, P([[-12, 1], [0, -12]]), '#f6e8e2', 0.9 * s); line(x, P([[0, 1], [-12, -12]]), '#f6e8e2', 0.9 * s);
+  [[-6, -26], [20, -11], [32, -11], [43, -11]].forEach(([a, b]) => { glow(x, cx + a * s, y + b * s, 13 * s, '255,190,100', 0.75); x.fillStyle = '#ffdf96'; x.fillRect(cx + (a - 2.6) * s, y + (b - 3) * s, 5.2 * s, 6 * s); x.fillStyle = '#8a5a56'; x.fillRect(cx + (a - 0.35) * s, y + (b - 3) * s, 0.7 * s, 6 * s); });
+  flou(x, cx + 10 * s, y + 3 * s, 46 * s, 0.1, '255,255,255', 1);
+}
+// renard roux qui trotte vers la droite ; m : allure (0 = arrêté, il écoute)
+function renard(px, py, t, m) {
+  const c = Math.sin(t * 9) * m, b = Math.abs(Math.sin(t * 9)) * 1.3 * m; g.save(); g.translate(px, py - b); g.scale(0.92, 0.92);
+  g.lineCap = 'round'; g.lineWidth = 2.5; [[-8, c, '#8f4524'], [7, -c, '#8f4524'], [-6, -c, '#d9743a'], [9, c, '#d9743a']].forEach(([a, k, o]) => { g.strokeStyle = o; g.beginPath(); g.moveTo(a, -10); g.lineTo(a + k * 2.4, -5); g.stroke(); g.strokeStyle = '#33232c'; g.beginPath(); g.moveTo(a + k * 2.4, -5); g.lineTo(a + k * 5, b * 0.8); g.stroke(); });
+  g.save(); g.translate(-11, -13); g.rotate(-0.12 + Math.sin(t * 3) * 0.1); g.fillStyle = '#d06a32'; g.beginPath(); g.moveTo(2, -2); g.bezierCurveTo(-8, -9, -20, -7, -25, 1); g.bezierCurveTo(-18, 6, -7, 6, 2, 3); g.fill(); g.fillStyle = '#fff6ee'; g.beginPath(); g.moveTo(-25, 1); g.quadraticCurveTo(-22, -5, -17, -5.4); g.quadraticCurveTo(-19, 0, -16, 4.2); g.quadraticCurveTo(-21, 4, -25, 1); g.fill(); g.restore();
+  g.fillStyle = '#e07c3e'; g.beginPath(); g.moveTo(-13, -14); g.bezierCurveTo(-8, -19, 4, -18, 10, -18.5); g.bezierCurveTo(14, -16, 13, -9, 9, -8); g.bezierCurveTo(2, -7.5, -6, -7, -11, -8); g.bezierCurveTo(-14, -10, -14, -12, -13, -14); g.fill(); g.fillStyle = '#fff4ea'; g.beginPath(); g.moveTo(12, -15); g.quadraticCurveTo(14, -8, 7, -7.6); g.quadraticCurveTo(9, -12, 12, -15); g.fill();
+  g.translate(13, -19); g.rotate(m > 0.5 ? 0 : -0.22); g.fillStyle = '#e07c3e'; g.beginPath(); g.moveTo(-5, 3); g.quadraticCurveTo(-5, -5, 1, -5); g.quadraticCurveTo(6, -4, 12, 1.4); g.quadraticCurveTo(6, 5, 0, 5); g.fill(); g.fillStyle = '#fff4ea'; g.beginPath(); g.moveTo(1, 5); g.quadraticCurveTo(4, 1.4, 12, 1.4); g.quadraticCurveTo(7, 5, 1, 5); g.fill();
+  [[-3.4, 0], [1, 1]].forEach(([a, k]) => { g.fillStyle = k ? '#e07c3e' : '#a9532a'; g.beginPath(); g.moveTo(a - 1.8, -3.4); g.lineTo(a - 0.6, -11); g.lineTo(a + 3, -4.4); g.fill(); g.fillStyle = '#33232c'; g.beginPath(); g.moveTo(a - 1.1, -7.6); g.lineTo(a - 0.6, -11); g.lineTo(a + 1, -7.8); g.fill(); });
+  g.fillStyle = '#2a1c26'; g.beginPath(); g.arc(12, 1.2, 1.3, 0, TAU); g.arc(4.6, -1, 0.95, 0, TAU); g.fill(); g.restore();
+}
+const BI = () => ({ h1: [H * 0.585, 22, 3, 0.4], h2: [H * 0.655, 28, 2.4, 2.2], h3: [H * 0.755, 34, 2, 4.2], h4: [H * 0.9, 30, 1.6, 1] });
 export const biei = {
-  max: 50, ...snow(26, -6, 1, 3),
+  max: 54, ...snow(24, -6, 1, 3),
   back(t) {
-    fond('bi', x => {
-      x.fillStyle = lin(x, 0, H * 0.62, [[0, '#9fb0dc'], [0.45, '#d9c6e4'], [0.8, '#f7d9dc'], [1, '#ffe8d6']]); x.fillRect(0, 0, W, H);
-      glow(x, W * 0.3, H * 0.5, 260, '255,226,200', 0.55); glow(x, W * 0.3, H * 0.5, 60, '255,246,230', 0.9);
-      // chaîne du Tokachi, neige rosée sur les crêtes
-      ridge(x, H * 0.5, 55, 4, 1.2, lin(x, H * 0.5 - 60, H * 0.53, [[0, '#fbeef1'], [0.45, '#ddd0e8'], [1, '#b4aed4']]));
-      ridge(x, H * 0.52, 38, 6, 3.1, lin(x, H * 0.52 - 40, H * 0.55, [[0, '#fff6f5'], [1, '#c7c0de']]));
-      x.fillStyle = lin(x, H * 0.48, H * 0.58, [[0, 'rgba(255,236,236,0)'], [1, 'rgba(255,240,240,.9)']]); x.fillRect(0, H * 0.48, W, H * 0.1);
-      // collines : sommet éclairé rose, flanc ombré bleu
-      const hill = (y, amp, fq, ph, top, side) => ridge(x, y, amp, fq, ph, lin(x, y - amp, y + 120, [[0, top], [1, side]]));
-      hill(H * 0.6, 26, 3, 0.4, '#fff4f2', '#dcdcef');
-      for (let i = 0; i < 26; i++) { const px = W * 0.52 + i * 6.5, py = H * 0.585 - Math.sin(i * 0.3) * 6, h = rr(16, 26); x.fillStyle = 'rgba(70,72,110,.75)'; x.beginPath(); x.moveTo(px, py - h); x.lineTo(px + 3.4, py); x.lineTo(px - 3.4, py); x.fill(); }
-      hill(H * 0.68, 34, 2.4, 2.2, '#fff7f4', '#d4d8ee');
-      // le sapin solitaire
-      { const px = W * 0.3, py = H * 0.645; x.fillStyle = '#4b4e78'; for (let k = 0; k < 6; k++) { const w = 6 + k * 3.4, yy = py - 58 + k * 9; x.beginPath(); x.moveTo(px, yy - 8); x.lineTo(px + w, yy + 8); x.lineTo(px - w, yy + 8); x.fill(); } x.fillRect(px - 1.5, py - 4, 3, 6);
-        x.fillStyle = 'rgba(255,248,248,.9)'; for (let k = 0; k < 6; k++) { const w = 6 + k * 3.4, yy = py - 58 + k * 9; x.beginPath(); x.moveTo(px - w * 0.2, yy - 4); x.quadraticCurveTo(px - w * 0.7, yy + 3, px - w, yy + 7); x.lineTo(px - w * 0.4, yy + 4); x.fill(); }
-        x.fillStyle = 'rgba(120,130,190,.25)'; x.beginPath(); x.ellipse(px + 34, py + 2, 40, 4, 0, 0, TAU); x.fill(); }
-      hill(H * 0.78, 40, 2, 4.2, '#fffaf8', '#c9d1ec');
-      for (let i = 0; i < 9; i++) { const px = W * 0.55 + i * 22, py = H * 0.745 + i * 5; x.fillStyle = '#6b5a62'; x.fillRect(px, py - 16 + i, 2.6, 16 - i); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(px + 1.3, py - 16 + i, 3, 1.6, 0, 0, TAU); x.fill(); }
-      hill(H * 0.9, 30, 1.6, 1, '#ffffff', '#bcc6e6');
-      x.fillStyle = 'rgba(150,160,210,.45)'; for (let i = 0; i < 16; i++) { const u = i / 16; x.beginPath(); x.ellipse(W * 0.15 + u * W * 0.35 + (i % 2 ? 5 : -5), H * 0.98 - u * H * 0.13, 4 - u * 2.4, 1.6 - u * 0.8, 0, 0, TAU); x.fill(); }
+    const C = BI(), sx = W * 0.27, sy = H * 0.455, cx = W * 0.765, cy = H * 0.475 - 45;
+    fond('biA', x => {
+      const d = dice(31);
+      x.fillStyle = lin(x, 0, H * 0.56, [[0, '#93a9de'], [0.34, '#bcb9e6'], [0.62, '#eec6da'], [0.84, '#ffd9cb'], [1, '#ffecd2']]); x.fillRect(0, 0, W, H);
+      // longs nuages d'altitude, éclairés par en dessous
+      for (let i = 0; i < 17; i++) { const a = d() * W, b = H * d.r(0.13, 0.4), r = d.r(60, 150), k = d.r(0.035, 0.07); flou(x, a, b - 2, r, k, '150,146,206', 0.42, -0.05); flou(x, a + 6, b + 2.4, r * 0.92, k * 0.7, '255,222,206', 0.9, -0.05); }
+      glow(x, sx, sy, 300, '255,214,170', 0.62); glow(x, sx, sy, 84, '255,244,214', 1); disc(x, sx, sy - 4, 15, '#fffbea');
+      // chaîne du Tokachi : roche bleue, neige rose côté soleil, couloirs dans l'ombre
+      const chaine = (y, amp, seed, roche, bas, neige, ombre, n) => { const p = crag(x, y, amp, seed, lin(x, y - amp * 0.8, y + 46, [[0, roche], [1, bas]]), 0.5, H * 0.62); p.forEach(([a, b], i) => { if (!i) return; const [a0, b0] = p[i - 1], lit = b < b0; for (let j = 0; j < n; j++) { const u = d(), l = d.r(10, 46), q = lit ? -1 : 1, s = a0 + (a - a0) * u, v = b0 + (b - b0) * u; line(x, [[s, v], [s + q * l * 0.26, v + l * 0.5], [s + q * l * 0.36, v + l]], `rgba(${lit ? neige : ombre},${d.r(0.25, 0.85)})`, d.r(0.8, 2.8)); } }); line(x, p, 'rgba(255,246,240,.9)', 1); };
+      chaine(H * 0.475, 128, 21, '#cfc3e2', '#d9cde6', '255,232,226', '166,166,214', 3); flou(x, W * 0.5, H * 0.53, W * 0.8, 0.11, '255,232,226', 0.9);
+      chaine(H * 0.52, 74, 5, '#a9a8d4', '#d3cbe6', '255,240,234', '134,140,200', 3);
+      x.fillStyle = lin(x, H * 0.5, H * 0.61, [[0, 'rgba(255,238,234,0)'], [1, 'rgba(255,242,240,.96)']]); x.fillRect(0, H * 0.5, W, H * 0.12);
     });
-    // poudre de diamant : dorée près du soleil, blanche ailleurs
-    twinkle(22, 0, H * 0.3, H * 0.7, '255,236,214', 6, t);
-    twinkle(40, 100, 0, H * 0.9, '255,255,255', 5, t);
+    // le Tokachi fume : le panache se couche dans le vent
+    const pan = sprite('biPan', 64, 64, x => { glow(x, 32, 34, 30, '178,168,212', 0.5); glow(x, 28, 26, 24, '255,240,236', 0.8); });
+    for (let i = 0; i < 16; i++) { const u = (i / 16 + t * 0.018) % 1, r = 8 + u * 40; g.globalAlpha = 0.62 * Math.min(1, u * 7) * (1 - u) ** 0.9; g.drawImage(pan, cx + u * u * 92 + Math.sin(i * 2.4 + t * 0.2) * 5 * u - r, cy - u ** 0.75 * 74 - r, r * 2, r * 2); } g.globalAlpha = 1;
+    // colonne de lumière : le soleil dans la poudre de diamant
+    const col = sprite('biCol', 60, 400, x => { x.save(); x.translate(30, 200); x.scale(0.13, 1); glow(x, 0, 0, 200, '255,238,206', 0.95); x.restore(); }), k = 0.55 + 0.16 * Math.sin(t * 0.45);
+    g.globalAlpha = k; g.drawImage(col, sx - 34, sy - 300, 68, 400); g.globalAlpha = 0.35 + 0.1 * Math.sin(t * 0.6); g.drawImage(halo('255,236,200'), sx - 120, sy - 120, 240, 240); g.globalAlpha = 1;
+    fond('biB', x => {
+      const d = dice(32), h1 = colline(x, d, C.h1, '#fff3ef', '#d5d9f0');
+      // rangée de mélèzes et leurs ombres couchées
+      for (let i = 0; i < 25; i++) { const a = W * 0.4 + i * W * 0.0255 + d.r(-2, 2), b = h1(a) + 2, s = d.r(0.36, 0.56); x.strokeStyle = 'rgba(112,128,200,.26)'; x.lineWidth = 2; x.beginPath(); x.moveTo(a, b); x.lineTo(a + 30 * s, b + 24 * s); x.stroke(); x.drawImage(meleze(i % 5), a - 23 * s, b - 94 * s, 46 * s, 96 * s); }
+      const h2 = colline(x, d, C.h2, '#fff6f2', '#ccd4ef', 15), fx = W * 0.7; ferme(x, fx, h2(fx) + 9, 0.92);
+      for (let i = 0; i < 4; i++) { const a = W * [0.865, 0.905, 0.945, 0.98][i], s = [0.62, 0.8, 0.7, 0.55][i]; x.drawImage(meleze(i), a - 23 * s, h2(a) + 6 - 94 * s, 46 * s, 96 * s); }
+      const h3 = colline(x, d, C.h3, '#fff9f6', '#c2cdee', 0), px = W * 0.25, py = h3(px) + 12;
+      // le sapin solitaire et sa longue ombre bleue
+      x.save(); x.translate(px, py); x.transform(1, 0, -1.35, -0.34, 0, 0); x.globalAlpha = 0.3; const o = sprite('biOmb', 190, 250, q => { q.drawImage(sapin(), 0, 0, 190, 250); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#6478c4'; q.fillRect(0, 0, 190, 250); }); x.drawImage(o, -57, -143, 114, 150); x.restore();
+      x.drawImage(sapin(), px - 57, py - 143, 114, 150); flou(x, px, py + 3, 34, 0.16, '255,255,255', 1);
+      // clôture qui descend vers nous, coiffée de neige
+      let q0 = null; for (let i = 0; i < 9; i++) { const u = i / 8, a = W * (0.6 + u * 0.44), s = 0.6 + u * 0.75, b = h3(a) + 16 + u * u * 46, y = b - 23 * s; if (q0) [0.3, 0.62].forEach(v => line(x, [[q0[0], q0[1] + (q0[2] - q0[1]) * v], [a, y + (b - y) * v]], '#8d7886', 1.5 * s)); q0 = [a, y, b]; }
+      for (let i = 0; i < 9; i++) { const u = i / 8, a = W * (0.6 + u * 0.44), s = 0.6 + u * 0.75, b = h3(a) + 16 + u * u * 46; line(x, [[a + 1, b], [a + 19 * s, b + 7 * s]], 'rgba(104,122,196,.3)', 2.6 * s); x.fillStyle = lin(x, 0, 0, [[0, '#b0929a'], [1, '#665468']], a - 2 * s, a + 2 * s); x.fillRect(a - 2 * s, b - 24 * s, 4 * s, 25 * s); oval(x, a, b - 24.5 * s, 4.4 * s, 3 * s, '#fff'); oval(x, a, b + 1, 6 * s, 1.8 * s, '#f6f4fc'); }
+      const h4 = colline(x, d, C.h4, '#ffffff', '#b4c1ea', 0);
+      // congères du premier plan et brins d'herbe givrés
+      flou(x, W * 0.72, H * 0.99, 190, 0.2, '255,255,255', 0.9, -0.08); for (let i = 0; i < 26; i++) { const a = W * (i < 13 ? d.r(0.02, 0.17) : d.r(0.8, 0.99)), b = h4(a) + d.r(26, 74), l = d.r(12, 30), s = d.r(-7, 9); line(x, [[a, b], [a + s * 0.4, b - l * 0.6], [a + s, b - l]], '#a08a98', 1); for (let j = 0; j < 4; j++) disc(x, a + s * (0.5 + j * 0.16), b - l * (0.62 + j * 0.13), d.r(0.7, 1.25), 'rgba(255,255,255,.95)'); }
+    });
+    // fumée de la cheminée
+    const fx = W * 0.7 + 35, fy = crete(...C.h2)(W * 0.7) - 40, f = sprite('biFum', 32, 32, x => glow(x, 16, 16, 16, '255,250,250', 0.9)); for (let i = 0; i < 8; i++) { const u = (i / 8 + t * 0.07) % 1, r = 2.5 + u * 11; g.globalAlpha = 0.75 * Math.min(1, u * 8) * (1 - u); g.drawImage(f, fx + u * 24 + Math.sin(t * 0.9 + i) * 3 * u + gust * 26 * u - r, fy - u * 42 - r, r * 2, r * 2); } g.globalAlpha = 1;
+    // le renard traverse, s'arrête pour écouter, repart ; ses traces s'effacent peu à peu
+    const T = (t + 12) % 40, pas = v => v < 7 ? v * 30 : v < 10 ? 210 : 210 + (v - 10) * 30, y4 = crete(...C.h4), pose = a => y4(a) + 17, X = pas(T) - 40, m = T < 7 || T > 10 ? 1 : 0;
+    g.fillStyle = '#8c9cd8'; for (let i = 0; i < 40; i++) { const a = i * 11.5 - 34; if (a > X - 6 || a > W + 8) break; g.globalAlpha = 0.6 * Math.max(0, 1 - Math.max(0, T - 17) / 20); g.beginPath(); g.ellipse(a, pose(a) + (i % 2 ? 1.6 : -0.6), 2.4, 1.1, 0, 0, TAU); g.fill(); } g.globalAlpha = 1;
+    if (X < W + 40) { g.fillStyle = 'rgba(96,114,190,.3)'; g.beginPath(); g.ellipse(X + 9, pose(X) + 2, 19, 2.6, 0.05, 0, TAU); g.fill(); renard(X, pose(X), t, m); }
+    // brume qui glisse au creux des collines
+    const br = sprite('biBr', 200, 60, x => { x.save(); x.translate(100, 30); x.scale(1, 0.28); glow(x, 0, 0, 100, '255,244,244', 0.9); x.restore(); }); for (let i = 0; i < 4; i++) { g.globalAlpha = 0.5; g.drawImage(br, (rnd(i + 3) * W * 2 + t * (3 + i)) % (W + 420) - 320, H * (0.555 + i * 0.026), 320, 62); } g.globalAlpha = 1;
+    // poudre de diamant : dorée dans la lumière, blanche ailleurs
+    twinkle(26, 0, H * 0.2, H * 0.6, '255,232,196', 6, t); twinkle(38, 100, 0, H * 0.95, '255,255,255', 5, t);
   },
 };
 

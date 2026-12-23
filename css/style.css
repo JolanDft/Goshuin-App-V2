@@ -1307,7 +1307,7 @@ button.fr-toat { width: 100%; font: inherit; color: inherit; text-align: left; c
 [data-theme="sakurajima"] .tab-ind::before { background: var(--accent-soft); opacity: 1; }
 [data-theme="sakurajima"] .tab.on { color: var(--accent); text-shadow: 0 0 10px #ff7a3a99; }
 :is([data-theme="juhyo"], [data-theme="tottori"], [data-theme="sakurajima"]) :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { color: var(--ink); text-shadow: 0 1px 3px var(--bg), 0 0 12px var(--bg); }
-:is([data-theme="juhyo"], [data-theme="tottori"], [data-theme="sakurajima"]) .d-info { --ink-2: var(--ink); text-shadow: 0 0 2px var(--bg), 0 1px 3px var(--bg), 0 0 5px var(--bg), 0 0 12px var(--bg); }
+:is([data-theme="biei"], [data-theme="juhyo"], [data-theme="tottori"], [data-theme="sakurajima"]) .d-info { --ink-2: var(--ink); text-shadow: 0 0 2px var(--bg), 0 1px 3px var(--bg), 0 0 5px var(--bg), 0 0 12px var(--bg); }
 [data-theme="biei"] :is(.fr-hero h1, .fr-hero .acc-at, .fr-head h2, .fr-h, .ex-count, .st-h) { text-shadow: 0 0 4px var(--bg), 0 0 12px var(--bg); }
 
 /* ---------- Styles ultimes : les 47 préfectures ---------- */

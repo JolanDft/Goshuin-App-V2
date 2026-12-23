@@ -110,7 +110,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.94';
+const APP_VERSION = '2.95';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -1771,18 +1771,18 @@ function renderDetail() {
   });
 }
 
-/* ---------- Collection sur un profil : les carnets sur une étagère, à ouvrir et à feuilleter ---------- */
+/* ---------- Collection d'un ami, sur son profil : ses carnets sur une étagère, à ouvrir et à feuilleter ---------- */
 const shelfX = {};   // l'étagère reste où on l'a laissée quand on referme un carnet
-function pfShelfHTML(d, owner = '') {
+function pfShelfHTML(d, owner) {
   const bs = shelfList(d.purchases);
   return bs.length ? `<h2 class="fr-h">Collection</h2><div class="pf-shelf">${bs.map(b => {
     const n = bookPages(b.id, d.purchases).length;
-    return `<div class="bk" role="link" tabindex="0" data-go="#/${owner ? `ami/${owner}` : 'book'}/${b.id}">${bookCover(b)}
+    return `<div class="bk" role="link" tabindex="0" data-go="#/ami/${owner}/${b.id}">${bookCover(b)}
       <div class="bk-txt"><b>${esc(bookTemple(b, d.temples)?.name || 'Carnet')}</b><span class="muted small">${n} goshuin${n > 1 ? 's' : ''}</span></div></div>`;
   }).join('')}</div>` : '';
 }
 const bookCover = b => `<div class="bk-3d"><div class="bk-cover" ${b.photoIds?.[0] ? `data-bg="${b.photoIds[0]}"` : ''}><span>御朱印帳</span></div><div class="bk-pages"></div></div>`;
-function setupPfShelf(el, owner = '') {
+function setupPfShelf(el, owner) {
   const sh = $('.pf-shelf', el);
   if (!sh) return;
   sh.scrollLeft = shelfX[owner] || 0;
@@ -1790,7 +1790,7 @@ function setupPfShelf(el, owner = '') {
   const io = new IntersectionObserver(es => es.forEach(async e => {
     if (!e.isIntersecting) return;
     io.unobserve(e.target);
-    const u = await (owner ? friendPhoto(owner, e.target.dataset.bg) : thumbURL(e.target.dataset.bg, 500));
+    const u = await friendPhoto(owner, e.target.dataset.bg);
     if (u) { e.target.innerHTML = ''; e.target.classList.add('has-img'); e.target.style.backgroundImage = `url("${u}")`; }
   }), { root: sh, rootMargin: '0px 200px' });
   $$('[data-bg]', sh).forEach(c => io.observe(c));
@@ -1814,7 +1814,6 @@ async function renderBilan() {
       <div><b>${goshuins}</b><span>goshuins</span></div>
       <div><b>${carnets}</b><span>carnets</span></div>
     </div>
-    ${pfShelfHTML(S)}
 
     <section class="b-card pref-map">
       <div class="pref-score"><b>${prefs.size}<small> / 47</small></b><span>${Math.round(prefs.size / 47 * 100)} %</span></div>
@@ -1828,7 +1827,6 @@ async function renderBilan() {
 
     <div class="spacer"></div>`;
   setupPrefMap($('.pref-map', el));
-  setupPfShelf(el);
 }
 
 /* ---------- 2.0 : compte, amis ---------- */
@@ -2804,6 +2802,7 @@ async function renderBook() {
     onChange: i => {
       const g = pages[i]?.g;
       const no = pages[i]?.lab;
+      S.bookFocus = g?.id || null;   // la synchro redessine le carnet ouvert : il reste à la page lue
       // ligne 1 : le temple du goshuin affiché ; ligne 2 : la page
       const tn = g ? deMacron(bookTemple(g, d.temples)?.name || '') : '';
       count.innerHTML = g ? `<span class="bc-temple">${esc(tn)}</span><span class="bc-page">${no} / ${total}</span>` : `<span class="bc-page">${i === 0 ? pagesTxt(total) : 'Dos'}</span>`;
