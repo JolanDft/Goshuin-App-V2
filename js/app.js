@@ -110,7 +110,7 @@ function styleBanner(ks) {
   reveal(n, 'show');
   setTimeout(hide, 5000);
 }
-const APP_VERSION = '2.93';
+const APP_VERSION = '2.94';
 // Fond animé du thème (feux, pétales, feuilles, neige…)
 function updateFx() {
   document.documentElement.dataset.fx = FX_THEMES.includes(theme) ? '1' : '';
@@ -320,12 +320,12 @@ function info(t) {
 
 /* ---------- Carnets (goshuinchō) ---------- */
 const BOOKABLE = ['ecrit', 'imprime'];
-const booksList = () => S.purchases.filter(p => p.item === 'goshuincho')
+const booksList = (ps = S.purchases) => ps.filter(p => p.item === 'goshuincho')
   .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.createdAt || 0) - (b.createdAt || 0));
-const bookTemple = b => S.temples.find(t => t.id === b.templeId);
-const shelfList = () => booksList().sort((a, b) => (a.shelf ?? 1e9) - (b.shelf ?? 1e9));
+const bookTemple = (b, ts = S.temples) => ts.find(t => t.id === b.templeId);
+const shelfList = ps => booksList(ps).sort((a, b) => (a.shelf ?? 1e9) - (b.shelf ?? 1e9));
 const bookName = b => `Carnet ${bookTemple(b)?.name || ''}`.trim();
-const bookPages = id => S.purchases.filter(p => p.bookId === id && BOOKABLE.includes(p.item))
+const bookPages = (id, ps = S.purchases) => ps.filter(p => p.bookId === id && BOOKABLE.includes(p.item))
   .sort((a, b) => (a.bookPage ?? 1e9) - (b.bookPage ?? 1e9) || (a.date || '').localeCompare(b.date || '') || (a.createdAt || 0) - (b.createdAt || 0));
 // Carnet le plus récent acheté au plus tard à cette date
 const bookForDate = date => { const bs = booksList().filter(b => !date || !b.date || b.date <= date); return bs.at(-1)?.id || ''; };
@@ -381,6 +381,22 @@ function thumbURL(id, max) {
     } catch { return photoURL(id); }
   })());
   return thumbCache.get(key);
+}
+// Photo d'un ami : téléchargée quand on la regarde, puis gardée avec les miniatures (jamais mêlée à ma collection)
+// shortcut: une photo remplacée sous le même numéro reste l'ancienne ici, à dater si ça se voit
+function friendPhoto(uid, id) {
+  const key = `ami/${uid}/${id}`;
+  if (!thumbCache.has(key)) thumbCache.set(key, (async () => {
+    let blob = (await db.get('thumbs', key).catch(() => null))?.blob;
+    if (!blob) { blob = await cloud.friendPhoto(uid, id); db.put('thumbs', { key, blob }).catch(() => {}); }
+    return URL.createObjectURL(blob);
+  })().catch(() => { thumbCache.delete(key); return ''; }));
+  return thumbCache.get(key);
+}
+async function dropFriendPhotos(uid = '') {
+  const pre = `ami/${uid}`;
+  [...thumbCache.keys()].filter(k => k.startsWith(pre)).forEach(k => thumbCache.delete(k));
+  for (const k of await db.allKeys('thumbs').catch(() => [])) if (k.startsWith(pre)) await db.del('thumbs', k);
 }
 function forgetPhoto(id) {
   // l'adresse n'est libérée qu'après coup : la photo est peut-être encore à l'écran
@@ -469,7 +485,7 @@ async function rotateBlob(blob) {
 }
 async function blobOf(id) { return (await db.get('photos', id))?.blob; }
 
-function viewer(ids, start = 0) {
+function viewer(ids, start = 0, load = photoURL) {
   let i = start;
   const el = document.createElement('div');
   el.className = 'viewer';
@@ -502,7 +518,7 @@ function viewer(ids, start = 0) {
   };
   const show = async () => {
     z = 1; x = 0; y = 0; apply();
-    img.src = /^(https?:|blob:)/.test(ids[i]) ? ids[i] : await photoURL(ids[i]);
+    img.src = /^(https?:|blob:)/.test(ids[i]) ? ids[i] : await load(ids[i]);
     $('.v-count', el).textContent = ids.length > 1 ? `${i + 1} / ${ids.length}` : '';
   };
   // la photo suivante arrive du côté vers lequel on glisse
@@ -673,7 +689,7 @@ function swipeBack(view) {
   view.addEventListener('touchstart', e => {
     x0 = null; top = scrollY <= 0 && e.touches.length === 1; y0 = e.touches[0].clientY;
     if (e.touches.length > 1 || sheets.length || $('.viewer')) return;
-    if (e.target.closest('input, textarea, select, .p-more')) return;
+    if (e.target.closest('input, textarea, select, .p-more, .pf-shelf')) return;
     // depuis le bord gauche, c'est l'iPhone qui fait son propre retour animé : on ne s'en mêle pas
     if (e.touches[0].clientX < 30) return;
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; dragging = false; from = location.hash;
@@ -1257,11 +1273,17 @@ function updatePins(e) {
 function pinMarker(t) {
   const el = pinEl(t);
   el.title = t.name;
-  el.addEventListener('click', e => { e.stopPropagation(); lastPinTap = Date.now(); showPeek(t.id); });
+  el.addEventListener('click', e => { e.stopPropagation(); lastPinTap = Date.now(); pickTemple(t.id); });
   return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([t.lng, t.lat]);
 }
 
 // Mêmes filtres que la liste (recherche, filtres, type d'achat)
+// Un lieu touché : la carte s'en approche (jamais de recul si on est déjà plus près), au-dessus de sa carte de visite
+function pickTemple(id) {
+  const t = S.temples.find(x => x.id === id);
+  if (t) map.flyTo({ center: [t.lng, t.lat], zoom: Math.max(map.getZoom(), 14), offset: [0, -40], duration: 900 });
+  showPeek(id);
+}
 function mapTemples() {
   return filteredTemples().filter(t => hasLL(t) && (S.type === 'all' || t.items.includes(S.type)));
 }
@@ -1300,7 +1322,7 @@ function renderMap() {
   }
   if (!map) {
     map = createMap('map', { trackResize: false });   // sinon la carte est redessinée à chaque fois qu'on la cache
-    map.on('click', e => { if (Date.now() - lastPinTap < 400) return; const id = dotAt(e.point); if (id) showPeek(id); else hidePeek(); });
+    map.on('click', e => { if (Date.now() - lastPinTap < 400) return; const id = dotAt(e.point); if (id) pickTemple(id); else hidePeek(); });
     map.on('style.load', addDots);
     map.on('move', updatePins); map.on('moveend', updatePins);
     addEventListener('resize', () => requestAnimationFrame(fitMapBox));
@@ -1749,6 +1771,31 @@ function renderDetail() {
   });
 }
 
+/* ---------- Collection sur un profil : les carnets sur une étagère, à ouvrir et à feuilleter ---------- */
+const shelfX = {};   // l'étagère reste où on l'a laissée quand on referme un carnet
+function pfShelfHTML(d, owner = '') {
+  const bs = shelfList(d.purchases);
+  return bs.length ? `<h2 class="fr-h">Collection</h2><div class="pf-shelf">${bs.map(b => {
+    const n = bookPages(b.id, d.purchases).length;
+    return `<div class="bk" role="link" tabindex="0" data-go="#/${owner ? `ami/${owner}` : 'book'}/${b.id}">${bookCover(b)}
+      <div class="bk-txt"><b>${esc(bookTemple(b, d.temples)?.name || 'Carnet')}</b><span class="muted small">${n} goshuin${n > 1 ? 's' : ''}</span></div></div>`;
+  }).join('')}</div>` : '';
+}
+const bookCover = b => `<div class="bk-3d"><div class="bk-cover" ${b.photoIds?.[0] ? `data-bg="${b.photoIds[0]}"` : ''}><span>御朱印帳</span></div><div class="bk-pages"></div></div>`;
+function setupPfShelf(el, owner = '') {
+  const sh = $('.pf-shelf', el);
+  if (!sh) return;
+  sh.scrollLeft = shelfX[owner] || 0;
+  sh.addEventListener('scroll', () => { if (sh.offsetParent) shelfX[owner] = sh.scrollLeft; }, { passive: true });
+  const io = new IntersectionObserver(es => es.forEach(async e => {
+    if (!e.isIntersecting) return;
+    io.unobserve(e.target);
+    const u = await (owner ? friendPhoto(owner, e.target.dataset.bg) : thumbURL(e.target.dataset.bg, 500));
+    if (u) { e.target.innerHTML = ''; e.target.classList.add('has-img'); e.target.style.backgroundImage = `url("${u}")`; }
+  }), { root: sh, rootMargin: '0px 200px' });
+  $$('[data-bg]', sh).forEach(c => io.observe(c));
+}
+
 /* ---------- Bilan ---------- */
 async function renderBilan() {
   const el = $('.view-bilan');
@@ -1760,13 +1807,14 @@ async function renderBilan() {
   el.innerHTML = `
     <h1 class="page-title with-action"><span class="seal">私</span>Profil<button type="button" class="icon-btn head-gear" data-action="settings" aria-label="Paramètres">${ICONS.gear}</button></h1>
     <div class="acc-group"><div class="acc-slot">${accountCard()}</div>
-    <button type="button" class="b-style theme-swatch t-${theme}" data-action="styles"><i></i><span><b>Style</b><small>${THEMES[theme].name}</small></span><em>${unlockedThemes().size} / ${FX_THEMES.length}</em><span class="acc-go">›</span></button></div>
+    <button type="button" class="b-style theme-swatch t-${theme}" data-action="styles"><i style="background-image:url(img/styles/${theme}-c.jpg)"></i><span><b>Style</b><small>${THEMES[theme].name}</small></span><em>${unlockedThemes().size} / ${FX_THEMES.length}</em><span class="acc-go">›</span></button></div>
     <button type="button" class="b-money" data-action="toggle-currency"><span>dépensés</span><b>${money(total)}</b></button>
     <div class="b-stats">
       <div><b>${S.temples.length}</b><span>lieux</span></div>
       <div><b>${goshuins}</b><span>goshuins</span></div>
       <div><b>${carnets}</b><span>carnets</span></div>
     </div>
+    ${pfShelfHTML(S)}
 
     <section class="b-card pref-map">
       <div class="pref-score"><b>${prefs.size}<small> / 47</small></b><span>${Math.round(prefs.size / 47 * 100)} %</span></div>
@@ -1780,6 +1828,7 @@ async function renderBilan() {
 
     <div class="spacer"></div>`;
   setupPrefMap($('.pref-map', el));
+  setupPfShelf(el);
 }
 
 /* ---------- 2.0 : compte, amis ---------- */
@@ -2305,7 +2354,7 @@ async function logout() {
   return true;
 }
 function forgetFriends() {
-  friendCache.clear();
+  friendCache.clear(); dropFriendPhotos();
   ['friends', 'all'].forEach(k => delete soc[k]);
   $('.tab[data-tab=social]')?.classList.remove('has-req');
 }
@@ -2369,7 +2418,9 @@ const friendCache = new Map();
 let friendTouched = false;
 addEventListener('touchstart', () => { friendTouched = true; }, { passive: true, capture: true });
 // iPhone remet parfois l'ancienne position de défilement juste après : on remonte encore à l'image suivante
-const toTop = () => { window.scrollTo(0, 0); requestAnimationFrame(() => window.scrollTo(0, 0)); setTimeout(() => window.scrollTo(0, 0), 120); setTimeout(() => { if (!friendTouched) window.scrollTo(0, 0); }, 400); };
+// friendY : au retour d'un de ses carnets, la page reprend où elle était
+let friendY = 0;
+const toTop = () => { const go = () => window.scrollTo(0, friendY); go(); requestAnimationFrame(go); setTimeout(go, 120); setTimeout(() => { if (!friendTouched) go(); }, 400); };
 async function renderFriend(id) {
   const el = $('.view-ami');
   if (!el) return;
@@ -2418,6 +2469,7 @@ function paintFriend(el, id, d) {
       <div><b>${st.books}</b><span>carnets</span></div>
     </div>
     <div class="fr-common"><span><b>${commonPrefs}</b> préf. en commun</span><span><b>${commonPlaces}</b> lieux en commun</span></div>
+    ${full ? pfShelfHTML(d, id) : ''}
     <section class="b-card pref-map">
       <div class="pref-score"><b>${prefs.size}<small> / 47</small></b><span>${Math.round(prefs.size / 47 * 100)} %</span></div>
       <svg viewBox="${JAPAN_VIEWBOX}" role="img" aria-label="Préfectures visitées">
@@ -2431,6 +2483,7 @@ function paintFriend(el, id, d) {
     <div class="spacer"></div>`;
   if (!friendTouched) toTop(); else window.scrollTo(0, scroll);   // pas encore touchée : en haut ; sinon on ne bouge pas
   setupPrefMap($('.pref-map', el), full ? d : { temples: [], purchases: [] });
+  if (full) setupPfShelf(el, id);
 }
 
 /* ---------- Style (depuis le Profil) ---------- */
@@ -2711,12 +2764,21 @@ const bookRtl = () => localStorage.getItem('bookDir') !== 'ltr';
 const book3d = () => import('./book3d.js');   // chargés seulement quand on en a besoin
 async function renderBook() {
   const el = $('.view-book');
-  const b = S.purchases.find(p => p.id === S.detailId && p.item === 'goshuincho');
+  // carnet d'un ami (#/ami/lui/carnet) : ses données viennent de sa page, on regarde sans rien modifier
+  const own = S.bookOwner, d = own ? friendCache.get(own) : S;
+  if (!d?.temples) { location.replace(`#/ami/${own}`); return; }
+  const load = own ? id => friendPhoto(own, id) : id => thumbURL(id, 900);
+  const b = d.purchases.find(p => p.id === S.detailId && p.item === 'goshuincho');
   if (bookView) { bookView.destroy(); bookView = null; }
-  if (!b) { el.innerHTML = `<div class="empty"><p>Ce carnet n'existe plus.</p><button class="btn" data-go="#/books">Carnets</button></div>`; return; }
-  if (el.dataset.id !== b.id) { el.innerHTML = ''; el.dataset.id = b.id; }
-  const gs = bookPages(b.id);
-  const dims = await Promise.all(gs.map(g => g.photoIds?.[0] ? photoDims(g.photoIds[0]) : null));
+  if (!b) { el.innerHTML = `<div class="empty"><p>Ce carnet n'existe plus.</p><button class="btn" data-go="#/${own ? `ami/${own}` : 'books'}">${own ? 'Retour' : 'Carnets'}</button></div>`; return; }
+  const top = `<div class="book-top">
+      <button class="round-btn" data-action="books-back" aria-label="Retour">${ICONS.back}</button>
+      <div class="book-title"><b>${esc(bookTemple(b, d.temples)?.name || (own ? 'Carnet' : bookName(b)))}</b><span class="muted small book-count"></span></div>
+      ${own ? avatarHTML(d.profile) : `<button class="round-btn" data-action="book-organize" aria-label="Réorganiser">${ICONS.edit}</button>`}
+    </div>`;
+  if (el.dataset.id !== b.id) { el.innerHTML = own ? `${top}<div class="book-stage"><i class="sk book-wait"></i></div>` : ''; el.dataset.id = b.id; }
+  const gs = bookPages(b.id, d.purchases);
+  const dims = own ? await friendDims(own, gs.map(g => g.photoIds?.[0])) : await Promise.all(gs.map(g => g.photoIds?.[0] ? photoDims(g.photoIds[0]) : null));
   const { mountAccordion } = await book3d();
   if (S.view !== 'book' || S.detailId !== b.id) return;
   const pages = [{ photoId: b.photoIds?.[0], cls: 'is-cover' }];
@@ -2730,33 +2792,35 @@ async function renderBook() {
   });
   pages.push({ photoId: b.photoIds?.[1], cls: 'is-cover is-back' });
   const total = no;
-  el.innerHTML = `
-    <div class="book-top">
-      <button class="round-btn" data-action="books-back" aria-label="Retour">${ICONS.back}</button>
-      <div class="book-title"><b>${esc(bookTemple(b)?.name || bookName(b))}</b><span class="muted small book-count"></span></div>
-      <button class="round-btn" data-action="book-organize" aria-label="Réorganiser">${ICONS.edit}</button>
-    </div>
-    <div class="book-stage"></div>`;
+  el.innerHTML = `${top}<div class="book-stage"></div>`;
   const count = $('.book-count', el);
   let fi = S.bookFocus ? pages.findIndex(pg => pg.g?.id === S.bookFocus) : -1;
   if (fi > 0 && pages[fi].half === 'L') fi += 0.5;
   bookView = mountAccordion($('.book-stage', el), pages, {
     start: fi > 0 ? fi : null,
     rtl: bookRtl(),
-    photoURL: id => thumbURL(id, 900),
+    photoURL: load,
+    near: own ? 4 : Infinity,   // chez un ami, seulement les pages proches : pas tout le carnet à télécharger
     onChange: i => {
       const g = pages[i]?.g;
       const no = pages[i]?.lab;
       // ligne 1 : le temple du goshuin affiché ; ligne 2 : la page
-      const tn = g ? deMacron(bookTemple(g)?.name || '') : '';
+      const tn = g ? deMacron(bookTemple(g, d.temples)?.name || '') : '';
       count.innerHTML = g ? `<span class="bc-temple">${esc(tn)}</span><span class="bc-page">${no} / ${total}</span>` : `<span class="bc-page">${i === 0 ? pagesTxt(total) : 'Dos'}</span>`;
     },
     onTap: i => {
       const ids = [...new Set(pages.filter(p => p.photoId).map(p => p.photoId))];
       const k = ids.indexOf(pages[i]?.photoId);
-      if (k >= 0) viewer(ids, k);
+      if (k >= 0) viewer(ids, k, own ? load : undefined);
     },
   });
+}
+
+// Pages simples ou doubles chez un ami : on lit la taille des photos sans les télécharger
+async function friendDims(uid, ids) {
+  const key = id => `ami/${uid}/${id}`, todo = [...new Set(ids)].filter(id => id && !dimCache.has(key(id)));
+  if (todo.length) (await cloud.photoSizes(uid, todo).catch(() => [])).forEach((s, i) => { if (s) dimCache.set(key(todo[i]), s); });
+  return ids.map(id => dimCache.get(key(id)) || null);
 }
 
 function organizeBook(b) {
@@ -3437,7 +3501,10 @@ const VIEWS = ['explore', 't', 'books', 'book', 'social', 'bilan', 'ami', 'add']
 // Chaque page de l'historique reçoit un numéro : un numéro plus petit que l'actuel = vrai « retour »
 let prevView = null, navCur = 0, navMax = +sessionStorage.getItem('navMax') || 0;
 function route() {
-  const [view, id, sub] = (location.hash.replace(/^#\/?/, '') || 'explore').split('/');
+  let [view, id, sub] = (location.hash.replace(/^#\/?/, '') || 'explore').split('/');
+  const okId = x => /^[\w-]{1,64}$/.test(x || '');
+  S.bookOwner = view === 'ami' && okId(id) && okId(sub) ? id : null;   // #/ami/lui/carnet : un carnet de cet ami
+  if (S.bookOwner) [view, id, sub] = ['book', sub, null];
   const hs = history.state;
   let isBack = false;
   if (typeof hs?.navI === 'number') { isBack = hs.navI < navCur; navCur = hs.navI; }
@@ -3448,15 +3515,16 @@ function route() {
   S.view = VIEWS.includes(view) ? view : 'explore';
   const from = prevView;
   prevView = S.view;
+  if (from === 'ami') friendY = S.bookOwner ? scrollY : 0; else if (from !== 'book') friendY = 0;
   if (S.view !== 'book' && bookView) { bookView.destroy(); bookView = null; }
-  S.detailId = /^[\w-]{1,64}$/.test(id || '') ? id : null;   // identifiant venu de l'adresse : jamais de caractères spéciaux
+  S.detailId = okId(id) ? id : null;   // identifiant venu de l'adresse : jamais de caractères spéciaux
   const mine = localStorage.getItem('theme');
-  if (S.view !== 'ami' && THEMES[mine] && theme !== mine) applyTheme(mine, false);
+  if (S.view !== 'ami' && !S.bookOwner && THEMES[mine] && theme !== mine) applyTheme(mine, false);
   // clavier fermé avant de cacher la page de son champ, sinon iOS garde l'écran décalé
   if (from && from !== S.view && document.activeElement?.matches('input, textarea')) document.activeElement.blur();
   tabsRest();
   $$('.view').forEach(v => { v.hidden = v.dataset.view !== S.view; });
-  const tab = { t: 'explore', book: 'books', ami: 'social', add: 'social' }[S.view] || S.view;
+  const tab = { t: 'explore', book: 'books', ami: 'social', add: 'social' }[S.bookOwner ? 'ami' : S.view] || S.view;
   $$('.tab[data-tab]').forEach(a => { const on = a.dataset.tab === tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   placeTabInd(!!from);
   document.body.dataset.view = S.view;
@@ -3730,7 +3798,7 @@ function bind() {
     if (u) {
       const ok = await ask('Retirer cet ami ?', '', [{ label: 'Retirer', value: true, cls: 'danger' }]);
       if (!ok) return;
-      try { await cloud.removeFriend(u.dataset.frUnfriend); location.hash = '#/social'; } catch (err) { toast(err.message || 'Erreur'); }
+      try { await cloud.removeFriend(u.dataset.frUnfriend); friendCache.delete(u.dataset.frUnfriend); dropFriendPhotos(u.dataset.frUnfriend); location.hash = '#/social'; } catch (err) { toast(err.message || 'Erreur'); }
       return;
     }
     friendAction(e);
@@ -3766,7 +3834,7 @@ function bind() {
       renderDetail();
     }
     else if (a === 'export') exportData();
-    else if (a === 'books-back') { if (sessionStorage.getItem('nav')) history.back(); else location.hash = '#/books'; }
+    else if (a === 'books-back') { if (sessionStorage.getItem('nav')) history.back(); else location.hash = S.bookOwner ? `#/ami/${S.bookOwner}` : '#/books'; }
     else if (a === 'book-organize') { const bk = S.purchases.find(p => p.id === S.detailId); if (bk) organizeBook(bk); }
     else if (a === 'toggle-currency') {
       localStorage.setItem('currency', localStorage.getItem('currency') === 'eur' ? 'jpy' : 'eur');

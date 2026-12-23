@@ -74,6 +74,7 @@ const D = {
 const NUM = (n, one, many) => `${n} ${+n === 1 ? one : many}`;
 const R = [
   [/^(\d+) pages?$/, (_, n) => NUM(n, 'page', 'pages')],
+  [/^(\d+) goshuins?$/, (_, n) => NUM(n, 'goshuin', 'goshuins')],
   [/^(\d+) lieux?$/, (_, n) => NUM(n, 'place', 'places')],
   [/^(\d+) achats?$/, (_, n) => NUM(n, 'purchase', 'purchases')],
   [/^(\d+) photos?$/, (_, n) => NUM(n, 'photo', 'photos')],
@@ -169,6 +170,7 @@ const SL = {
 };
 const SLR = [
   [/^(\d+) pages?$/, (_, n) => SLN(+n, ['stran', 'strani', 'strani', 'strani'])],
+  [/^(\d+) goshuins?$/, (_, n) => SLN(+n, ['goshuin', 'goshuina', 'goshuini', 'goshuinov'])],
   [/^(\d+) lieux?$/, (_, n) => SLN(+n, ['kraj', 'kraja', 'kraji', 'krajev'])],
   [/^(\d+) achats?$/, (_, n) => SLN(+n, ['nakup', 'nakupa', 'nakupi', 'nakupov'])],
   [/^(\d+) photos?$/, (_, n) => SLN(+n, ['fotografija', 'fotografiji', 'fotografije', 'fotografij'])],

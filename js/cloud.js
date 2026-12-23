@@ -498,16 +498,41 @@ export async function removeFriend(id) {
   const { error } = await c.from('friendships').delete().or(`and(requester.eq.${me},addressee.eq.${id}),and(requester.eq.${id},addressee.eq.${me})`);
   if (error) throw error;
 }
+const ID_RE = /^[\w-]{1,64}$/;
+// Photos d'un ami : le serveur ne les donne qu'à ses amis (règle « photos lire »)
+export async function friendPhoto(uid, id) {
+  const { data, error } = await (await client()).storage.from('photos').download(`${uid}/${id}.jpg`);
+  if (error) throw error;
+  return data;
+}
+// Largeur et hauteur d'un JPEG, lues dans son en-tête
+export function jpegSize(b) {
+  for (let i = 2; i + 9 < b.length && b[i] === 0xff;) {
+    const m = b[i + 1];
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: b[i + 5] << 8 | b[i + 6], w: b[i + 7] << 8 | b[i + 8] };
+    i += 2 + (b[i + 2] << 8 | b[i + 3]);
+  }
+  return null;
+}
+export async function photoSizes(uid, ids) {
+  const { data, error } = await (await client()).storage.from('photos').createSignedUrls(ids.map(id => `${uid}/${id}.jpg`), 600);
+  if (error) throw error;
+  return Promise.all(data.map(async s => {
+    if (!s.signedUrl) return null;
+    try { return jpegSize(new Uint8Array(await (await fetch(s.signedUrl, { headers: { Range: 'bytes=0-16383' } })).arrayBuffer())); } catch { return null; }
+  }));
+}
 export async function friendData(id) {
   const c = await client();
   // le serveur rend 1000 lignes au plus : on demande la suite tant qu'il y en a. Seulement les champs affichés, jamais les prix.
   const items = async () => {
     const data = [];
     for (;;) {
-      const r = await c.from('items').select('kind,id,name:data->name,prefecture:data->prefecture,city:data->city,toat:data->toat,item:data->item,templeId:data->templeId')
+      const r = await c.from('items').select('kind,id,name:data->name,prefecture:data->prefecture,city:data->city,toat:data->toat,item:data->item,templeId:data->templeId,bookId:data->bookId,bookPage:data->bookPage,shelf:data->shelf,fold3:data->fold3,date:data->date,createdAt:data->createdAt,photoIds:data->photoIds')
         .eq('user_id', id).eq('deleted', false).in('kind', ['temple', 'purchase']).order('kind').order('id').range(data.length, data.length + 999);
       if (r.error) throw r.error;
-      data.push(...r.data.map(({ kind, ...d }) => ({ kind, data: d })));
+      // numéros écrits par un autre compte : ils finissent dans la page et dans des adresses, rien d'autre que des lettres et des chiffres
+      data.push(...r.data.filter(d => ID_RE.test(d.id)).map(({ kind, ...d }) => ({ kind, data: { ...d, photoIds: strs(d.photoIds, 20).filter(x => ID_RE.test(x)), date: typeof d.date === 'string' ? d.date : '' } })));
       if (r.data.length < 1000) return { data };
     }
   };

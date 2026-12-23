@@ -6,7 +6,7 @@ const DEG = Math.PI / 180;
 const FOLD = 58;          // pliure des pages voisines (degrés) quand le carnet est ouvert
 const CLOSED = 88;        // pliure quand le carnet est fermé (pages presque de profil)
 
-export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start = null, rtl = false }) {
+export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start = null, rtl = false, near = Infinity }) {
   // rtl : sens japonais, la couverture à droite et les pages qui avancent vers la gauche (même pliage, vu dans un miroir)
   const dir = rtl ? -1 : 1;
   const RANGE = 2.2;   // pages dessinées de part et d'autre de la page regardée
@@ -19,9 +19,13 @@ export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start 
   const strip = stage.querySelector('.acc-strip');
   const panels = [...stage.querySelectorAll('.acc-panel')];
   const n = panels.length;
-  panels.forEach(pn => {
-    const face = pn.querySelector('[data-src]');
-    if (face) photoURL(face.dataset.src).then(u => { if (u) face.style.backgroundImage = `url("${u}")`; });
+  // photos des pages à moins de `near` pages, une seule fois chacune
+  const faces = panels.map(pn => pn.querySelector('[data-src]'));
+  const loadFaces = () => faces.forEach((face, i) => {
+    if (!face || Math.abs(i - f) > near) return;
+    faces[i] = null;
+    if (near < Infinity) face.classList.add('wait');
+    photoURL(face.dataset.src).then(u => { face.classList.remove('wait'); if (u) face.style.backgroundImage = `url("${u}")`; });
   });
 
   let W = 0, H = 0;
@@ -49,6 +53,7 @@ export function mountAccordion(stage, pages, { photoURL, onTap, onChange, start 
   };
 
   function layout() {
+    loadFaces();
     let x = 0, z = 0;
     const pos = [];
     for (let i = 0; i < n; i++) {
